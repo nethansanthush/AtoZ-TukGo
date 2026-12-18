@@ -1,0 +1,506 @@
+/* ==========================================================================
+   AtoZ TukGo — Step 2: Dedicated Nearby Tuk Finder Styles
+   Layered on top of styles.css without modifying the approved homepage
+   ========================================================================== */
+
+.finder-page-main {
+  min-height: calc(100vh - var(--header-height) - 220px);
+  background: radial-gradient(circle at 85% 8%, rgba(13, 148, 72, 0.08), transparent 42%),
+              radial-gradient(circle at 12% 85%, rgba(250, 204, 21, 0.10), transparent 38%),
+              var(--surface-muted);
+  padding: 28px 0 64px;
+}
+
+.finder-page-main .btn {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+@media (min-width: 768px) {
+  .finder-page-main {
+    padding: 40px 0 80px;
+  }
+}
+
+.finder-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.back-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--black);
+  transition: all var(--transition);
+}
+
+.back-home-link:hover {
+  border-color: var(--green-primary);
+  color: var(--green-dark);
+}
+
+.step-indicator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--black);
+  color: var(--white);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.step-indicator-pill .accent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--yellow-accent);
+}
+
+/* ==========================================================================
+   Stage 1: Allow Location Gate
+   ========================================================================== */
+.location-gate-wrap {
+  max-width: 620px;
+  margin: 18px auto 0;
+}
+
+.location-gate-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 32px 22px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .location-gate-card {
+    padding: 46px 40px;
+  }
+}
+
+.gate-icon-ring {
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background-color: var(--green-soft);
+  border: 2px solid var(--green-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.25rem;
+  position: relative;
+}
+
+.gate-icon-ring::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px dashed rgba(13, 148, 72, 0.35);
+  animation: spinSlow 18s linear infinite;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.gate-kicker {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background-color: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.gate-title {
+  margin: 0 0 10px;
+  font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--black);
+}
+
+.gate-lead {
+  margin: 0 0 10px;
+  font-size: 1.09375rem;
+  font-weight: 700;
+  color: var(--charcoal);
+}
+
+.gate-desc {
+  margin: 0 auto 26px;
+  max-width: 440px;
+  font-size: 0.96875rem;
+  color: var(--slate-600);
+}
+
+.gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.gate-trust-strip {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 22px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--slate-600);
+}
+
+/* Manual Location Picker Panel */
+.manual-picker-panel {
+  display: none;
+  margin-top: 24px;
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-muted);
+  border: 1.5px solid var(--border);
+  text-align: left;
+}
+
+.manual-picker-panel.is-open {
+  display: block;
+  animation: fadeSlideDown 0.22s ease-out;
+}
+
+.manual-picker-panel h3 {
+  margin: 0 0 6px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  color: var(--black);
+}
+
+.manual-picker-panel p {
+  margin: 0 0 14px;
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.manual-area-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .manual-area-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.manual-area-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--white);
+  border: 1.5px solid var(--border);
+  text-align: left;
+  transition: all var(--transition);
+}
+
+.manual-area-btn:hover {
+  border-color: var(--green-primary);
+  background-color: var(--green-soft);
+}
+
+.manual-area-btn strong {
+  display: block;
+  font-size: 0.9375rem;
+  color: var(--black);
+}
+
+.manual-area-btn span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--slate-500);
+  font-weight: 600;
+}
+
+/* Locating transition state */
+.locating-overlay {
+  display: none;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.locating-overlay.is-active {
+  display: block;
+}
+
+.locating-spinner {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  border: 4px solid var(--green-tint);
+  border-top-color: var(--green-primary);
+  animation: spinFast 0.75s linear infinite;
+}
+
+@keyframes spinFast {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   Stage 2: Active Sri Lanka Map + Nearby Drivers Experience
+   ========================================================================== */
+.finder-workspace {
+  display: none;
+}
+
+.finder-workspace.is-active {
+  display: block;
+  animation: fadeSlideDown 0.28s ease-out;
+}
+
+.active-location-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 20px;
+}
+
+.location-status-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.location-pin-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background-color: var(--green-soft);
+  border: 1px solid var(--green-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.location-status-group strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--black);
+}
+
+.location-status-group span {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--green-dark);
+}
+
+.location-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Distance Filter Pills */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.distance-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+
+.distance-pill {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.84375rem;
+  font-weight: 700;
+  color: var(--slate-600);
+  transition: all var(--transition);
+}
+
+.distance-pill.is-active {
+  background-color: var(--black);
+  color: var(--white);
+}
+
+/* Large Modern Sri Lanka Map Layout */
+.finder-split-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.finder-split-grid > *,
+.finder-large-map-card,
+.finder-drivers-list {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .finder-split-grid {
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 24px;
+  }
+}
+
+.finder-large-map-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.finder-map-stage {
+  position: relative;
+  width: 100%;
+  height: 440px;
+  background-color: #D6ECF7;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .finder-map-stage {
+    height: 560px;
+  }
+}
+
+/* Selected Driver Bar cleanly docked below the map (never occludes pins) */
+.map-selected-banner {
+  padding: 12px 16px;
+  background-color: var(--green-soft);
+  border-top: 1px solid var(--green-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-selected-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-selected-info strong {
+  display: block;
+  font-size: 0.96875rem;
+  color: var(--black);
+}
+
+.map-selected-info span {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+/* Drivers Sidebar List */
+.finder-drivers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.finder-drivers-list .driver-card.is-hidden {
+  display: none;
+}
+
+.driver-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Approach Banner when Driver Accepts Call in Step 2 */
+.finder-approach-banner {
+  display: none;
+  margin-top: 20px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--black);
+  color: var(--white);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: var(--shadow-md);
+}
+
+.finder-approach-banner.is-visible {
+  display: flex;
+  animation: fadeSlideDown 0.25s ease-out;
+}
+
+.finder-approach-banner h4 {
+  margin: 0 0 3px;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.finder-approach-banner p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #86EFAC;
+  font-weight: 700;
+}

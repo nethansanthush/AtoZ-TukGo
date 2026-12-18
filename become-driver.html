@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Become an AtoZ TukGo Driver — Drive with AtoZ TukGo | Sri Lanka</title>
+  <meta name="description" content="Register as an AtoZ TukGo driver. Connect with nearby Sri Lankan customers directly with zero ride commission." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="step3.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html#home" class="brand-logo" aria-label="AtoZ TukGo Home">
+        <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
+        <div class="brand-text">
+          <span class="brand-name">AtoZ <span>TukGo</span></span>
+          <span class="brand-sub">Sri Lanka Mobility</span>
+        </div>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary Navigation">
+        <a href="index.html#home">Home</a>
+        <a href="find-tuk.html">Find a Tuk</a>
+        <a href="index.html#how-it-works">How It Works</a>
+        <a href="become-driver.html" style="color:var(--green-primary);">Become a Driver</a>
+        <a href="index.html#about">About</a>
+        <a href="index.html#contact">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Login</a>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm">Find a Tuk</a>
+      </div>
+
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <nav class="mobile-nav-list" aria-label="Mobile Navigation">
+      <a href="index.html#home" class="mobile-nav-link">Home <span>→</span></a>
+      <a href="find-tuk.html" class="mobile-nav-link">Find a Tuk <span>→</span></a>
+      <a href="index.html#how-it-works" class="mobile-nav-link">How It Works <span>→</span></a>
+      <a href="become-driver.html" class="mobile-nav-link">Become a Driver <span>→</span></a>
+      <a href="admin-approval.html" class="mobile-nav-link">Admin Approval UI <span>→</span></a>
+      <a href="driver-dashboard.html" class="mobile-nav-link">Driver Dashboard <span>→</span></a>
+    </nav>
+    <div class="mobile-drawer-actions">
+      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">📍 Find Tuk Near Me</a>
+      <a href="driver-dashboard.html" class="btn btn-outline btn-lg btn-block">Driver Login</a>
+    </div>
+  </div>
+
+  <main class="step3-main">
+    <div class="container">
+      <!-- Prototype Flow Navigation Bar -->
+      <div class="prototype-flow-bar">
+        <a href="index.html" class="back-home-link">← Back to AtoZ TukGo</a>
+        <div class="flow-nav-pills" aria-label="Step 3 Prototype Views">
+          <a href="become-driver.html" class="flow-nav-pill is-active">1. Registration</a>
+          <a href="application-status.html" class="flow-nav-pill">2. App Status</a>
+          <a href="admin-approval.html" class="flow-nav-pill">3. Admin Approval</a>
+          <a href="driver-dashboard.html" class="flow-nav-pill">4. Driver Dashboard</a>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           VIEW 1: BECOME AN ATOZ TUKGO DRIVER LANDING
+           ================================================================= -->
+      <section class="driver-hero-card" id="driverLandingView">
+        <div class="driver-hero-grid">
+          <div>
+            <span class="eyebrow">🛺 Become an AtoZ TukGo Driver</span>
+            <h1 class="section-title" style="font-size:clamp(2rem,4vw,2.85rem);">Drive with AtoZ TukGo</h1>
+            <p class="section-subtitle" style="margin-bottom:0;">
+              Connect with nearby customers and manage your availability your way.
+            </p>
+
+            <div class="driver-benefits-list">
+              <div class="driver-benefit-pill">📍 Connect with nearby customers</div>
+              <div class="driver-benefit-pill">📞 Customers call you directly</div>
+              <div class="driver-benefit-pill">💰 No ride commission</div>
+              <div class="driver-benefit-pill">🟢 Control when you are available</div>
+              <div class="driver-benefit-pill">⭐ Build your driver rating</div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <button type="button" class="btn btn-primary btn-lg" id="startRegBtn">
+                Start Driver Registration
+              </button>
+              <a href="application-status.html" class="btn btn-outline btn-lg">
+                View Application Status
+              </a>
+            </div>
+          </div>
+
+          <div class="driver-journey-preview">
+            <h3>Simple Approval &amp; Onboarding</h3>
+            <div class="journey-mini-steps">
+              <div class="journey-mini-step"><span>1</span><span>Enter personal &amp; Tuk details</span></div>
+              <div class="journey-mini-step"><span>2</span><span>Upload licence &amp; vehicle documents</span></div>
+              <div class="journey-mini-step"><span>3</span><span>Submit → 🟡 Pending Admin Approval</span></div>
+              <div class="journey-mini-step"><span>4</span><span>✅ Approved → Driver logs in (🔴 Offline)</span></div>
+              <div class="journey-mini-step"><span>5</span><span>Tap 🟢 GO AVAILABLE → Appear on map</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 2: MULTI-STEP DRIVER REGISTRATION FORM
+           ================================================================= -->
+      <section class="wizard-wrap" id="registrationWizardView" style="display:none;" aria-label="Driver Registration Form">
+        <div class="wizard-card">
+          <div class="wizard-progress-header">
+            <div class="wizard-step-meta">
+              <span id="wizardStepLabel">Step 1 of 4 — Personal Details</span>
+              <span class="tabular" id="wizardPercent">25%</span>
+            </div>
+            <div class="wizard-progress-track">
+              <div class="wizard-progress-fill" id="wizardProgressFill" style="width:25%;"></div>
+            </div>
+            <div class="wizard-step-tabs" aria-hidden="true">
+              <div class="wizard-step-tab is-active" data-tab-step="1">1. Personal</div>
+              <div class="wizard-step-tab" data-tab-step="2">2. Vehicle</div>
+              <div class="wizard-step-tab" data-tab-step="3">3. Docs &amp; Area</div>
+              <div class="wizard-step-tab" data-tab-step="4">4. Account</div>
+            </div>
+          </div>
+
+          <form id="driverRegForm" novalidate>
+            <!-- STEP 1: PERSONAL DETAILS -->
+            <div class="wizard-pane is-active" data-pane="1">
+              <h2>Step 1 — Personal Details</h2>
+              <p class="wizard-pane-sub">Tell us who you are. Your NIC is used only for admin verification and is never shown publicly.</p>
+
+              <div class="form-grid form-grid-2">
+                <div class="form-field">
+                  <label for="fullName">Full Name</label>
+                  <input class="form-input" id="fullName" type="text" value="Nimal Perera" placeholder="e.g. Nimal Perera" required />
+                </div>
+                <div class="form-field">
+                  <label for="nicNumber">NIC / ID Number</label>
+                  <input class="form-input" id="nicNumber" type="text" value="198812345678" placeholder="e.g. 901234567V or 1990..." required />
+                  <span class="field-hint">🔒 Private — never visible to customers</span>
+                </div>
+                <div class="form-field">
+                  <label for="phoneNumber">Phone Number</label>
+                  <input class="form-input" id="phoneNumber" type="tel" value="077 412 8821" placeholder="077 XXX XXXX" required />
+                </div>
+                <div class="form-field">
+                  <label for="whatsappNumber">WhatsApp Number</label>
+                  <input class="form-input" id="whatsappNumber" type="tel" value="077 412 8821" placeholder="077 XXX XXXX" required />
+                  <span class="field-hint">For admin onboarding updates only</span>
+                </div>
+                <div class="form-field" style="grid-column:1 / -1;">
+                  <label for="emailOptional">Email (Optional)</label>
+                  <input class="form-input" id="emailOptional" type="email" placeholder="nimal@example.lk (optional)" />
+                </div>
+              </div>
+
+              <div class="wizard-footer-actions">
+                <button type="button" class="btn btn-outline btn-lg" id="cancelWizardBtn">Back</button>
+                <button type="button" class="btn btn-primary btn-lg" data-next-step="2">Continue →</button>
+              </div>
+            </div>
+
+            <!-- STEP 2: VEHICLE DETAILS -->
+            <div class="wizard-pane" data-pane="2">
+              <h2>Step 2 — Vehicle Details</h2>
+              <p class="wizard-pane-sub">Provide your Tuk / Three-Wheeler details so passengers can recognize your vehicle.</p>
+
+              <div class="form-grid form-grid-2">
+                <div class="form-field">
+                  <label for="vehicleReg">Vehicle Registration Number</label>
+                  <input class="form-input" id="vehicleReg" type="text" value="WP ABC-1234" placeholder="e.g. WP ABC-1234" required />
+                </div>
+                <div class="form-field">
+                  <label for="vehicleType">Vehicle Type</label>
+                  <select class="form-select" id="vehicleType">
+                    <option value="Tuk / Three-Wheeler" selected>Tuk / Three-Wheeler</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="vehicleModel">Vehicle Model</label>
+                  <input class="form-input" id="vehicleModel" type="text" value="Bajaj RE 4S" placeholder="e.g. Bajaj RE / Piaggio Ape" required />
+                </div>
+                <div class="form-field">
+                  <label for="vehicleColour">Vehicle Colour</label>
+                  <input class="form-input" id="vehicleColour" type="text" value="Green &amp; Black" placeholder="e.g. Green, Red, Blue" required />
+                </div>
+              </div>
+
+              <div class="wizard-footer-actions">
+                <button type="button" class="btn btn-outline btn-lg" data-prev-step="1">← Back</button>
+                <button type="button" class="btn btn-primary btn-lg" data-next-step="3">Continue →</button>
+              </div>
+            </div>
+
+            <!-- STEP 3: VERIFICATION DOCUMENTS & SERVICE AREA -->
+            <div class="wizard-pane" data-pane="3">
+              <h2>Step 3 — Verification Documents</h2>
+              <p class="wizard-pane-sub">Tap each card to preview document attachment (visual prototype — no files uploaded to a server).</p>
+
+              <div class="upload-cards-grid">
+                <button type="button" class="upload-card is-uploaded" data-upload-card>
+                  <div class="upload-card-icon">📷</div>
+                  <div>
+                    <strong>📷 Upload Driver Photo</strong>
+                    <span>✓ Sample attached: driver_nimal.jpg</span>
+                  </div>
+                </button>
+
+                <button type="button" class="upload-card is-uploaded" data-upload-card>
+                  <div class="upload-card-icon">📷</div>
+                  <div>
+                    <strong>📷 Upload Vehicle Photo</strong>
+                    <span>✓ Sample attached: tuk_front.jpg</span>
+                  </div>
+                </button>
+
+                <button type="button" class="upload-card" data-upload-card>
+                  <div class="upload-card-icon">📄</div>
+                  <div>
+                    <strong>📄 Upload Driving Licence</strong>
+                    <span>Tap to attach licence photo</span>
+                  </div>
+                </button>
+
+                <button type="button" class="upload-card" data-upload-card>
+                  <div class="upload-card-icon">📄</div>
+                  <div>
+                    <strong>📄 Upload Vehicle Registration</strong>
+                    <span>Tap to attach registration book</span>
+                  </div>
+                </button>
+              </div>
+
+              <!-- SERVICE AREA -->
+              <div class="service-area-box">
+                <h3>Where do you usually operate?</h3>
+                <div class="form-grid form-grid-2">
+                  <div class="form-field">
+                    <label for="provinceSelect">Province</label>
+                    <select class="form-select" id="provinceSelect">
+                      <option value="Western Province" selected>Western Province</option>
+                      <option value="Central Province">Central Province</option>
+                      <option value="Southern Province">Southern Province</option>
+                      <option value="North Western Province">North Western Province</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="districtSelect">District</label>
+                    <select class="form-select" id="districtSelect">
+                      <option value="Colombo District" selected>Colombo District</option>
+                      <option value="Gampaha District">Gampaha District</option>
+                      <option value="Kandy District">Kandy District</option>
+                      <option value="Galle District">Galle District</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="cityTownSelect">City / Town</label>
+                    <input class="form-input" id="cityTownSelect" type="text" value="Colombo" />
+                  </div>
+                  <div class="form-field">
+                    <label for="mainServiceArea">Main service area</label>
+                    <input class="form-input" id="mainServiceArea" type="text" value="Colombo 07" />
+                  </div>
+                </div>
+
+                <label class="checkbox-row" style="margin-top:14px;">
+                  <input type="checkbox" id="nearbyAreasCheck" checked />
+                  <span>I can travel to nearby areas</span>
+                </label>
+              </div>
+
+              <div class="wizard-footer-actions">
+                <button type="button" class="btn btn-outline btn-lg" data-prev-step="2">← Back</button>
+                <button type="button" class="btn btn-primary btn-lg" data-next-step="4">Continue →</button>
+              </div>
+            </div>
+
+            <!-- STEP 4: PASSWORD / ACCOUNT SETUP -->
+            <div class="wizard-pane" data-pane="4">
+              <h2>Create Driver Account</h2>
+              <p class="wizard-pane-sub">Set your driver password to check your approval status and go Available once approved.</p>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="accountPhone">Phone Number</label>
+                  <input class="form-input" id="accountPhone" type="tel" value="077 412 8821" readonly style="background:var(--surface-muted);" />
+                </div>
+
+                <div class="form-field">
+                  <label for="accountPassword">Password</label>
+                  <div class="password-wrap">
+                    <input class="form-input" id="accountPassword" type="password" value="TukGo2026!" placeholder="Create a password" required />
+                    <button type="button" class="password-toggle-btn" data-toggle-pw="accountPassword">Show</button>
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label for="accountConfirmPassword">Confirm Password</label>
+                  <div class="password-wrap">
+                    <input class="form-input" id="accountConfirmPassword" type="password" value="TukGo2026!" placeholder="Re-enter password" required />
+                    <button type="button" class="password-toggle-btn" data-toggle-pw="accountConfirmPassword">Show</button>
+                  </div>
+                </div>
+
+                <label class="checkbox-row">
+                  <input type="checkbox" id="termsAgreeCheck" checked />
+                  <span>I agree to the AtoZ TukGo Terms &amp; Conditions.</span>
+                </label>
+              </div>
+
+              <div class="wizard-footer-actions">
+                <button type="button" class="btn btn-outline btn-lg" data-prev-step="3">← Back</button>
+                <button type="submit" class="btn btn-primary btn-lg">Submit Registration</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 3: REGISTRATION SUCCESS
+           ================================================================= -->
+      <section class="status-center-card" id="registrationSuccessView" style="display:none;text-align:center;" aria-live="polite">
+        <div style="font-size:2.75rem;margin-bottom:8px;">🟢</div>
+        <h1 class="section-title" style="margin-bottom:10px;">Registration Submitted</h1>
+        <p style="margin:0 0 6px;font-size:1.125rem;font-weight:800;color:var(--black);">
+          Thank you for registering with AtoZ TukGo.
+        </p>
+        <p style="margin:0 0 18px;color:var(--slate-600);">
+          Your driver registration has been submitted successfully.
+        </p>
+
+        <div>
+          <span class="status-badge-lg">🟡 Pending Admin Approval</span>
+        </div>
+
+        <p style="margin:16px auto 8px;max-width:460px;color:var(--slate-600);font-weight:600;">
+          Our team will review your driver and vehicle information before approval.
+        </p>
+
+        <div class="app-id-box tabular">Application ID: ATG-000124</div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;max-width:340px;margin:18px auto 0;">
+          <a href="application-status.html" class="btn btn-primary btn-lg btn-block">View Application Status</a>
+          <a href="index.html" class="btn btn-outline btn-lg btn-block">Back to AtoZ TukGo</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="index.html#home" class="brand-logo" aria-label="AtoZ TukGo Footer Logo">
+            <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img footer-logo-img" />
+            <div class="brand-text">
+              <span class="brand-name" style="color:#FFFFFF;">AtoZ <span>TukGo</span></span>
+              <span class="brand-sub" style="color:#94A3B8;">Sri Lanka Mobility</span>
+            </div>
+          </a>
+          <p class="footer-tagline">Find Nearby. Go Your Way.</p>
+          <p class="footer-desc">Connecting Sri Lankan passengers and nearby approved Tuk drivers through direct phone calls and clear approach maps.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Platform</h4>
+          <ul class="footer-links">
+            <li><a href="index.html#home">Home</a></li>
+            <li><a href="find-tuk.html">Find a Tuk</a></li>
+            <li><a href="become-driver.html">Become a Driver</a></li>
+            <li><a href="application-status.html">Application Status</a></li>
+            <li><a href="driver-dashboard.html">Driver Login</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Prototype &amp; Legal</h4>
+          <ul class="footer-links">
+            <li><a href="admin-approval.html">Admin Approval UI</a></li>
+            <li><a href="index.html#about">About</a></li>
+            <li><a href="index.html#contact">Contact</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 AtoZ TukGo. Visual UI/UX Prototype.</span>
+        <span>Part of the AtoZ Company Family • Sri Lanka</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="become-driver.js"></script>
+</body>
+</html>

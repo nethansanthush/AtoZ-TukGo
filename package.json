@@ -1,0 +1,13 @@
+{
+  "name": "atoz-tukgo",
+  "version": "0.5.0",
+  "description": "AtoZ TukGo — Sri Lanka Tuk Discovery & Direct Call Platform (Real API + GPS Backend)",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "test": "node --no-warnings --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
