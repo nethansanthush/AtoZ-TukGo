@@ -487,13 +487,8 @@
     });
   });
 
-  // Other Prototype Modals (Driver Login, Registration, Legal)
+  // Other Prototype Modals (Registration, Legal)
   const PREVIEW_MODALS = {
-    "driver-login": {
-      title: "Driver Login (Design Preview)",
-      bodyHtml:
-        "<p>Driver authentication is not implemented in this visual UI/UX phase.</p><p style='margin:0;'>Once approved, drivers will sign in here to toggle <strong>Available / Offline</strong> and update status to <strong>🟢 COMING TO YOU</strong>.</p>",
-    },
     "driver-register": {
       title: "Register as a Driver (Design Preview)",
       bodyHtml:
@@ -518,30 +513,6 @@
       const key = trigger.dataset.modal;
       const cfg = PREVIEW_MODALS[key];
       if (!cfg) return;
-      if (key === "driver-login") {
-        openModal({
-          title: cfg.title,
-          bodyHtml: cfg.bodyHtml,
-          actions: [
-            {
-              label: "Open Driver Dashboard Preview →",
-              className: "btn btn-primary btn-block",
-              onClick: () => { window.location.href = "driver-dashboard.html"; },
-            },
-            {
-              label: "Open Admin Approval UI →",
-              className: "btn btn-outline btn-block",
-              onClick: () => { window.location.href = "admin-approval.html"; },
-            },
-            {
-              label: "Close",
-              className: "btn btn-dark btn-block",
-              onClick: closeModal,
-            },
-          ],
-        });
-        return;
-      }
 
       openModal({
         title: cfg.title,
