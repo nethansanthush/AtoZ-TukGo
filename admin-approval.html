@@ -3,40 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AtoZ TukGo Admin — Driver Management, Approvals &amp; Payment Status</title>
-  <meta name="description" content="Visual Admin Dashboard prototype for driver approvals, payment status, and blocking/unblocking drivers." />
+  <title>AtoZ TukGo — Admin Control Panel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="step3.css" />
 </head>
-<body>
-
-  <!-- Header -->
-  <header class="site-header">
+<body class="subpage-body">
+  <header class="site-header" id="top">
     <div class="container header-inner">
       <a href="index.html#home" class="brand-logo" aria-label="AtoZ TukGo Home">
         <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
         <div class="brand-text">
           <span class="brand-name">AtoZ <span>TukGo</span></span>
-          <span class="brand-sub">Admin Console Prototype</span>
+          <span class="brand-sub">Find Nearby. Go Your Way.</span>
         </div>
       </a>
-
       <nav class="desktop-nav" aria-label="Primary Navigation">
         <a href="index.html#home">Home</a>
         <a href="find-tuk.html">Find a Tuk</a>
         <a href="become-driver.html">Become a Driver</a>
-        <a href="admin-approval.html" style="color:var(--green-primary);">Admin UI</a>
         <a href="driver-dashboard.html">Driver Dashboard</a>
+        <a href="admin-approval.html" style="color:var(--green-primary);">Admin Panel</a>
       </nav>
-
       <div class="header-actions">
-        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard</a>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm">Customer Map</a>
+        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Login</a>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm">Find a Tuk</a>
       </div>
-
       <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <line x1="3" y1="6" x2="21" y2="6" />
@@ -50,291 +44,318 @@
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
       <a href="index.html#home" class="mobile-nav-link">Home <span>→</span></a>
-      <a href="find-tuk.html" class="mobile-nav-link">Customer Map <span>→</span></a>
+      <a href="find-tuk.html" class="mobile-nav-link">Find a Tuk <span>→</span></a>
       <a href="become-driver.html" class="mobile-nav-link">Become a Driver <span>→</span></a>
-      <a href="application-status.html" class="mobile-nav-link">Application Status <span>→</span></a>
-      <a href="admin-approval.html" class="mobile-nav-link">Admin UI <span>→</span></a>
       <a href="driver-dashboard.html" class="mobile-nav-link">Driver Dashboard <span>→</span></a>
+      <a href="admin-approval.html" class="mobile-nav-link">Admin Panel <span>→</span></a>
     </nav>
     <div class="mobile-drawer-actions">
-      <a href="driver-dashboard.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">Driver Dashboard Preview</a>
+      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">📍 Find Tuk Near Me</a>
+      <a href="driver-dashboard.html" class="btn btn-outline btn-lg btn-block">Driver Login</a>
     </div>
   </div>
 
   <main class="step3-main">
     <div class="container">
-      <div class="prototype-flow-bar">
-        <a href="application-status.html" class="back-home-link">← Application Status</a>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <div class="flow-nav-pills" aria-label="Prototype Views">
-            <a href="find-tuk.html" class="flow-nav-pill">Customer Map</a>
-            <a href="become-driver.html" class="flow-nav-pill">Registration</a>
-            <a href="admin-approval.html" class="flow-nav-pill is-active">Admin UI</a>
-            <a href="driver-dashboard.html" class="flow-nav-pill">Driver Dashboard</a>
-          </div>
-          <button type="button" class="btn btn-outline btn-sm" id="resetProtoBtn">↻ Reset Demo Data</button>
+    <section class="admin-shell" aria-label="AtoZ TukGo Admin Panel">
+      <aside class="admin-sidebar" aria-label="Admin Navigation">
+        <div class="admin-brand-pill">
+          <strong>AtoZ TukGo Admin</strong>
+          <span>Simple Control Panel</span>
         </div>
-      </div>
 
-      <div class="admin-shell">
-        <!-- Admin Sidebar Navigation -->
-        <aside class="admin-sidebar" aria-label="AtoZ TukGo Admin Navigation">
-          <div class="admin-sidebar-title">AtoZ TukGo Admin</div>
-          <nav class="admin-nav-list">
-            <button type="button" class="admin-nav-btn is-active" data-admin-tab="management">Driver Management</button>
-            <button type="button" class="admin-nav-btn" data-admin-tab="applications">
-              <span>Driver Applications</span>
-              <span class="tabular" id="sidebarPendingBadge">12</span>
+        <nav class="admin-nav-list" id="adminSidebarNav">
+          <button type="button" class="admin-nav-btn is-active" data-section="dashboard">
+            <span>📊 Dashboard</span>
+          </button>
+          <button type="button" class="admin-nav-btn" data-section="drivers">
+            <span>🛺 Drivers</span>
+          </button>
+          <button type="button" class="admin-nav-btn" data-section="applications">
+            <span>📋 Applications</span>
+            <span class="admin-subtab-count" id="navPendingBadge">0</span>
+          </button>
+          <button type="button" class="admin-nav-btn" data-section="attention">
+            <span>⚠️ Blocked / Payment</span>
+            <span class="admin-subtab-count" id="navAttentionBadge">0</span>
+          </button>
+        </nav>
+
+        <div class="admin-sidebar-footer" style="margin-top: 14px; display: grid; gap: 8px;">
+          <button type="button" class="btn btn-outline btn-sm" id="adminRefreshBtn">🔄 Refresh Data</button>
+          <button type="button" class="btn btn-outline btn-sm admin-signout-btn" id="adminSignOutBtn" style="margin-top: 0;">🔒 Sign Out</button>
+        </div>
+      </aside>
+
+      <div class="admin-workspace">
+        <!-- =========================================================
+             1. DASHBOARD
+             ========================================================= -->
+        <section id="adminSectionDashboard" class="admin-section-panel is-active" aria-labelledby="dashHeading">
+          <div class="admin-section-header">
+            <div>
+              <h2 id="dashHeading">Admin Dashboard</h2>
+              <p>Click any summary card to open that filtered list directly.</p>
+            </div>
+            <span class="admin-env-tag">Live Server Data</span>
+          </div>
+
+          <div class="admin-dash-cards-grid" aria-label="Admin Summary Cards">
+            <button type="button" class="admin-dash-card card-available" data-dash-target="drivers" data-dash-filter="available">
+              <span class="admin-dash-card-label">🟢 AVAILABLE DRIVERS</span>
+              <strong class="admin-dash-card-count" id="kpiAvailableCount">0</strong>
+              <span class="admin-dash-card-cta">View Available Drivers →</span>
             </button>
-            <button type="button" class="admin-nav-btn" data-admin-tab="approved">Approved Drivers</button>
-            <button type="button" class="admin-nav-btn" data-admin-tab="blocked">Blocked Drivers</button>
-            <button type="button" class="admin-nav-btn" data-admin-tab="reports">Reports (3)</button>
-            <button type="button" class="admin-nav-btn" data-admin-tab="settings">Settings</button>
-          </nav>
-        </aside>
 
-        <!-- Admin Workspace -->
-        <div>
-          <!-- 12. ADMIN DASHBOARD SUMMARY (5 KPI CARDS) -->
-          <div class="admin-kpi-grid-5" aria-label="Admin Dashboard Summary">
-            <div class="admin-kpi-card">
-              <span>Pending Drivers</span>
-              <strong class="tabular" id="sumPending" style="color:#B45309;">12</strong>
+            <button type="button" class="admin-dash-card card-offline" data-dash-target="drivers" data-dash-filter="offline">
+              <span class="admin-dash-card-label">⚪ OFFLINE DRIVERS</span>
+              <strong class="admin-dash-card-count" id="kpiOfflineCount">0</strong>
+              <span class="admin-dash-card-cta">View Offline Drivers →</span>
+            </button>
+
+            <button type="button" class="admin-dash-card card-pending" data-dash-target="applications" data-dash-filter="pending">
+              <span class="admin-dash-card-label">⏳ PENDING APPLICATIONS</span>
+              <strong class="admin-dash-card-count" id="kpiPendingCount">0</strong>
+              <span class="admin-dash-card-cta">Review Applications →</span>
+            </button>
+
+            <button type="button" class="admin-dash-card card-blocked" data-dash-target="drivers" data-dash-filter="blocked">
+              <span class="admin-dash-card-label">🚫 BLOCKED DRIVERS</span>
+              <strong class="admin-dash-card-count" id="kpiBlockedCount">0</strong>
+              <span class="admin-dash-card-cta">View Blocked Drivers →</span>
+            </button>
+
+            <button type="button" class="admin-dash-card card-payment" data-dash-target="drivers" data-dash-filter="payment_due">
+              <span class="admin-dash-card-label">💰 PAYMENT DUE</span>
+              <strong class="admin-dash-card-count" id="kpiPaymentDueCount">0</strong>
+              <span class="admin-dash-card-cta">View Payment Due →</span>
+            </button>
+          </div>
+
+          <div class="admin-quick-rule-banner">
+            <span><strong>Customer Visibility Rule:</strong> Only drivers who are <strong>Approved + Unblocked + Available + Fresh GPS</strong> appear in Nearby Tuk Finder.</span>
+            <a href="find-tuk.html" class="btn btn-outline btn-sm">Open Customer Map →</a>
+          </div>
+
+          <details class="admin-advanced-details">
+            <summary>System Rules &amp; Quick Page Links</summary>
+            <div class="admin-advanced-body">
+              <div class="governance-grid" style="margin-top: 0;">
+                <article class="governance-card">
+                  <h4>Admin Controls Eligibility</h4>
+                  <p>Admin approves, rejects, blocks, unblocks, and tracks payment status. Approving or unblocking sets a driver to <strong>Offline</strong>, never automatically Available.</p>
+                </article>
+                <article class="governance-card">
+                  <h4>Blocked Overrides Available</h4>
+                  <p>If an Available driver is blocked for overdue payment, their availability control disables and they immediately disappear from Customer Map.</p>
+                </article>
+                <article class="governance-card">
+                  <h4>Direct Phone Call Only</h4>
+                  <p>AtoZ TukGo uses zero ride commission. Customers discover nearby eligible Tuks and call the driver directly via phone.</p>
+                </article>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+                <a href="find-tuk.html" class="btn btn-outline btn-sm">Customer Map (Step 2)</a>
+                <a href="become-driver.html" class="btn btn-outline btn-sm">Driver Registration</a>
+                <a href="application-status.html" class="btn btn-outline btn-sm">Application Status</a>
+                <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard (Step 4)</a>
+              </div>
             </div>
-            <div class="admin-kpi-card">
-              <span>Available Drivers</span>
-              <strong class="tabular" id="sumAvailable" style="color:var(--green-primary);">86</strong>
-            </div>
-            <div class="admin-kpi-card">
-              <span>Offline Drivers</span>
-              <strong class="tabular" id="sumOffline">162</strong>
-            </div>
-            <div class="admin-kpi-card">
-              <span>Payment Due</span>
-              <strong class="tabular" id="sumPaymentDue" style="color:#B45309;">7</strong>
-            </div>
-            <div class="admin-kpi-card">
-              <span>Blocked Drivers</span>
-              <strong class="tabular" id="sumBlocked" style="color:#B91C1C;">3</strong>
+          </details>
+        </section>
+
+        <!-- =========================================================
+             2. DRIVERS
+             ========================================================= -->
+        <section id="adminSectionDrivers" class="admin-section-panel" aria-labelledby="driversHeading">
+          <div class="admin-section-header">
+            <div>
+              <h2 id="driversHeading">Drivers</h2>
+              <p>Search by ID, Name, Phone, or Vehicle Reg, filter by status, and click <strong>VIEW</strong> for full details and controls.</p>
             </div>
           </div>
 
-          <!-- ===============================================================
-               SECTION A: DRIVER MANAGEMENT (SEARCH, FILTERS, PAYMENT, BLOCK/UNBLOCK)
-               =============================================================== -->
-          <section id="driverManagementSection" aria-label="Driver Management">
+          <div class="admin-box" id="driverManagementSection">
+            <div class="mgmt-toolbar">
+              <input
+                type="search"
+                id="mgmtSearchInput"
+                class="mgmt-search-input"
+                placeholder="Search by Driver ID, Name, Phone, or Vehicle Reg..."
+                aria-label="Search drivers"
+              />
+              <div class="mgmt-filter-pills" id="mgmtFilterPills" role="tablist" aria-label="Driver status filters">
+                <button type="button" class="mgmt-filter-pill is-active" data-filter="all">All</button>
+                <button type="button" class="mgmt-filter-pill" data-filter="available">Available</button>
+                <button type="button" class="mgmt-filter-pill" data-filter="offline">Offline</button>
+                <button type="button" class="mgmt-filter-pill" data-filter="pending">Pending</button>
+                <button type="button" class="mgmt-filter-pill" data-filter="payment_due">Payment Due</button>
+                <button type="button" class="mgmt-filter-pill" data-filter="blocked">Blocked</button>
+              </div>
+            </div>
+
             <div class="admin-panel-grid">
-              <!-- Left: Search + Filters + Driver List -->
-              <div class="admin-box">
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-                  <h1 style="margin:0;font-size:1.3125rem;font-weight:800;">Driver Management</h1>
-                  <span style="font-size:0.75rem;font-weight:700;color:var(--slate-500);">Admin controls eligibility</span>
+              <div class="admin-box" style="padding:14px;">
+                <div class="admin-box-head">
+                  <h3>Driver List</h3>
+                  <span id="mgmtListCount">0 drivers</span>
                 </div>
-
-                <!-- 14. Search Drivers -->
-                <div class="mgmt-toolbar">
-                  <label for="driverSearchInput" class="field-hint" style="font-size:0.8125rem;color:var(--black);">Search Drivers</label>
-                  <input
-                    id="driverSearchInput"
-                    type="search"
-                    class="mgmt-search-input"
-                    placeholder="Search Name, Phone, Vehicle Reg, or App ID (e.g. Nimal)..."
-                  />
-
-                  <!-- 13. Driver List Filters -->
-                  <div class="mgmt-filter-pills" role="group" aria-label="Filter Drivers by Status">
-                    <button type="button" class="mgmt-filter-pill is-active" data-mgmt-filter="all">All</button>
-                    <button type="button" class="mgmt-filter-pill" data-mgmt-filter="available">Available</button>
-                    <button type="button" class="mgmt-filter-pill" data-mgmt-filter="offline">Offline</button>
-                    <button type="button" class="mgmt-filter-pill" data-mgmt-filter="pending">Pending</button>
-                    <button type="button" class="mgmt-filter-pill" data-mgmt-filter="payment_due">Payment Due</button>
-                    <button type="button" class="mgmt-filter-pill" data-mgmt-filter="blocked">Blocked</button>
-                  </div>
-                </div>
-
-                <div class="app-list" id="mgmtDriverList"></div>
+                <div id="mgmtDriverList" class="mgmt-driver-list"></div>
               </div>
 
-              <!-- Right: Driver Profile Admin View + Payment Status + Block/Unblock -->
-              <div class="admin-box" id="mgmtDetailPanel" aria-label="Selected Driver Admin View">
+              <div class="admin-box" id="mgmtDetailPanel" style="padding:14px;">
                 <!-- Populated dynamically by admin-approval.js -->
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <!-- ===============================================================
-               SECTION B: PENDING DRIVER APPLICATIONS & APPROVAL REVIEW (STEP 3)
-               =============================================================== -->
-          <section class="admin-section-divider" id="driverApplicationsSection" aria-label="Pending Driver Applications Review">
-            <div class="admin-panel-grid" id="adminApplicationsView">
-              <!-- Left: Pending Driver Applications List -->
-              <div class="admin-box">
-                <h2>Pending Driver Applications</h2>
-                <div class="app-list">
-                  <article class="app-row-card is-selected" data-applicant-card="nimal">
-                    <div class="app-row-meta">
-                      <strong>Nimal Perera</strong>
-                      <span>🛺 Tuk • Colombo 07</span>
-                      <span>📞 077 XXX XXXX</span>
-                      <span class="status-pill" data-applicant-pill="nimal" style="margin-top:6px;">🟡 Pending</span>
-                    </div>
-                    <button type="button" class="btn btn-dark btn-sm" data-review-applicant="nimal">
-                      Review
-                    </button>
-                  </article>
+        <!-- =========================================================
+             3. APPLICATIONS
+             ========================================================= -->
+        <section id="adminSectionApplications" class="admin-section-panel" aria-labelledby="appsHeading">
+          <div class="admin-section-header">
+            <div>
+              <h2 id="appsHeading">Driver Applications</h2>
+              <p>Review submitted applications. Pending applications are shown first by default.</p>
+            </div>
+          </div>
 
-                  <article class="app-row-card" data-applicant-card="sunil">
-                    <div class="app-row-meta">
-                      <strong>Sunil Fernando</strong>
-                      <span>🛺 Tuk • Colombo 03</span>
-                      <span>📞 071 XXX XXXX</span>
-                      <span class="status-pill" data-applicant-pill="sunil" style="margin-top:6px;">🟡 Pending</span>
-                    </div>
-                    <button type="button" class="btn btn-outline btn-sm" data-review-applicant="sunil">
-                      Review
-                    </button>
-                  </article>
-                </div>
+          <div class="admin-subtabs" id="appStatusTabs" role="tablist" aria-label="Application status tabs">
+            <button type="button" class="admin-subtab-btn is-active" data-app-tab="pending">
+              ⏳ Pending <span class="admin-subtab-count" id="appTabPendingCount">0</span>
+            </button>
+            <button type="button" class="admin-subtab-btn" data-app-tab="approved">
+              ✅ Approved <span class="admin-subtab-count" id="appTabApprovedCount">0</span>
+            </button>
+            <button type="button" class="admin-subtab-btn" data-app-tab="rejected">
+              ❌ Rejected <span class="admin-subtab-count" id="appTabRejectedCount">0</span>
+            </button>
+          </div>
+
+          <div class="admin-panel-grid" id="driverApplicationsSection">
+            <div class="admin-box">
+              <div class="admin-box-head">
+                <h3 id="applicationsListHeading">Pending Applications</h3>
+                <span id="applicationsListCount">0</span>
               </div>
-
-              <!-- Right: Driver Application Review & Approval Success State -->
-              <div class="admin-box" id="adminReviewPanel">
-                <div id="reviewDetailsState">
-                  <div class="review-profile-head">
-                    <img src="assets/driver-nimal.jpg" alt="Driver Profile Photo" class="driver-avatar-photo" id="reviewPhoto" />
-                    <div>
-                      <span style="font-size:0.75rem;font-weight:800;color:var(--slate-500);text-transform:uppercase;">Driver Application</span>
-                      <h2 style="margin:2px 0 6px;font-size:1.35rem;" id="reviewName">Nimal Perera</h2>
-                      <span class="status-pill" id="reviewStatusPill" style="background:var(--yellow-soft);color:var(--yellow-ink);">
-                        🟡 Pending Approval
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="review-detail-grid">
-                    <div class="detail-block">
-                      <h4>Personal Information</h4>
-                      <ul>
-                        <li>Full Name: <span id="revFullName">Nimal Perera</span></li>
-                        <li>Phone: <span id="revPhone">077 412 8821</span></li>
-                        <li>WhatsApp: <span id="revWhatsapp">077 412 8821</span></li>
-                        <li>NIC / ID: <span id="revNic">198812345678 (Admin Only)</span></li>
-                      </ul>
-                    </div>
-
-                    <div class="detail-block">
-                      <h4>Vehicle &amp; Service Area</h4>
-                      <ul>
-                        <li>Type: <span>Tuk</span></li>
-                        <li>Registration: <span id="revRegNo">WP ABC-1234</span></li>
-                        <li>Model: <span id="revModel">Bajaj RE 4S</span></li>
-                        <li>Colour: <span id="revColour">Green &amp; Black</span></li>
-                        <li>Service Area: <strong id="revArea">Colombo 07</strong></li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div style="margin-bottom:8px;font-size:0.78rem;font-weight:800;text-transform:uppercase;color:var(--slate-500);">
-                    Submitted Documents
-                  </div>
-                  <div class="doc-chips-grid">
-                    <div class="doc-chip">✓ Driver Licence</div>
-                    <div class="doc-chip">✓ Vehicle Registration</div>
-                    <div class="doc-chip">✓ Driver Photo</div>
-                    <div class="doc-chip">✓ Vehicle Photo</div>
-                  </div>
-
-                  <div class="admin-action-stack">
-                    <button type="button" class="btn btn-primary btn-lg btn-block" id="approveDriverBtn">
-                      ✅ APPROVE DRIVER
-                    </button>
-                    <div class="admin-secondary-actions">
-                      <button type="button" class="btn btn-warn-outline btn-sm" id="requestInfoBtn">
-                        ⚠️ REQUEST MORE INFORMATION
-                      </button>
-                      <button type="button" class="btn btn-danger-outline btn-sm" id="rejectDriverBtn">
-                        ❌ REJECT APPLICATION
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Approval Success State -->
-                <div id="approvalSuccessState" style="display:none;text-align:center;padding:14px 6px;">
-                  <div style="font-size:2.5rem;margin-bottom:8px;">🟢</div>
-                  <h2 style="margin:0 0 8px;font-size:1.5rem;">Driver Approved</h2>
-                  <p style="margin:0 0 18px;font-size:1rem;font-weight:700;color:var(--black);" id="approvedSuccessText">
-                    Nimal Perera has been approved as an AtoZ TukGo driver.
-                  </p>
-
-                  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:16px;">
-                    <span class="status-badge-lg approved">Status: Approved</span>
-                    <span class="status-badge-lg" style="background:#FEE2E2;border-color:#FCA5A5;color:#991B1B;">Next status: Offline</span>
-                  </div>
-
-                  <div style="padding:14px;border-radius:var(--radius-md);background:var(--surface-muted);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);margin-bottom:20px;text-align:left;">
-                    <strong>Important (Approved ≠ Available):</strong> An approved driver does <strong>not</strong> automatically become Available. <span id="approvedDriverFirst">Nimal</span> must log in and manually select <strong>🟢 GO AVAILABLE</strong> before appearing on the customer Sri Lanka map.
-                  </div>
-
-                  <div style="display:flex;flex-direction:column;gap:10px;">
-                    <a href="driver-dashboard.html" class="btn btn-primary btn-lg btn-block">
-                      Open Driver Dashboard Preview →
-                    </a>
-                    <button type="button" class="btn btn-outline btn-sm btn-block" id="backToReviewListBtn">
-                      Review Another Application
-                    </button>
-                  </div>
-                </div>
-
-                <div id="secondaryActionFeedback" style="display:none;margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--yellow-soft);border:1px solid #FDE047;font-size:0.875rem;font-weight:700;color:var(--yellow-ink);"></div>
+              <div class="application-list" id="applicationsList">
+                <!-- Populated dynamically from /api/admin/drivers -->
               </div>
             </div>
-          </section>
 
-          <!-- ===============================================================
-               GOVERNANCE RULE SUMMARY (ADMIN / DRIVER / CUSTOMER)
-               =============================================================== -->
-          <section class="governance-grid" aria-label="Platform Control & Visibility Rules">
-            <article class="governance-card">
-              <h3>🛡️ ADMIN CONTROLS</h3>
-              <ul>
-                <li>Approve &amp; Reject applications</li>
-                <li>Block &amp; Unblock driver accounts</li>
-                <li>Manage administrative payment status</li>
-              </ul>
-            </article>
-            <article class="governance-card">
-              <h3>🛺 DRIVER CONTROLS</h3>
-              <ul>
-                <li>Available / Offline (after unblocked)</li>
-                <li>Coming to Customer</li>
-                <li>Arrived / Finished</li>
-              </ul>
-            </article>
-            <article class="governance-card" style="border-color:var(--green-primary);background:var(--green-soft);">
-              <h3>👁 CUSTOMER SEES</h3>
-              <ul>
-                <li>Only <strong>Approved + Unblocked + Available</strong> drivers</li>
-                <li>Blocked drivers disappear immediately</li>
-                <li>No private admin/payment info exposed</li>
-              </ul>
-            </article>
-          </section>
-        </div>
+            <div class="admin-box admin-review-box" id="adminReviewPanel">
+              <div id="reviewDetailsState">
+                <div class="review-profile-head">
+                  <img id="revPhoto" src="assets/driver-nimal.jpg" alt="Driver applicant profile" class="driver-avatar-photo" />
+                  <div>
+                    <h3 id="revName">Select an Application</h3>
+                    <div class="review-subline">
+                      <span class="status-pill status-pill-pending" id="revStatusBadge">🟡 Pending Approval</span>
+                      <span id="revAppId">ID: —</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="review-detail-grid">
+                  <div class="detail-block">
+                    <h4>Personal Information</h4>
+                    <p><strong>Full Name:</strong> <span id="revFullName">—</span></p>
+                    <p><strong>Phone:</strong> <span id="revPhone">—</span></p>
+                    <p><strong>WhatsApp:</strong> <span id="revWhatsapp">—</span></p>
+                    <p><strong>NIC / ID:</strong> <span id="revNic">—</span></p>
+                  </div>
+                  <div class="detail-block">
+                    <h4>Vehicle &amp; Service Area</h4>
+                    <p><strong>Vehicle:</strong> <span id="revVehicle">—</span></p>
+                    <p><strong>Reg. Number:</strong> <span id="revReg">—</span></p>
+                    <p><strong>Model &amp; Colour:</strong> <span id="revModel">—</span></p>
+                    <p><strong>Service Area:</strong> <span id="revArea">—</span></p>
+                  </div>
+                </div>
+
+                <div class="detail-block">
+                  <h4>Verification Documents (Admin Only)</h4>
+                  <div class="doc-chips-grid">
+                    <span class="doc-chip">✓ Driver Licence</span>
+                    <span class="doc-chip">✓ Vehicle Registration</span>
+                    <span class="doc-chip">✓ Driver Photo</span>
+                    <span class="doc-chip">✓ Vehicle Photo</span>
+                  </div>
+                </div>
+
+                <div class="admin-action-stack">
+                  <button type="button" class="btn btn-primary btn-full btn-lg" id="approveDriverBtn">✅ APPROVE DRIVER</button>
+                  <div class="admin-secondary-actions">
+                    <button type="button" class="btn btn-outline" id="requestInfoBtn">⚠️ REQUEST MORE INFORMATION</button>
+                    <button type="button" class="btn btn-danger-outline" id="rejectDriverBtn">❌ REJECT APPLICATION</button>
+                  </div>
+                </div>
+                <p class="admin-feedback-msg" id="secondaryActionFeedback" hidden></p>
+              </div>
+
+              <div id="approvalSuccessState" hidden>
+                <div class="status-badge-lg status-approved">🟢 Driver Approved</div>
+                <h3 id="approvedTitle">Driver has been approved</h3>
+                <p class="approved-sub">Status is now <strong>Approved + Offline</strong>. They will NOT become Available automatically — they must log in with Driver ID / NIC and press <strong>GO AVAILABLE</strong>.</p>
+                <div class="approved-status-boxes">
+                  <div class="approved-mini-box">
+                    <span>Approval Status</span>
+                    <strong>✅ Approved</strong>
+                  </div>
+                  <div class="approved-mini-box">
+                    <span>Initial Driver Status</span>
+                    <strong>🔴 OFFLINE</strong>
+                  </div>
+                </div>
+                <div class="success-actions" style="margin-top: 16px;">
+                  <a href="driver-dashboard.html" class="btn btn-primary btn-full">Preview Driver Dashboard →</a>
+                  <button type="button" class="btn btn-outline btn-full" id="backToApplicationsBtn">Review Another Application</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             4. BLOCKED / PAYMENT
+             ========================================================= -->
+        <section id="adminSectionAttention" class="admin-section-panel" aria-labelledby="attentionHeading">
+          <div class="admin-section-header">
+            <div>
+              <h2 id="attentionHeading">Blocked &amp; Payment Management</h2>
+              <p>Quickly unblock eligible drivers or mark overdue payments as paid.</p>
+            </div>
+          </div>
+
+          <div class="admin-subtabs" id="attentionTabs" role="tablist" aria-label="Blocked and payment tabs">
+            <button type="button" class="admin-subtab-btn is-active" data-attention-tab="blocked">
+              🚫 BLOCKED DRIVERS <span class="admin-subtab-count" id="attTabBlockedCount">0</span>
+            </button>
+            <button type="button" class="admin-subtab-btn" data-attention-tab="payment_due">
+              💰 PAYMENT DUE <span class="admin-subtab-count" id="attTabPaymentCount">0</span>
+            </button>
+          </div>
+
+          <div class="admin-box">
+            <div id="attentionList" class="mgmt-driver-list">
+              <!-- Populated dynamically by admin-approval.js -->
+            </div>
+          </div>
+        </section>
       </div>
+    </section>
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-bottom" style="padding-top:0;border:none;">
-        <span>© 2026 AtoZ TukGo Admin Prototype. Visual UI/UX Only.</span>
-        <span>Part of the AtoZ Company Family • Sri Lanka</span>
-      </div>
+  <footer class="site-footer" style="margin-top: 40px;">
+    <div class="container footer-bottom">
+      <p>AtoZ TukGo — Admin Control Panel</p>
+      <p class="footer-note">Drivers stay Offline after approval or unblock until they manually press GO AVAILABLE.</p>
     </div>
   </footer>
 
-  <!-- Block / Unblock Confirmation Modal -->
+  <!-- Admin Auth & Confirmation Modal -->
   <div class="modal-backdrop" id="adminConfirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">

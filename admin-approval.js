@@ -1,97 +1,169 @@
-/* ==========================================================================
-   AtoZ TukGo — Admin Driver Management & Approvals Wired to Real Backend API
-   Uses:
-     - POST /api/auth/admin/login
-     - GET  /api/admin/drivers
-     - POST /api/admin/drivers/:id/(approve|reject|block|unblock|payment)
-   ========================================================================== */
-
 (() => {
-  "use strict";
-
-  const ADMIN_TOKEN_KEY = "atoz_admin_token";
-  let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || null;
-  let driversCache = [];
-
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mobileDrawer = document.getElementById("mobileDrawer");
+
+  function setDrawerOpen(open) {
+    if (!mobileMenuBtn || !mobileDrawer) return;
+    mobileDrawer.classList.toggle("is-open", open);
+    mobileMenuBtn.setAttribute("aria-expanded", String(open));
+    mobileDrawer.setAttribute("aria-hidden", String(!open));
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+
   if (mobileMenuBtn && mobileDrawer) {
     mobileMenuBtn.addEventListener("click", () => {
-      const open = !mobileDrawer.classList.contains("is-open");
-      mobileDrawer.classList.toggle("is-open", open);
-      mobileMenuBtn.setAttribute("aria-expanded", String(open));
-      mobileDrawer.setAttribute("aria-hidden", String(!open));
+      setDrawerOpen(!mobileDrawer.classList.contains("is-open"));
+    });
+    mobileDrawer.querySelectorAll(".mobile-nav-link").forEach((link) => {
+      link.addEventListener("click", () => setDrawerOpen(false));
     });
   }
 
-  let activeFilter = "all";
-  let searchQuery = "";
-  let selectedDriverId = "sunil";
-  let activeApplicantId = "kavinda";
+  const ADMIN_TOKEN_KEY = "atoz_admin_token";
+  let driversCache = [];
 
-  const mgmtListEl = document.getElementById("mgmtDriverList");
-  const mgmtDetailEl = document.getElementById("mgmtDetailPanel");
-  const searchInput = document.getElementById("driverSearchInput");
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
-  async function adminApi(url, options = {}) {
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
-    const res = await fetch(url, { ...options, headers });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if ((res.status === 401 || res.status === 403) && url !== "/api/auth/admin/login") {
-        adminToken = null;
-        sessionStorage.removeItem(ADMIN_TOKEN_KEY);
-        showAdminLoginGate();
-      }
-      const err = new Error(data.error || `HTTP ${res.status}`);
-      err.status = res.status;
-      throw err;
+  function getAdminToken() {
+    try {
+      return sessionStorage.getItem(ADMIN_TOKEN_KEY) || "";
+    } catch {
+      return "";
     }
-    return data;
+  }
+
+  function setAdminToken(token) {
+    try {
+      if (token) sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+      else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch {
+      // ignore storage failure
+    }
   }
 
   function setAdminWorkspaceLocked(locked) {
     const shell = document.querySelector(".admin-shell");
-    if (shell) shell.style.visibility = locked ? "hidden" : "visible";
+    if (shell) {
+      shell.style.visibility = locked ? "hidden" : "visible";
+      shell.style.pointerEvents = locked ? "none" : "auto";
+    }
   }
 
-  function showAdminLoginGate(errorMsg = "") {
-    setAdminWorkspaceLocked(true);
-    if (!confirmModal || !confirmTitle || !confirmBody || !confirmActions) return;
+  async function adminApi(path, opts = {}) {
+    const token = getAdminToken();
+    const res = await fetch(path, {
+      ...opts,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      setAdminToken("");
+      setAdminWorkspaceLocked(true);
+      showAdminLoginGate(data.error || "Please sign in as AtoZ TukGo Admin.");
+      throw new Error(data.error || "Unauthorized");
+    }
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
 
-    if (confirmClose) confirmClose.style.display = "none";
-    confirmTitle.textContent = "AtoZ TukGo Admin Login";
-    confirmBody.innerHTML = `
-      <p style="margin:0 0 14px;color:var(--slate-600);font-size:0.9rem;">
-        Sign in with your administrator email and password to access Driver Management and Approvals.
-      </p>
-      <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:12px;">
-        <div class="form-field">
-          <label for="adminEmailInput">Admin Email</label>
-          <input id="adminEmailInput" class="form-input" type="email" autocomplete="username" placeholder="Enter admin email" required />
-        </div>
-        <div class="form-field">
-          <label for="adminPasswordInput">Password</label>
-          <input id="adminPasswordInput" class="form-input" type="password" autocomplete="current-password" placeholder="Enter admin password" required />
-        </div>
-        <p id="adminLoginError" style="display:${errorMsg ? "block" : "none"};margin:0;color:#B91C1C;font-size:0.85rem;font-weight:700;">${errorMsg}</p>
-        <button type="submit" class="btn btn-primary btn-block" id="adminLoginSubmitBtn">Sign In to Admin</button>
-      </form>
+  // Elements
+  const modal = document.getElementById("adminConfirmModal");
+  const modalTitle = document.getElementById("confirmModalTitle");
+  const modalBody = document.getElementById("confirmModalBody");
+  const modalActions = document.getElementById("confirmModalActions");
+  const modalClose = document.getElementById("confirmModalClose");
+
+  const sectionPanels = {
+    dashboard: document.getElementById("adminSectionDashboard"),
+    drivers: document.getElementById("adminSectionDrivers"),
+    applications: document.getElementById("adminSectionApplications"),
+    attention: document.getElementById("adminSectionAttention"),
+  };
+
+  const mgmtDriverList = document.getElementById("mgmtDriverList");
+  const mgmtDetailPanel = document.getElementById("mgmtDetailPanel");
+  const mgmtSearchInput = document.getElementById("mgmtSearchInput");
+  const mgmtFilterPills = document.getElementById("mgmtFilterPills");
+  const mgmtListCount = document.getElementById("mgmtListCount");
+
+  const kpiPendingCount = document.getElementById("kpiPendingCount");
+  const kpiAvailableCount = document.getElementById("kpiAvailableCount");
+  const kpiOfflineCount = document.getElementById("kpiOfflineCount");
+  const kpiPaymentDueCount = document.getElementById("kpiPaymentDueCount");
+  const kpiBlockedCount = document.getElementById("kpiBlockedCount");
+  const navPendingBadge = document.getElementById("navPendingBadge");
+  const navAttentionBadge = document.getElementById("navAttentionBadge");
+
+  const appStatusTabs = document.getElementById("appStatusTabs");
+  const applicationsList = document.getElementById("applicationsList");
+  const applicationsListHeading = document.getElementById("applicationsListHeading");
+  const applicationsListCount = document.getElementById("applicationsListCount");
+  const appTabPendingCount = document.getElementById("appTabPendingCount");
+  const appTabApprovedCount = document.getElementById("appTabApprovedCount");
+  const appTabRejectedCount = document.getElementById("appTabRejectedCount");
+
+  const reviewDetailsState = document.getElementById("reviewDetailsState");
+  const approvalSuccessState = document.getElementById("approvalSuccessState");
+  const approveDriverBtn = document.getElementById("approveDriverBtn");
+  const rejectDriverBtn = document.getElementById("rejectDriverBtn");
+  const requestInfoBtn = document.getElementById("requestInfoBtn");
+  const backToApplicationsBtn = document.getElementById("backToApplicationsBtn");
+  const secondaryActionFeedback = document.getElementById("secondaryActionFeedback");
+
+  const attentionTabs = document.getElementById("attentionTabs");
+  const attentionList = document.getElementById("attentionList");
+  const attTabBlockedCount = document.getElementById("attTabBlockedCount");
+  const attTabPaymentCount = document.getElementById("attTabPaymentCount");
+
+  const refreshBtn = document.getElementById("adminRefreshBtn");
+  const signOutBtn = document.getElementById("adminSignOutBtn");
+
+  let activeSection = "dashboard";
+  let activeFilter = "all";
+  let searchQuery = "";
+  let selectedDriverId = "";
+  let activeAppTab = "pending";
+  let selectedApplicantId = "";
+  let activeAttentionTab = "blocked";
+
+  function showAdminLoginGate(errorNote = "") {
+    if (!modal || !modalTitle || !modalBody || !modalActions) return;
+    modalTitle.textContent = "AtoZ TukGo Admin Sign In";
+    modalBody.innerHTML = `
+      <p>Sign in with your administrator credentials to manage drivers, approvals, payments, and live status.</p>
+      <div class="form-field" style="margin-top:12px;">
+        <label for="adminLoginEmail">Admin Email</label>
+        <input id="adminLoginEmail" class="form-input" type="email" autocomplete="username" placeholder="Enter admin email" />
+      </div>
+      <div class="form-field" style="margin-top:10px;">
+        <label for="adminLoginPassword">Password</label>
+        <input id="adminLoginPassword" class="form-input" type="password" autocomplete="current-password" placeholder="Enter password" />
+      </div>
+      <p id="adminLoginError" style="margin-top:10px;color:#b91c1c;font-weight:700;font-size:0.9rem;${errorNote ? "" : "display:none;"}">${escapeHtml(errorNote)}</p>
     `;
-    confirmActions.innerHTML = "";
-    confirmModal.classList.add("is-open");
+    modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="adminLoginSubmitBtn">Sign In to Admin Panel</button>`;
+    modal.classList.add("is-open");
 
-    const loginForm = document.getElementById("adminLoginForm");
-    loginForm?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("adminEmailInput")?.value.trim() || "";
-      const password = document.getElementById("adminPasswordInput")?.value || "";
+    const submitLogin = async () => {
+      const email = document.getElementById("adminLoginEmail")?.value?.trim() || "";
+      const password = document.getElementById("adminLoginPassword")?.value || "";
       const errEl = document.getElementById("adminLoginError");
-      const submitBtn = document.getElementById("adminLoginSubmitBtn");
-      if (submitBtn) submitBtn.disabled = true;
-
+      const btn = document.getElementById("adminLoginSubmitBtn");
+      if (btn) btn.disabled = true;
       try {
         const res = await fetch("/api/auth/admin/login", {
           method: "POST",
@@ -99,589 +171,874 @@
           body: JSON.stringify({ email, password }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (errEl) {
-            errEl.textContent = data.error || "Invalid email or password.";
-            errEl.style.display = "block";
-          }
-          return;
+        if (!res.ok || !data.token) {
+          throw new Error(data.error || "Invalid email or password.");
         }
-        adminToken = data.token;
-        sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
-        if (confirmClose) confirmClose.style.display = "inline-flex";
-        closeConfirmModal();
+        setAdminToken(data.token);
+        closeModal(true);
         setAdminWorkspaceLocked(false);
         await loadAllDriversFromApi();
-      } catch {
+      } catch (err) {
         if (errEl) {
-          errEl.textContent = "Unable to connect to authentication server.";
+          errEl.textContent = err.message || "Sign in failed.";
           errEl.style.display = "block";
         }
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        if (btn) btn.disabled = false;
       }
+    };
+
+    document.getElementById("adminLoginSubmitBtn")?.addEventListener("click", submitLogin);
+    document.getElementById("adminLoginPassword")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitLogin();
     });
   }
 
-  async function loadAllDriversFromApi() {
-    if (!adminToken) {
-      showAdminLoginGate();
-      return;
-    }
-    const data = await adminApi("/api/admin/drivers");
-    driversCache = Array.isArray(data.drivers) ? data.drivers : [];
-    setAdminWorkspaceLocked(false);
-    refreshAllManagement();
+  function closeModal(force = false) {
+    if (!force && !getAdminToken()) return;
+    modal?.classList.remove("is-open");
   }
 
-  function statusBadgeHtml(driver) {
+  modalClose?.addEventListener("click", () => closeModal(false));
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal(false);
+  });
+
+  function switchAdminSection(sectionName) {
+    if (!sectionPanels[sectionName]) return;
+    activeSection = sectionName;
+
+    Object.entries(sectionPanels).forEach(([key, panel]) => {
+      panel?.classList.toggle("is-active", key === sectionName);
+    });
+
+    document.querySelectorAll("#adminSidebarNav .admin-nav-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.section === sectionName);
+    });
+  }
+
+  function getStatusChip(driver) {
     if (driver.blocked) {
-      return '<span class="badge-chip badge-blocked">🚫 Blocked</span>';
+      return { cls: "badge-blocked", label: "🚫 Blocked" };
     }
     if (driver.approvalStatus === "pending") {
-      return '<span class="badge-chip badge-pending">🟡 Pending Approval</span>';
+      return { cls: "badge-pending", label: "⏳ Pending" };
     }
     if (driver.approvalStatus === "rejected") {
-      return '<span class="badge-chip badge-blocked">❌ Rejected</span>';
+      return { cls: "badge-blocked", label: "❌ Rejected" };
     }
-    if (driver.availabilityStatus === "available" || driver.availabilityStatus === "coming") {
-      return '<span class="badge-chip badge-available">🟢 Available</span>';
+    if (driver.availabilityStatus === "available") {
+      return { cls: "badge-available", label: "🟢 Available" };
     }
-    return '<span class="badge-chip badge-offline">⚪ Offline</span>';
+    return { cls: "badge-offline", label: "⚪ Offline" };
   }
 
-  function paymentBadgeHtml(driver) {
+  function getApprovalChip(driver) {
+    if (driver.approvalStatus === "approved") {
+      return { cls: "badge-available", label: "✅ Approved" };
+    }
+    if (driver.approvalStatus === "rejected") {
+      return { cls: "badge-blocked", label: "❌ Rejected" };
+    }
+    return { cls: "badge-pending", label: "⏳ Pending Approval" };
+  }
+
+  function getPaymentChip(driver) {
     if (driver.paymentStatus === "overdue") {
-      return '<span class="badge-chip badge-overdue">🔴 Payment Overdue</span>';
+      return { cls: "badge-overdue", label: "🔴 Overdue" };
     }
     if (driver.paymentStatus === "due") {
-      return '<span class="badge-chip badge-due">⚠️ Payment Due</span>';
+      return { cls: "badge-due", label: "⚠️ Payment Due" };
     }
-    return '<span class="badge-chip badge-available">🟢 Up to Date</span>';
+    return { cls: "badge-available", label: "🟢 Paid" };
   }
 
   function updateSummaryCards() {
-    const pending = driversCache.filter((d) => d.approvalStatus === "pending").length;
-    const available = driversCache.filter(
-      (d) =>
-        d.approvalStatus === "approved" &&
-        !d.blocked &&
-        (d.availabilityStatus === "available" || d.availabilityStatus === "coming")
-    ).length;
-    const offline = driversCache.filter(
-      (d) => d.approvalStatus === "approved" && !d.blocked && d.availabilityStatus === "offline"
-    ).length;
-    const paymentDue = driversCache.filter(
+    const pendingList = driversCache.filter((d) => d.approvalStatus === "pending");
+    const approvedList = driversCache.filter((d) => d.approvalStatus === "approved");
+    const rejectedList = driversCache.filter((d) => d.approvalStatus === "rejected");
+    const blockedList = driversCache.filter((d) => d.blocked);
+    const availableList = driversCache.filter(
+      (d) => d.approvalStatus === "approved" && !d.blocked && d.availabilityStatus === "available"
+    );
+    const offlineList = driversCache.filter(
+      (d) => d.approvalStatus === "approved" && !d.blocked && d.availabilityStatus !== "available"
+    );
+    const paymentDueList = driversCache.filter(
       (d) => d.paymentStatus === "due" || d.paymentStatus === "overdue"
+    );
+    const attentionUniqueCount = driversCache.filter(
+      (d) => d.blocked || d.paymentStatus === "due" || d.paymentStatus === "overdue"
     ).length;
-    const blocked = driversCache.filter((d) => d.blocked).length;
 
-    const setVal = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = String(v);
-    };
-    setVal("sumPending", pending);
-    setVal("sumAvailable", available);
-    setVal("sumOffline", offline);
-    setVal("sumPaymentDue", paymentDue);
-    setVal("sumBlocked", blocked);
-    setVal("sidebarPendingBadge", pending);
+    if (kpiPendingCount) kpiPendingCount.textContent = String(pendingList.length);
+    if (kpiAvailableCount) kpiAvailableCount.textContent = String(availableList.length);
+    if (kpiOfflineCount) kpiOfflineCount.textContent = String(offlineList.length);
+    if (kpiPaymentDueCount) kpiPaymentDueCount.textContent = String(paymentDueList.length);
+    if (kpiBlockedCount) kpiBlockedCount.textContent = String(blockedList.length);
+
+    if (navPendingBadge) navPendingBadge.textContent = String(pendingList.length);
+    if (navAttentionBadge) navAttentionBadge.textContent = String(attentionUniqueCount);
+
+    if (appTabPendingCount) appTabPendingCount.textContent = String(pendingList.length);
+    if (appTabApprovedCount) appTabApprovedCount.textContent = String(approvedList.length);
+    if (appTabRejectedCount) appTabRejectedCount.textContent = String(rejectedList.length);
+
+    if (attTabBlockedCount) attTabBlockedCount.textContent = String(blockedList.length);
+    if (attTabPaymentCount) attTabPaymentCount.textContent = String(paymentDueList.length);
   }
 
   function matchesFilter(driver) {
+    if (activeFilter === "all") return true;
     if (activeFilter === "available") {
-      return (
-        driver.approvalStatus === "approved" &&
-        !driver.blocked &&
-        (driver.availabilityStatus === "available" || driver.availabilityStatus === "coming")
-      );
+      return driver.approvalStatus === "approved" && !driver.blocked && driver.availabilityStatus === "available";
     }
     if (activeFilter === "offline") {
-      return (
-        driver.approvalStatus === "approved" &&
-        !driver.blocked &&
-        driver.availabilityStatus === "offline"
-      );
+      return driver.approvalStatus === "approved" && !driver.blocked && driver.availabilityStatus !== "available";
     }
-    if (activeFilter === "pending") return driver.approvalStatus === "pending";
+    if (activeFilter === "pending") {
+      return driver.approvalStatus === "pending";
+    }
     if (activeFilter === "payment_due") {
       return driver.paymentStatus === "due" || driver.paymentStatus === "overdue";
     }
-    if (activeFilter === "blocked") return Boolean(driver.blocked);
+    if (activeFilter === "blocked") {
+      return Boolean(driver.blocked);
+    }
     return true;
   }
 
   function matchesSearch(driver) {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.trim().toLowerCase();
-    return (
-      driver.name.toLowerCase().includes(q) ||
-      driver.phone.toLowerCase().includes(q) ||
-      driver.regNo.toLowerCase().includes(q) ||
-      driver.appId.toLowerCase().includes(q)
-    );
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return [driver.id, driver.appId, driver.name, driver.phone, driver.regNo, driver.area]
+      .filter(Boolean)
+      .some((val) => String(val).toLowerCase().includes(q));
+  }
+
+  function setDriverFilter(filterValue) {
+    activeFilter = filterValue || "all";
+    mgmtFilterPills?.querySelectorAll(".mgmt-filter-pill").forEach((pill) => {
+      pill.classList.toggle("is-active", pill.dataset.filter === activeFilter);
+    });
   }
 
   function renderDriverList() {
-    if (!mgmtListEl) return;
+    if (!mgmtDriverList) return;
     const filtered = driversCache.filter((d) => matchesFilter(d) && matchesSearch(d));
 
-    if (filtered.length === 0) {
-      mgmtListEl.innerHTML =
-        '<div style="padding:20px;text-align:center;color:var(--slate-500);font-weight:700;">No drivers match your current filter or search.</div>';
+    if (mgmtListCount) {
+      mgmtListCount.textContent = `${filtered.length} ${filtered.length === 1 ? "driver" : "drivers"}`;
+    }
+
+    if (!filtered.length) {
+      mgmtDriverList.innerHTML = `<div class="admin-empty-box">No drivers match this filter or search query.</div>`;
       return;
     }
 
-    mgmtListEl.innerHTML = filtered
-      .map((d) => {
-        const isSel = d.id === selectedDriverId ? "is-selected" : "";
-        const isBlocked = d.blocked ? "is-blocked-row" : "";
-        const actionBtn = d.blocked
-          ? `<button type="button" class="btn btn-primary btn-sm" data-action-unblock="${d.id}">✅ UNBLOCK DRIVER</button>`
-          : `<button type="button" class="btn btn-danger-outline btn-sm" data-action-block="${d.id}">🚫 BLOCK DRIVER</button>`;
+    if (!selectedDriverId || !filtered.some((d) => d.id === selectedDriverId)) {
+      selectedDriverId = filtered[0].id;
+    }
+
+    mgmtDriverList.innerHTML = filtered
+      .map((driver) => {
+        const availChip = getStatusChip(driver);
+        const approvalChip = getApprovalChip(driver);
+        const payChip = getPaymentChip(driver);
+        const blockedLabel = driver.blocked ? "🚫 Blocked" : "🟢 Unblocked";
+        const isSelected = driver.id === selectedDriverId;
 
         return `
-          <article class="mgmt-driver-card ${isSel} ${isBlocked}" data-mgmt-card="${d.id}">
+          <article class="mgmt-driver-card ${isSelected ? "is-selected" : ""}" data-driver-id="${escapeHtml(driver.id)}">
             <div class="mgmt-driver-head">
               <div>
-                <strong style="font-size:1.03125rem;color:var(--black);display:block;">${d.name}</strong>
-                <span style="font-size:0.84375rem;font-weight:700;color:var(--slate-600);display:block;">
-                  🛺 ${d.vehicleType} — ${d.regNo} • ${d.area} • ⭐ ${d.rating}
-                </span>
-                <span style="font-size:0.78rem;font-weight:600;color:var(--slate-500);display:block;margin-top:2px;">
-                  ID: ${d.appId} • Due Date: ${d.dueDate}
-                </span>
+                <strong>${escapeHtml(driver.name)}</strong>
+                <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")}</div>
               </div>
-              <div class="mgmt-driver-badges">
-                ${statusBadgeHtml(d)}
-                ${paymentBadgeHtml(d)}
-              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-view-driver="${escapeHtml(driver.id)}">VIEW</button>
             </div>
-            <div class="mgmt-driver-actions">
-              <button type="button" class="btn btn-outline btn-sm" data-action-view="${d.id}">View</button>
-              ${actionBtn}
+
+            <div class="mgmt-driver-meta-grid">
+              <div><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</div>
+              <div><strong>Area:</strong> 📍 ${escapeHtml(driver.area || "—")}</div>
+              <div><strong>Availability:</strong> ${escapeHtml(availChip.label)}</div>
+              <div><strong>Access:</strong> ${escapeHtml(blockedLabel)}</div>
+            </div>
+
+            <div class="mgmt-driver-badges">
+              <span class="badge-chip ${approvalChip.cls}">${escapeHtml(approvalChip.label)}</span>
+              <span class="badge-chip ${availChip.cls}">${escapeHtml(availChip.label)}</span>
+              <span class="badge-chip ${payChip.cls}">${escapeHtml(payChip.label)}</span>
             </div>
           </article>
         `;
       })
       .join("");
 
-    mgmtListEl.querySelectorAll("[data-action-view]").forEach((btn) => {
+    mgmtDriverList.querySelectorAll("[data-view-driver]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectedDriverId = btn.dataset.viewDriver;
+        renderDriverList();
+        renderDetailPanel();
+        if (window.innerWidth <= 960) {
+          mgmtDetailPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
+  }
+
+  async function updatePaymentStatus(driverId, statusValue) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver) return;
+    await adminApi(`/api/admin/drivers/${encodeURIComponent(driverId)}/payment`, {
+      method: "POST",
+      body: JSON.stringify({
+        paymentStatus: statusValue,
+        dueDate: statusValue === "paid" ? "25 January 2027" : driver.dueDate,
+      }),
+    });
+    await loadAllDriversFromApi();
+  }
+
+  async function approveDriverById(driverId, showSuccessPanel = false) {
+    const res = await adminApi(`/api/admin/drivers/${encodeURIComponent(driverId)}/approve`, {
+      method: "POST",
+    });
+    await loadAllDriversFromApi();
+    if (showSuccessPanel && approvalSuccessState && reviewDetailsState) {
+      const approvedTitle = document.getElementById("approvedTitle");
+      if (approvedTitle && res.driver) {
+        approvedTitle.textContent = `${res.driver.name} has been approved as an AtoZ TukGo driver.`;
+      }
+      reviewDetailsState.hidden = true;
+      approvalSuccessState.hidden = false;
+    }
+  }
+
+  async function rejectDriverById(driverId) {
+    await adminApi(`/api/admin/drivers/${encodeURIComponent(driverId)}/reject`, {
+      method: "POST",
+    });
+    await loadAllDriversFromApi();
+  }
+
+  function renderDetailPanel() {
+    if (!mgmtDetailPanel) return;
+    const driver = driversCache.find((d) => d.id === selectedDriverId) || driversCache[0];
+    if (!driver) {
+      mgmtDetailPanel.innerHTML = `<div class="admin-empty-box">Select any driver and click <strong>VIEW</strong> to inspect profile and controls.</div>`;
+      return;
+    }
+
+    const availChip = getStatusChip(driver);
+    const approvalChip = getApprovalChip(driver);
+    const payChip = getPaymentChip(driver);
+    const customerVisible = Boolean(driver.customerVisible);
+    const gpsInfo = driver.latestLatitude && driver.latestLongitude
+      ? `${Number(driver.latestLatitude).toFixed(4)}, ${Number(driver.latestLongitude).toFixed(4)} (${driver.gpsFresh ? "Fresh GPS" : "Stale GPS"})`
+      : "No recent GPS fix";
+
+    mgmtDetailPanel.innerHTML = `
+      <div class="review-profile-head">
+        <img src="${escapeHtml(driver.photoUrl || "assets/driver-nimal.jpg")}" alt="${escapeHtml(driver.name)}" class="driver-avatar-photo" />
+        <div>
+          <h3>${escapeHtml(driver.name)}</h3>
+          <div class="review-subline">
+            <span class="badge-chip ${approvalChip.cls}">${escapeHtml(approvalChip.label)}</span>
+            <span class="badge-chip ${availChip.cls}">${escapeHtml(availChip.label)}</span>
+            <span class="badge-chip ${payChip.cls}">${escapeHtml(payChip.label)}</span>
+          </div>
+        </div>
+      </div>
+
+      ${
+        driver.blocked
+          ? `
+        <div class="blocked-state-panel">
+          <div class="blocked-state-title">🚫 DRIVER BLOCKED</div>
+          <p><strong>Driver Status:</strong> 🚫 Blocked by Admin</p>
+          <p><strong>Reason:</strong> ${escapeHtml(driver.blockReason || "Payment overdue")}</p>
+          <p><strong>Blocked Date:</strong> ${escapeHtml(driver.blockedDate || "18 December 2026")}</p>
+          <p><strong>Customer Visibility:</strong> ❌ Hidden from Nearby Tuk Finder &amp; Availability Locked</p>
+        </div>
+      `
+          : ""
+      }
+
+      <div class="review-detail-grid" style="margin-top:14px;">
+        <div class="detail-block">
+          <h4>Profile &amp; Registration</h4>
+          <p><strong>Driver / App ID:</strong> ${escapeHtml(driver.appId || driver.id)}</p>
+          <p><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</p>
+          <p><strong>WhatsApp:</strong> ${escapeHtml(driver.whatsapp || driver.phone || "—")}</p>
+          <p><strong>NIC (Admin Only):</strong> ${escapeHtml(driver.nic || "Hidden from customers")}</p>
+        </div>
+        <div class="detail-block">
+          <h4>Vehicle &amp; GPS Location</h4>
+          <p><strong>Vehicle:</strong> ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")}</p>
+          <p><strong>Model &amp; Colour:</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
+          <p><strong>Service Area:</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
+          <p><strong>Customer Map:</strong> ${customerVisible ? "🟢 Visible to nearby customers" : "⚪ Hidden from customers"}</p>
+          <p><strong>Latest GPS:</strong> ${escapeHtml(gpsInfo)}</p>
+        </div>
+      </div>
+
+      <div class="detail-block" style="margin-top:12px;">
+        <h4>Verification Documents</h4>
+        <div class="doc-chips-grid">
+          <span class="doc-chip">✓ Driver Licence</span>
+          <span class="doc-chip">✓ Vehicle Registration</span>
+          <span class="doc-chip">✓ Driver Photo</span>
+          <span class="doc-chip">✓ Vehicle Photo</span>
+        </div>
+      </div>
+
+      ${
+        driver.approvalStatus !== "approved"
+          ? `
+        <div class="detail-block" style="margin-top:12px;">
+          <h4>Application Decision</h4>
+          <div class="admin-payment-controls-row">
+            <button type="button" class="btn btn-primary btn-sm" id="detailApproveBtn">✅ APPROVE DRIVER</button>
+            ${
+              driver.approvalStatus === "pending"
+                ? `<button type="button" class="btn btn-danger-outline btn-sm" id="detailRejectBtn">❌ REJECT APPLICATION</button>`
+                : ""
+            }
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      <div class="payment-status-box">
+        <div class="payment-box-head">
+          <h4>Driver Payment Status</h4>
+          <span class="badge-chip ${payChip.cls}">${escapeHtml(payChip.label)}</span>
+        </div>
+        <p class="payment-meta">Due Date: <strong>${escapeHtml(driver.dueDate || "25 December 2026")}</strong></p>
+        <div class="admin-payment-controls-row">
+          ${
+            driver.paymentStatus !== "paid"
+              ? `<button type="button" class="btn btn-primary btn-sm" id="markPaidBtn">Mark Payment: 🟢 Paid</button>`
+              : `<button type="button" class="btn btn-outline btn-sm" id="markDueBtn">Set ⚠️ Payment Due</button>`
+          }
+          ${
+            driver.paymentStatus !== "overdue"
+              ? `<button type="button" class="btn btn-danger-outline btn-sm" id="markOverdueBtn">Set 🔴 Overdue</button>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <div class="admin-action-stack" style="margin-top:14px;">
+        ${
+          driver.blocked
+            ? `<button type="button" class="btn btn-primary btn-full btn-lg" id="detailUnblockBtn">✅ UNBLOCK DRIVER</button>`
+            : `<button type="button" class="btn btn-danger-solid btn-full btn-lg" id="detailBlockBtn">🚫 BLOCK DRIVER</button>`
+        }
+        <div class="admin-secondary-actions">
+          <a href="find-tuk.html" class="btn btn-outline">Check Customer Map →</a>
+          <a href="driver-dashboard.html" class="btn btn-outline">Open Driver Dashboard →</a>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("detailApproveBtn")?.addEventListener("click", () => {
+      approveDriverById(driver.id, false);
+    });
+
+    document.getElementById("detailRejectBtn")?.addEventListener("click", () => {
+      rejectDriverById(driver.id);
+    });
+
+    document.getElementById("markPaidBtn")?.addEventListener("click", () => {
+      updatePaymentStatus(driver.id, "paid");
+    });
+
+    document.getElementById("markDueBtn")?.addEventListener("click", () => {
+      updatePaymentStatus(driver.id, "due");
+    });
+
+    document.getElementById("markOverdueBtn")?.addEventListener("click", () => {
+      updatePaymentStatus(driver.id, "overdue");
+    });
+
+    document.getElementById("detailBlockBtn")?.addEventListener("click", () => {
+      openBlockModal(driver.id);
+    });
+
+    document.getElementById("detailUnblockBtn")?.addEventListener("click", () => {
+      openUnblockModal(driver.id);
+    });
+  }
+
+  function openBlockModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+
+    const reasonText =
+      driver.paymentStatus === "overdue"
+        ? "Payment overdue"
+        : driver.paymentStatus === "due"
+          ? "Payment due reminder / Admin hold"
+          : "Administrative suspension";
+
+    modalTitle.textContent = "Block Driver?";
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.regNo || "Tuk")})</p>
+      <p><strong>Reason:</strong> ${escapeHtml(reasonText)}</p>
+      <p class="modal-warning-text">This driver will immediately become unavailable to customers and will not be able to switch to Available status until an administrator unblocks the account.</p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+      <button type="button" class="btn btn-danger-solid" id="confirmBlockBtn">🚫 Confirm Block</button>
+    `;
+    modal.classList.add("is-open");
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    document.getElementById("confirmBlockBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("confirmBlockBtn");
+      if (btn) btn.disabled = true;
+      try {
+        await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/block`, {
+          method: "POST",
+          body: JSON.stringify({
+            reason:
+              driver.paymentStatus === "overdue"
+                ? "Payment overdue — not received by the required date."
+                : reasonText,
+            blockedDate: "18 December 2026",
+          }),
+        });
+        closeModal(true);
+        await loadAllDriversFromApi();
+      } catch (err) {
+        alert(err.message || "Could not block driver.");
+      }
+    });
+  }
+
+  function openUnblockModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+
+    modalTitle.textContent = "Unblock Driver?";
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.regNo || "Tuk")})</p>
+      <p>This will allow the driver to use AtoZ TukGo again. The driver will remain <strong>⚪ OFFLINE</strong> until they manually choose <strong>🟢 GO AVAILABLE</strong>.</p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmUnblockBtn">✅ Confirm Unblock</button>
+    `;
+    modal.classList.add("is-open");
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    document.getElementById("confirmUnblockBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("confirmUnblockBtn");
+      if (btn) btn.disabled = true;
+      try {
+        await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/unblock`, {
+          method: "POST",
+        });
+        closeModal(true);
+        await loadAllDriversFromApi();
+      } catch (err) {
+        alert(err.message || "Could not unblock driver.");
+      }
+    });
+  }
+
+  function renderApplicationsSection() {
+    if (!applicationsList) return;
+    const filtered = driversCache.filter((d) => d.approvalStatus === activeAppTab);
+
+    const headingMap = {
+      pending: "Pending Applications",
+      approved: "Approved Applications",
+      rejected: "Rejected Applications",
+    };
+
+    if (applicationsListHeading) {
+      applicationsListHeading.textContent = headingMap[activeAppTab] || "Applications";
+    }
+    if (applicationsListCount) {
+      applicationsListCount.textContent = `${filtered.length} ${filtered.length === 1 ? "application" : "applications"}`;
+    }
+
+    if (!filtered.length) {
+      applicationsList.innerHTML = `<div class="admin-empty-box">No ${escapeHtml(activeAppTab)} applications found.</div>`;
+    } else {
+      if (!selectedApplicantId || !filtered.some((d) => d.id === selectedApplicantId)) {
+        selectedApplicantId = filtered[0].id;
+      }
+
+      applicationsList.innerHTML = filtered
+        .map((driver) => {
+          const chip = getApprovalChip(driver);
+          const isSelected = driver.id === selectedApplicantId;
+          return `
+            <article class="application-card ${isSelected ? "is-selected" : ""}" data-applicant-id="${escapeHtml(driver.id)}">
+              <div class="application-card-main">
+                <h4>${escapeHtml(driver.name)}</h4>
+                <p>🛺 ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")} • ${escapeHtml(driver.area || "—")}</p>
+                <p>📞 ${escapeHtml(driver.phone || "—")} • ID: ${escapeHtml(driver.appId || driver.id)}</p>
+              </div>
+              <div class="application-card-side" style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+                <span class="badge-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;">
+                  <button type="button" class="btn btn-outline btn-sm" data-review-app="${escapeHtml(driver.id)}">VIEW APPLICATION</button>
+                  ${
+                    driver.approvalStatus !== "approved"
+                      ? `<button type="button" class="btn btn-primary btn-sm" data-quick-approve="${escapeHtml(driver.id)}">APPROVE</button>`
+                      : ""
+                  }
+                  ${
+                    driver.approvalStatus === "pending"
+                      ? `<button type="button" class="btn btn-danger-outline btn-sm" data-quick-reject="${escapeHtml(driver.id)}">REJECT</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+
+      applicationsList.querySelectorAll("[data-review-app]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedApplicantId = btn.dataset.reviewApp;
+          renderApplicationsSection();
+          syncApplicantReviewPanel();
+          if (window.innerWidth <= 960) {
+            document.getElementById("adminReviewPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      });
+
+      applicationsList.querySelectorAll("[data-quick-approve]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedApplicantId = btn.dataset.quickApprove;
+          approveDriverById(btn.dataset.quickApprove, true);
+        });
+      });
+
+      applicationsList.querySelectorAll("[data-quick-reject]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedApplicantId = btn.dataset.quickReject;
+          rejectDriverById(btn.dataset.quickReject);
+        });
+      });
+    }
+
+    syncApplicantReviewPanel();
+  }
+
+  function syncApplicantReviewPanel() {
+    const driver =
+      driversCache.find((d) => d.id === selectedApplicantId) ||
+      driversCache.find((d) => d.approvalStatus === activeAppTab) ||
+      driversCache[0];
+
+    if (!driver) return;
+
+    const revPhoto = document.getElementById("revPhoto");
+    const revName = document.getElementById("revName");
+    const revAppId = document.getElementById("revAppId");
+    const revFullName = document.getElementById("revFullName");
+    const revPhone = document.getElementById("revPhone");
+    const revWhatsapp = document.getElementById("revWhatsapp");
+    const revNic = document.getElementById("revNic");
+    const revVehicle = document.getElementById("revVehicle");
+    const revReg = document.getElementById("revReg");
+    const revModel = document.getElementById("revModel");
+    const revArea = document.getElementById("revArea");
+    const revStatusBadge = document.getElementById("revStatusBadge");
+
+    if (revPhoto) revPhoto.src = driver.photoUrl || "assets/driver-nimal.jpg";
+    if (revName) revName.textContent = driver.name;
+    if (revAppId) revAppId.textContent = `ID: ${driver.appId || driver.id}`;
+    if (revFullName) revFullName.textContent = driver.name;
+    if (revPhone) revPhone.textContent = driver.phone || "—";
+    if (revWhatsapp) revWhatsapp.textContent = driver.whatsapp || driver.phone || "—";
+    if (revNic) revNic.textContent = driver.nic || "—";
+    if (revVehicle) revVehicle.textContent = driver.vehicleType || "Tuk / Three-Wheeler";
+    if (revReg) revReg.textContent = driver.regNo || "—";
+    if (revModel) revModel.textContent = `${driver.model || "Bajaj RE"} (${driver.colour || "Green & Black"})`;
+    if (revArea) revArea.textContent = driver.area || "—";
+
+    if (revStatusBadge) {
+      revStatusBadge.className = "status-pill";
+      if (driver.approvalStatus === "approved") {
+        revStatusBadge.classList.add("status-pill-approved");
+        revStatusBadge.textContent = "✅ Approved";
+      } else if (driver.approvalStatus === "rejected") {
+        revStatusBadge.classList.add("status-pill-rejected");
+        revStatusBadge.textContent = "❌ Rejected";
+      } else {
+        revStatusBadge.classList.add("status-pill-pending");
+        revStatusBadge.textContent = "🟡 Pending Approval";
+      }
+    }
+
+    if (approveDriverBtn) {
+      approveDriverBtn.disabled = driver.approvalStatus === "approved";
+    }
+    if (rejectDriverBtn) {
+      rejectDriverBtn.disabled = driver.approvalStatus === "rejected";
+    }
+    if (secondaryActionFeedback) {
+      secondaryActionFeedback.hidden = true;
+    }
+  }
+
+  function renderAttentionSection() {
+    if (!attentionList) return;
+
+    const list =
+      activeAttentionTab === "blocked"
+        ? driversCache.filter((d) => d.blocked)
+        : driversCache.filter((d) => d.paymentStatus === "due" || d.paymentStatus === "overdue");
+
+    if (!list.length) {
+      attentionList.innerHTML =
+        activeAttentionTab === "blocked"
+          ? `<div class="admin-empty-box">No blocked drivers right now.</div>`
+          : `<div class="admin-empty-box">All drivers have up-to-date payments right now.</div>`;
+      return;
+    }
+
+    attentionList.innerHTML = list
+      .map((driver) => {
+        const payChip = getPaymentChip(driver);
+        const availChip = getStatusChip(driver);
+
+        if (activeAttentionTab === "blocked") {
+          return `
+            <article class="mgmt-driver-card">
+              <div class="mgmt-driver-head">
+                <div>
+                  <strong>${escapeHtml(driver.name)}</strong>
+                  <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")} • 📍 ${escapeHtml(driver.area || "—")}</div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-att-unblock="${escapeHtml(driver.id)}">✅ UNBLOCK</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">VIEW</button>
+                </div>
+              </div>
+              <div class="mgmt-driver-meta-grid">
+                <div><strong>Status:</strong> 🚫 Blocked by Admin</div>
+                <div><strong>Blocked Date:</strong> ${escapeHtml(driver.blockedDate || "—")}</div>
+                <div><strong>Reason:</strong> ${escapeHtml(driver.blockReason || "Payment overdue")}</div>
+                <div><strong>Payment:</strong> ${escapeHtml(payChip.label)}</div>
+              </div>
+            </article>
+          `;
+        }
+
+        return `
+          <article class="mgmt-driver-card">
+            <div class="mgmt-driver-head">
+              <div>
+                <strong>${escapeHtml(driver.name)}</strong>
+                <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")} • 📍 ${escapeHtml(driver.area || "—")}</div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" data-att-paid="${escapeHtml(driver.id)}">Mark Payment: 🟢 Paid</button>
+                ${
+                  driver.blocked
+                    ? `<button type="button" class="btn btn-outline btn-sm" data-att-unblock="${escapeHtml(driver.id)}">✅ UNBLOCK</button>`
+                    : `<button type="button" class="btn btn-danger-outline btn-sm" data-att-block="${escapeHtml(driver.id)}">🚫 BLOCK</button>`
+                }
+                <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">VIEW</button>
+              </div>
+            </div>
+            <div class="mgmt-driver-meta-grid">
+              <div><strong>Payment Status:</strong> ${escapeHtml(payChip.label)}</div>
+              <div><strong>Due Date:</strong> ${escapeHtml(driver.dueDate || "—")}</div>
+              <div><strong>Driver Status:</strong> ${escapeHtml(availChip.label)}</div>
+              <div><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</div>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    attentionList.querySelectorAll("[data-att-unblock]").forEach((btn) => {
+      btn.addEventListener("click", () => openUnblockModal(btn.dataset.attUnblock));
+    });
+    attentionList.querySelectorAll("[data-att-block]").forEach((btn) => {
+      btn.addEventListener("click", () => openBlockModal(btn.dataset.attBlock));
+    });
+    attentionList.querySelectorAll("[data-att-paid]").forEach((btn) => {
+      btn.addEventListener("click", () => updatePaymentStatus(btn.dataset.attPaid, "paid"));
+    });
+    attentionList.querySelectorAll("[data-att-view]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        selectedDriverId = btn.dataset.actionView;
+        selectedDriverId = btn.dataset.attView;
+        setDriverFilter("all");
+        switchAdminSection("drivers");
         renderDriverList();
         renderDetailPanel();
       });
     });
-
-    mgmtListEl.querySelectorAll("[data-action-block]").forEach((btn) => {
-      btn.addEventListener("click", () => openBlockModal(btn.dataset.actionBlock));
-    });
-
-    mgmtListEl.querySelectorAll("[data-action-unblock]").forEach((btn) => {
-      btn.addEventListener("click", () => openUnblockModal(btn.dataset.actionUnblock));
-    });
   }
 
-  function renderDetailPanel() {
-    if (!mgmtDetailEl) return;
-    const d = driversCache.find((item) => item.id === selectedDriverId) || driversCache[0];
-    if (!d) return;
-
-    const approvalText =
-      d.approvalStatus === "approved"
-        ? "✅ Approved"
-        : d.approvalStatus === "pending"
-          ? "🟡 Pending"
-          : "❌ Rejected";
-
-    const availText = d.blocked
-      ? "🚫 Blocked (Overrides Available)"
-      : d.availabilityStatus === "available" || d.availabilityStatus === "coming"
-        ? "🟢 Available"
-        : "⚪ Offline";
-
-    const payClass =
-      d.paymentStatus === "overdue" ? "is-overdue" : d.paymentStatus === "due" ? "is-due" : "is-paid";
-    const payLabel =
-      d.paymentStatus === "overdue"
-        ? "🔴 Overdue"
-        : d.paymentStatus === "due"
-          ? "⚠️ Payment Due"
-          : "🟢 Paid";
-
-    const gpsText = d.customerVisible
-      ? `<span style="color:var(--green-darker);font-weight:800;">🟢 Live GPS (${d.latestLatitude?.toFixed(4)}, ${d.latestLongitude?.toFixed(4)})</span>`
-      : `<span style="color:#991B1B;font-weight:800;">🔴 Hidden (${d.blocked ? "Blocked" : d.availabilityStatus === "offline" ? "Offline" : "No fresh GPS"})</span>`;
-
-    const blockedPanelHtml = d.blocked
-      ? `
-        <div class="blocked-state-panel">
-          <h3>🚫 DRIVER BLOCKED</h3>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-            <span class="badge-chip badge-blocked">🚫 Blocked by Admin</span>
-            ${paymentBadgeHtml(d)}
-          </div>
-          <p style="margin:0 0 4px;font-size:0.875rem;font-weight:700;color:var(--black);">
-            Reason: ${d.blockReason || "Payment not received by the required date."}
-          </p>
-          <p style="margin:0 0 12px;font-size:0.8125rem;font-weight:700;color:var(--slate-600);">
-            Blocked date: ${d.blockedDate || "18 December 2026"}
-          </p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn btn-primary btn-sm" id="detailUnblockBtn">✅ UNBLOCK DRIVER</button>
-            <a href="driver-dashboard.html?driver=${d.id}" class="btn btn-outline btn-sm">Preview Driver Dashboard →</a>
-          </div>
-        </div>
-      `
-      : "";
-
-    const primaryControlHtml = d.blocked
-      ? `<button type="button" class="btn btn-primary btn-lg btn-block" id="mainUnblockBtn">✅ UNBLOCK DRIVER</button>`
-      : `<button type="button" class="btn btn-danger-outline btn-lg btn-block" id="mainBlockBtn">🚫 BLOCK DRIVER</button>`;
-
-    const markPaidBtnHtml =
-      d.paymentStatus !== "paid"
-        ? `<button type="button" class="btn btn-primary btn-sm" id="markPaidBtn" style="margin-top:10px;">Mark Payment: 🟢 Paid</button>`
-        : "";
-
-    mgmtDetailEl.innerHTML = `
-      ${blockedPanelHtml}
-
-      <div class="review-profile-head">
-        <img src="${d.photoUrl}" alt="${d.name}" class="driver-avatar-photo" />
-        <div>
-          <span style="font-size:0.75rem;font-weight:800;color:var(--slate-500);text-transform:uppercase;">Driver Profile Admin View</span>
-          <h2 style="margin:2px 0 6px;font-size:1.35rem;">${d.name}</h2>
-          <div class="mgmt-driver-badges">
-            ${statusBadgeHtml(d)}
-            <span class="badge-chip badge-offline">ID: ${d.appId}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="review-detail-grid">
-        <div class="detail-block">
-          <h4>Vehicle &amp; Location</h4>
-          <ul>
-            <li>🛺 Vehicle: <strong>${d.vehicleType} (${d.model})</strong></li>
-            <li>Registration: <strong class="tabular">${d.regNo}</strong></li>
-            <li>📍 Service Area: <strong>${d.area}</strong></li>
-            <li>⭐ Rating: <strong class="tabular">${d.rating}</strong></li>
-          </ul>
-        </div>
-        <div class="detail-block">
-          <h4>Eligibility &amp; Availability</h4>
-          <ul>
-            <li>Approval: <strong>${approvalText}</strong></li>
-            <li>Availability: <strong>${availText}</strong></li>
-            <li>Phone: <strong class="tabular">${d.phone}</strong></li>
-            <li>Customer Map: ${gpsText}</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="payment-status-box ${payClass}">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:0.9375rem;color:var(--black);">Driver Payment Status</strong>
-          <span style="font-weight:800;font-size:0.875rem;">Current Period: ${payLabel}</span>
-        </div>
-        <div style="font-size:0.84375rem;font-weight:700;color:var(--slate-700);">
-          Due Date: ${d.dueDate}
-        </div>
-        ${markPaidBtnHtml}
-      </div>
-
-      <div class="admin-action-stack">
-        ${primaryControlHtml}
-        <div class="admin-secondary-actions">
-          <a href="find-tuk.html" class="btn btn-outline btn-sm">Open Customer Map →</a>
-          <a href="driver-dashboard.html?driver=${d.id}" class="btn btn-outline btn-sm">View ${d.firstName}'s Dashboard →</a>
-        </div>
-      </div>
-    `;
-
-    const bind = (id, fn) => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener("click", fn);
-    };
-
-    bind("mainBlockBtn", () => openBlockModal(d.id));
-    bind("mainUnblockBtn", () => openUnblockModal(d.id));
-    bind("detailUnblockBtn", () => openUnblockModal(d.id));
-    bind("markPaidBtn", async () => {
-      await adminApi(`/api/admin/drivers/${d.id}/payment`, {
-        method: "POST",
-        body: JSON.stringify({ paymentStatus: "paid", dueDate: "25 December 2026" }),
-      });
-      await loadAllDriversFromApi();
-    });
-  }
-
-  function refreshAllManagement() {
+  function renderAllViews() {
     updateSummaryCards();
     renderDriverList();
     renderDetailPanel();
-    syncApplicantReviewSection();
+    renderApplicationsSection();
+    renderAttentionSection();
   }
 
-  document.querySelectorAll("[data-mgmt-filter]").forEach((pill) => {
+  async function loadAllDriversFromApi() {
+    const data = await adminApi("/api/admin/drivers");
+    driversCache = Array.isArray(data.drivers) ? data.drivers : [];
+    renderAllViews();
+  }
+
+  // Sidebar navigation
+  document.querySelectorAll("#adminSidebarNav .admin-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetSection = btn.dataset.section || "dashboard";
+      switchAdminSection(targetSection);
+    });
+  });
+
+  // Dashboard clickable summary cards
+  document.querySelectorAll("[data-dash-target]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const target = card.dataset.dashTarget || "drivers";
+      const filter = card.dataset.dashFilter || "all";
+
+      if (target === "applications") {
+        activeAppTab = filter || "pending";
+        appStatusTabs?.querySelectorAll(".admin-subtab-btn").forEach((tab) => {
+          tab.classList.toggle("is-active", tab.dataset.appTab === activeAppTab);
+        });
+        switchAdminSection("applications");
+        renderApplicationsSection();
+        return;
+      }
+
+      setDriverFilter(filter);
+      switchAdminSection("drivers");
+      renderDriverList();
+      renderDetailPanel();
+    });
+  });
+
+  // Drivers section filter & search
+  mgmtFilterPills?.querySelectorAll(".mgmt-filter-pill").forEach((pill) => {
     pill.addEventListener("click", () => {
-      activeFilter = pill.dataset.mgmtFilter;
-      document.querySelectorAll("[data-mgmt-filter]").forEach((p) => {
-        p.classList.toggle("is-active", p === pill);
-      });
+      setDriverFilter(pill.dataset.filter || "all");
       renderDriverList();
+      renderDetailPanel();
     });
   });
 
-  if (searchInput) {
-    searchInput.addEventListener("input", () => {
-      searchQuery = searchInput.value;
-      renderDriverList();
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-     Block / Unblock Confirmation Modals -> Real API
-     ------------------------------------------------------------------------ */
-  const confirmModal = document.getElementById("adminConfirmModal");
-  const confirmTitle = document.getElementById("confirmModalTitle");
-  const confirmBody = document.getElementById("confirmModalBody");
-  const confirmActions = document.getElementById("confirmModalActions");
-  const confirmClose = document.getElementById("confirmModalClose");
-
-  function closeConfirmModal() {
-    if (!adminToken) return; // Require authentication before dismissing login gate
-    if (confirmModal) confirmModal.classList.remove("is-open");
-  }
-
-  confirmClose?.addEventListener("click", closeConfirmModal);
-  confirmModal?.addEventListener("click", (e) => {
-    if (e.target === confirmModal) closeConfirmModal();
+  mgmtSearchInput?.addEventListener("input", () => {
+    searchQuery = mgmtSearchInput.value.trim();
+    renderDriverList();
+    renderDetailPanel();
   });
 
-  function openBlockModal(driverId) {
-    const d = driversCache.find((x) => x.id === driverId);
-    if (!d || !confirmModal || !confirmTitle || !confirmBody || !confirmActions) return;
-
-    const reasonText =
-      d.paymentStatus === "overdue" ? "Payment overdue" : "Administrative review";
-
-    confirmTitle.textContent = "Block Driver?";
-    confirmBody.innerHTML = `
-      <p style="margin:0 0 8px;font-size:1.0625rem;font-weight:800;color:var(--black);">${d.name}</p>
-      <p style="margin:0 0 12px;font-size:0.875rem;font-weight:700;color:#991B1B;">
-        Reason: ${reasonText}
-      </p>
-      <p style="margin:0;color:var(--slate-600);">
-        This driver will immediately become unavailable to customers and will not be able to switch to Available status until an administrator unblocks the account.
-      </p>
-    `;
-    confirmActions.innerHTML = "";
-
-    const confirmBtn = document.createElement("button");
-    confirmBtn.type = "button";
-    confirmBtn.className = "btn btn-go-offline btn-block";
-    confirmBtn.style.minHeight = "48px";
-    confirmBtn.textContent = "🚫 Confirm Block";
-    confirmBtn.addEventListener("click", async () => {
-      await adminApi(`/api/admin/drivers/${d.id}/block`, {
-        method: "POST",
-        body: JSON.stringify({
-          reason:
-            d.paymentStatus === "overdue"
-              ? "Payment not received by the required date."
-              : "Blocked by administrator.",
-          blockedDate: "18 December 2026",
-        }),
+  // Applications sub-tabs
+  appStatusTabs?.querySelectorAll(".admin-subtab-btn").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activeAppTab = tab.dataset.appTab || "pending";
+      appStatusTabs.querySelectorAll(".admin-subtab-btn").forEach((t) => {
+        t.classList.toggle("is-active", t === tab);
       });
-      selectedDriverId = d.id;
-      closeConfirmModal();
-      await loadAllDriversFromApi();
-    });
-
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn-outline btn-block";
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.addEventListener("click", closeConfirmModal);
-
-    confirmActions.appendChild(confirmBtn);
-    confirmActions.appendChild(cancelBtn);
-    confirmModal.classList.add("is-open");
-  }
-
-  function openUnblockModal(driverId) {
-    const d = driversCache.find((x) => x.id === driverId);
-    if (!d || !confirmModal || !confirmTitle || !confirmBody || !confirmActions) return;
-
-    confirmTitle.textContent = "Unblock Driver?";
-    confirmBody.innerHTML = `
-      <p style="margin:0 0 10px;font-size:1.0625rem;font-weight:800;color:var(--black);">${d.name}</p>
-      <p style="margin:0;color:var(--slate-600);">
-        This will allow the driver to use AtoZ TukGo again. The driver will remain <strong>OFFLINE</strong> until they manually choose <strong>GO AVAILABLE</strong>.
-      </p>
-    `;
-    confirmActions.innerHTML = "";
-
-    const confirmBtn = document.createElement("button");
-    confirmBtn.type = "button";
-    confirmBtn.className = "btn btn-primary btn-block";
-    confirmBtn.textContent = "✅ Confirm Unblock";
-    confirmBtn.addEventListener("click", async () => {
-      await adminApi(`/api/admin/drivers/${d.id}/unblock`, { method: "POST" });
-      selectedDriverId = d.id;
-      closeConfirmModal();
-      await loadAllDriversFromApi();
-    });
-
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "btn btn-outline btn-block";
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.addEventListener("click", closeConfirmModal);
-
-    confirmActions.appendChild(confirmBtn);
-    confirmActions.appendChild(cancelBtn);
-    confirmModal.classList.add("is-open");
-  }
-
-  // Sidebar Navigation
-  document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-admin-tab]").forEach((b) => b.classList.remove("is-active"));
-      btn.classList.add("is-active");
-      const tab = btn.dataset.adminTab;
-      if (tab === "blocked") {
-        activeFilter = "blocked";
-        document.querySelectorAll("[data-mgmt-filter]").forEach((p) => {
-          p.classList.toggle("is-active", p.dataset.mgmtFilter === "blocked");
-        });
-        renderDriverList();
-        document.getElementById("driverManagementSection")?.scrollIntoView({ behavior: "smooth" });
-      } else if (tab === "applications") {
-        document.getElementById("driverApplicationsSection")?.scrollIntoView({ behavior: "smooth" });
-      } else if (tab === "management" || tab === "approved") {
-        activeFilter = tab === "approved" ? "available" : "all";
-        document.querySelectorAll("[data-mgmt-filter]").forEach((p) => {
-          p.classList.toggle("is-active", p.dataset.mgmtFilter === activeFilter);
-        });
-        renderDriverList();
-        document.getElementById("driverManagementSection")?.scrollIntoView({ behavior: "smooth" });
+      if (reviewDetailsState && approvalSuccessState) {
+        reviewDetailsState.hidden = false;
+        approvalSuccessState.hidden = true;
       }
+      renderApplicationsSection();
     });
   });
 
-  // Refresh from API
-  const resetBtn = document.getElementById("resetProtoBtn");
-  if (resetBtn) {
-    resetBtn.textContent = "↻ Refresh Live Data";
-    resetBtn.addEventListener("click", loadAllDriversFromApi);
-  }
-
-  /* ------------------------------------------------------------------------
-     Pending Applications Review Section (Wired to Real Admin API)
-     ------------------------------------------------------------------------ */
-  const reviewDetailsState = document.getElementById("reviewDetailsState");
-  const approvalSuccessState = document.getElementById("approvalSuccessState");
-  const feedbackEl = document.getElementById("secondaryActionFeedback");
-
-  function syncApplicantReviewSection() {
-    const app =
-      driversCache.find((d) => d.id === activeApplicantId) ||
-      driversCache.find((d) => d.approvalStatus === "pending") ||
-      driversCache[0];
-    if (!app) return;
-    activeApplicantId = app.id;
-
-    const setTxt = (elId, val) => {
-      const el = document.getElementById(elId);
-      if (el) el.textContent = val;
-    };
-
-    setTxt("reviewName", app.name);
-    setTxt("revFullName", app.name);
-    setTxt("revPhone", app.phone);
-    setTxt("revWhatsapp", app.whatsapp || app.phone);
-    setTxt("revNic", `${app.nic} (Admin Only)`);
-    setTxt("revRegNo", app.regNo);
-    setTxt("revModel", app.model);
-    setTxt("revColour", app.colour);
-    setTxt("revArea", app.area);
-
-    const statusPill = document.getElementById("reviewStatusPill");
-    if (statusPill) {
-      if (app.approvalStatus === "approved") {
-        statusPill.textContent = "✅ Approved (Offline)";
-        statusPill.style.background = "var(--green-soft)";
-        statusPill.style.color = "var(--green-darker)";
-      } else if (app.approvalStatus === "rejected") {
-        statusPill.textContent = "❌ Rejected";
-        statusPill.style.background = "#FEE2E2";
-        statusPill.style.color = "#991B1B";
-      } else {
-        statusPill.textContent = "🟡 Pending Approval";
-        statusPill.style.background = "var(--yellow-soft)";
-        statusPill.style.color = "var(--yellow-ink)";
+  // Applications review panel buttons
+  approveDriverBtn?.addEventListener("click", async () => {
+    const targetId = selectedApplicantId;
+    if (!targetId) return;
+    try {
+      await approveDriverById(targetId, true);
+    } catch (err) {
+      if (secondaryActionFeedback) {
+        secondaryActionFeedback.textContent = err.message || "Could not approve driver.";
+        secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
+        secondaryActionFeedback.hidden = false;
       }
     }
-  }
+  });
 
-  document.querySelectorAll("[data-review-applicant]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeApplicantId = btn.dataset.reviewApplicant;
-      if (reviewDetailsState) reviewDetailsState.style.display = "block";
-      if (approvalSuccessState) approvalSuccessState.style.display = "none";
-      if (feedbackEl) feedbackEl.style.display = "none";
-      syncApplicantReviewSection();
+  rejectDriverBtn?.addEventListener("click", async () => {
+    const targetId = selectedApplicantId;
+    if (!targetId) return;
+    try {
+      await rejectDriverById(targetId);
+      if (secondaryActionFeedback) {
+        secondaryActionFeedback.textContent = "❌ Application rejected and updated in database.";
+        secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
+        secondaryActionFeedback.hidden = false;
+      }
+    } catch (err) {
+      if (secondaryActionFeedback) {
+        secondaryActionFeedback.textContent = err.message || "Could not reject application.";
+        secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
+        secondaryActionFeedback.hidden = false;
+      }
+    }
+  });
+
+  requestInfoBtn?.addEventListener("click", () => {
+    if (!secondaryActionFeedback) return;
+    const driver = driversCache.find((d) => d.id === selectedApplicantId);
+    secondaryActionFeedback.textContent = `⚠️ Follow-up information note recorded for ${driver ? driver.name : "this applicant"}.`;
+    secondaryActionFeedback.className = "admin-feedback-msg feedback-warn";
+    secondaryActionFeedback.hidden = false;
+  });
+
+  backToApplicationsBtn?.addEventListener("click", () => {
+    if (reviewDetailsState && approvalSuccessState) {
+      reviewDetailsState.hidden = false;
+      approvalSuccessState.hidden = true;
+    }
+    renderApplicationsSection();
+  });
+
+  // Blocked / Payment tabs
+  attentionTabs?.querySelectorAll(".admin-subtab-btn").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activeAttentionTab = tab.dataset.attentionTab || "blocked";
+      attentionTabs.querySelectorAll(".admin-subtab-btn").forEach((t) => {
+        t.classList.toggle("is-active", t === tab);
+      });
+      renderAttentionSection();
     });
   });
 
-  document.getElementById("approveDriverBtn")?.addEventListener("click", async () => {
-    await adminApi(`/api/admin/drivers/${activeApplicantId}/approve`, { method: "POST" });
-    await loadAllDriversFromApi();
-    const app = driversCache.find((d) => d.id === activeApplicantId);
-    if (app) {
-      const successText = document.getElementById("approvedSuccessText");
-      const firstSpan = document.getElementById("approvedDriverFirst");
-      if (successText) successText.textContent = `${app.name} has been approved as an AtoZ TukGo driver.`;
-      if (firstSpan) firstSpan.textContent = app.firstName;
-    }
-    if (reviewDetailsState) reviewDetailsState.style.display = "none";
-    if (approvalSuccessState) approvalSuccessState.style.display = "block";
+  // Utility actions
+  refreshBtn?.addEventListener("click", () => {
+    loadAllDriversFromApi().catch(() => {});
   });
 
-  document.getElementById("backToReviewListBtn")?.addEventListener("click", () => {
-    if (reviewDetailsState) reviewDetailsState.style.display = "block";
-    if (approvalSuccessState) approvalSuccessState.style.display = "none";
+  signOutBtn?.addEventListener("click", () => {
+    setAdminToken("");
+    setAdminWorkspaceLocked(true);
+    showAdminLoginGate("You have signed out of Admin Panel.");
   });
 
-  document.getElementById("requestInfoBtn")?.addEventListener("click", () => {
-    if (!feedbackEl) return;
-    feedbackEl.style.display = "block";
-    feedbackEl.style.background = "var(--yellow-soft)";
-    feedbackEl.style.color = "var(--yellow-ink)";
-    feedbackEl.textContent = `⚠️ Request More Information logged for driver ${activeApplicantId}.`;
-  });
-
-  document.getElementById("rejectDriverBtn")?.addEventListener("click", async () => {
-    await adminApi(`/api/admin/drivers/${activeApplicantId}/reject`, { method: "POST" });
-    await loadAllDriversFromApi();
-    if (feedbackEl) {
-      feedbackEl.style.display = "block";
-      feedbackEl.style.background = "#FEF2F2";
-      feedbackEl.style.borderColor = "#FCA5A5";
-      feedbackEl.style.color = "#991B1B";
-      feedbackEl.textContent = `❌ Driver application rejected.`;
-    }
-  });
-
-  // Boot
-  loadAllDriversFromApi().catch((err) => {
-    if (err.status === 401 || err.status === 403) return;
-    if (mgmtListEl) {
-      mgmtListEl.innerHTML = `<div style="padding:18px;color:#991B1B;font-weight:700;">Failed to load Admin API: ${err.message}</div>`;
-    }
-  });
+  // Initial load with Admin Auth Gate
+  setAdminWorkspaceLocked(true);
+  if (!getAdminToken()) {
+    showAdminLoginGate();
+  } else {
+    setAdminWorkspaceLocked(false);
+    loadAllDriversFromApi().catch(() => {});
+  }
 })();
