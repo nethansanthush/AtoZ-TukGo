@@ -1,107 +1,42 @@
 /* ==========================================================================
-   AtoZ TukGo — Step 5: Nearby Tuk Finder (Real GPS + Real Nearby API)
-   Preserves the Sri Lanka Map UI while replacing static data with
-   GET /api/drivers/nearby?lat=...&lng=...&radius=...
+   AtoZ TukGo — Real Interactive Sri Lanka OpenStreetMap (Leaflet)
+   Uses:
+     - Leaflet + OpenStreetMap tiles
+     - Browser navigator.geolocation for customer location
+     - GET /api/drivers/nearby?lat=...&lng=...&radius=... (10s polling)
+     - Direct phone call ONLY (tel:<driver-phone-number>)
    ========================================================================== */
 
 (() => {
   "use strict";
 
-  const LOCATIONS = {
-    colombo: {
-      heading: "Colombo 07, Sri Lanka",
-      inset: "Colombo 07 • Active",
-      lat: 6.9147,
-      lng: 79.8612,
-      dotX: 24,
-      dotY: 108,
-      park: "Viharamahadevi Park",
-      lake: "Beira Lake",
-      roadWest: "Galle Road (A2)",
-      roadMain: "Dharmapala Mawatha",
-      roadNorth: "Sir James Peiris Mw",
-      roadSouth: "Ananda Coomaraswamy Mw",
-    },
-    colombo3: {
-      heading: "Colombo 03 (Kollupitiya), Sri Lanka",
-      inset: "Colombo 03 • Active",
-      lat: 6.9061,
-      lng: 79.852,
-      dotX: 24,
-      dotY: 111,
-      park: "Galle Face Green",
-      lake: "Beira Lake",
-      roadWest: "Galle Road (A2)",
-      roadMain: "Kollupitiya Lane",
-      roadNorth: "Duplication Road",
-      roadSouth: "Marine Drive",
-    },
-    kandy: {
-      heading: "Kandy City, Sri Lanka",
-      inset: "Kandy • Active",
-      lat: 7.2906,
-      lng: 80.6337,
-      dotX: 54,
-      dotY: 95,
-      park: "Udawattakele Reserve",
-      lake: "Kandy Lake",
-      roadWest: "Peradeniya Road (A1)",
-      roadMain: "Dalada Veediya",
-      roadNorth: "Sangaraja Mawatha",
-      roadSouth: "William Gopallawa Mw",
-    },
-    galle: {
-      heading: "Galle Fort, Sri Lanka",
-      inset: "Galle • Active",
-      lat: 6.0329,
-      lng: 80.2168,
-      dotX: 40,
-      dotY: 145,
-      park: "Galle Fort Ramparts",
-      lake: "Galle Harbour",
-      roadWest: "Matara Road (A2)",
-      roadMain: "Wakwella Road",
-      roadNorth: "Church Street",
-      roadSouth: "Lighthouse Street",
-    },
-    negombo: {
-      heading: "Negombo, Sri Lanka",
-      inset: "Negombo • Active",
-      lat: 7.2008,
-      lng: 79.8737,
-      dotX: 23,
-      dotY: 94,
-      park: "Negombo Beach Park",
-      lake: "Negombo Lagoon",
-      roadWest: "Lewis Place",
-      roadMain: "Colombo Road (A3)",
-      roadNorth: "Porutota Road",
-      roadSouth: "Main Street",
-    },
-    matara: {
-      heading: "Matara Town, Sri Lanka",
-      inset: "Matara • Active",
-      lat: 5.9549,
-      lng: 80.555,
-      dotX: 53,
-      dotY: 151,
-      park: "Matara Beach Park",
-      lake: "Nilwala River",
-      roadWest: "Tangalle Road (A2)",
-      roadMain: "Anagarika Dharmapala Mw",
-      roadNorth: "Hakmana Road",
-      roadSouth: "Fort Road",
-    },
+  const SRI_LANKA_CENTER = [7.8731, 80.7718];
+  const SRI_LANKA_OVERVIEW_ZOOM = 7;
+  const CUSTOMER_FOCUS_ZOOM = 15;
+  const POLL_INTERVAL_MS = 10000;
+
+  const MANUAL_CITIES = {
+    colombo: { heading: "Colombo 07, Sri Lanka", label: "Colombo 07 • Live", lat: 6.9147, lng: 79.8612 },
+    colombo3: { heading: "Colombo 03 (Kollupitiya), Sri Lanka", label: "Colombo 03 • Live", lat: 6.9061, lng: 79.852 },
+    kandy: { heading: "Kandy City, Sri Lanka", label: "Kandy • Live", lat: 7.2906, lng: 80.6337 },
+    galle: { heading: "Galle Fort, Sri Lanka", label: "Galle • Live", lat: 6.0329, lng: 80.2168 },
+    negombo: { heading: "Negombo, Sri Lanka", label: "Negombo • Live", lat: 7.2008, lng: 79.8737 },
+    matara: { heading: "Matara Town, Sri Lanka", label: "Matara • Live", lat: 5.9549, lng: 80.555 },
   };
 
-  let activeCity = "colombo";
-  let customerLat = LOCATIONS.colombo.lat;
-  let customerLng = LOCATIONS.colombo.lng;
-  let locationSourceLabel = "Location allowed";
+  let hasSearchCoordinates = false;
+  let customerLat = null;
+  let customerLng = null;
+  let locationSourceLabel = "";
   let activeMaxMeters = 5000;
   let nearbyDrivers = [];
   let selectedDriverId = null;
   let pollTimer = null;
+
+  // Leaflet State
+  let leafletMap = null;
+  let customerMarker = null;
+  const driverMarkersById = new Map();
 
   /* ------------------------------------------------------------------------
      Mobile Navigation Drawer
@@ -127,15 +62,26 @@
   }
 
   /* ------------------------------------------------------------------------
-     Helpers
+     Formatting & Security Helpers
      ------------------------------------------------------------------------ */
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function formatDistance(meters) {
-    if (meters < 1000) return `${meters} m away`;
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return "Distance unavailable";
+    if (meters < 1000) return `${Math.round(meters)} m away`;
     return `${(meters / 1000).toFixed(1)} km away`;
   }
 
   function formatShortDist(meters) {
-    if (meters < 1000) return `${meters}m`;
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return "";
+    if (meters < 1000) return `${Math.round(meters)}m`;
     return `${(meters / 1000).toFixed(1)} km`;
   }
 
@@ -150,7 +96,7 @@
       notice = document.createElement("p");
       notice.id = "gateGeoNotice";
       notice.style.cssText =
-        "margin:14px auto 0;max-width:420px;padding:10px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.85rem;font-weight:700;";
+        "margin:14px auto 0;max-width:440px;padding:10px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.85rem;font-weight:700;";
       document.querySelector(".gate-actions")?.insertAdjacentElement("afterend", notice);
     }
     notice.textContent = msg;
@@ -158,7 +104,154 @@
   }
 
   /* ------------------------------------------------------------------------
-     Stage 1 <-> Stage 2 Transitions (Real GPS / Manual Sri Lanka Location)
+     Leaflet Map Initialization (OpenStreetMap Tiles)
+     ------------------------------------------------------------------------ */
+  function ensureLeafletMap() {
+    if (leafletMap) return leafletMap;
+    const container = document.getElementById("sriLankaLeafletMap");
+    if (!container || typeof window.L === "undefined") {
+      return null;
+    }
+
+    leafletMap = window.L.map(container, {
+      center: SRI_LANKA_CENTER,
+      zoom: SRI_LANKA_OVERVIEW_ZOOM,
+      minZoom: 6,
+      maxZoom: 19,
+      zoomControl: true,
+    });
+
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(leafletMap);
+
+    return leafletMap;
+  }
+
+  function buildCustomerDivIcon() {
+    return window.L.divIcon({
+      className: "atoz-leaflet-div-icon",
+      html: `
+        <div class="pin-customer">
+          <div class="pin-customer-pulse">
+            <div class="pin-customer-dot"></div>
+          </div>
+          <div class="pin-customer-label">📍 YOU</div>
+        </div>
+      `,
+      iconSize: [64, 68],
+      iconAnchor: [32, 22],
+    });
+  }
+
+  function buildDriverDivIcon(driver, isSelected) {
+    const label = `${escapeHtml(driver.name)} • ${formatShortDist(driver.distanceMeters)}`;
+    return window.L.divIcon({
+      className: "atoz-leaflet-div-icon",
+      html: `
+        <button type="button" class="pin-tuk-btn${isSelected ? " is-selected" : ""}">
+          🛺 <span class="tabular">${label}</span>
+        </button>
+      `,
+      iconSize: [148, 36],
+      iconAnchor: [74, 18],
+    });
+  }
+
+  function buildDriverPopupElement(driver) {
+    const wrap = document.createElement("div");
+    wrap.className = "tuk-popup-card";
+    const statusText = driver.status === "coming" ? "🟢 Coming to You" : "🟢 Available";
+
+    wrap.innerHTML = `
+      <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
+      <div class="tuk-popup-meta">
+        <span>${statusText}</span>
+        <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
+        <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
+      </div>
+    `;
+
+    const callLink = document.createElement("a");
+    callLink.href = toTelHref(driver.phone);
+    callLink.className = "btn btn-primary btn-sm";
+    callLink.textContent = "📞 CALL DRIVER";
+    callLink.addEventListener("click", (e) => handleCallClick(e, driver));
+
+    wrap.appendChild(callLink);
+    return wrap;
+  }
+
+  function updateCustomerMarkerOnMap() {
+    const map = ensureLeafletMap();
+    if (!map) return;
+
+    if (!hasSearchCoordinates || customerLat === null || customerLng === null) {
+      if (customerMarker) {
+        customerMarker.remove();
+        customerMarker = null;
+      }
+      return;
+    }
+
+    if (customerMarker) {
+      customerMarker.setLatLng([customerLat, customerLng]);
+    } else {
+      customerMarker = window.L.marker([customerLat, customerLng], {
+        icon: buildCustomerDivIcon(),
+        zIndexOffset: 500,
+      }).addTo(map);
+    }
+  }
+
+  function syncDriverMarkersOnMap() {
+    const map = ensureLeafletMap();
+    if (!map) return;
+
+    const activeIds = new Set(nearbyDrivers.map((d) => d.id));
+
+    // Remove markers for drivers no longer returned by API
+    for (const [id, marker] of driverMarkersById.entries()) {
+      if (!activeIds.has(id)) {
+        marker.remove();
+        driverMarkersById.delete(id);
+      }
+    }
+
+    // Create or update markers for live drivers returned by API (no duplicates)
+    nearbyDrivers.forEach((driver) => {
+      const isSelected = driver.id === selectedDriverId;
+      const latLng = [driver.latitude, driver.longitude];
+      const existing = driverMarkersById.get(driver.id);
+
+      if (existing) {
+        existing.setLatLng(latLng);
+        existing.setIcon(buildDriverDivIcon(driver, isSelected));
+        if (existing.getPopup()) {
+          existing.setPopupContent(buildDriverPopupElement(driver));
+        }
+      } else {
+        const marker = window.L.marker(latLng, {
+          icon: buildDriverDivIcon(driver, isSelected),
+        })
+          .bindPopup(buildDriverPopupElement(driver), {
+            className: "atoz-leaflet-popup",
+            offset: [0, -10],
+          })
+          .addTo(map);
+
+        marker.on("click", () => {
+          selectDriver(driver.id, { openPopup: false });
+        });
+
+        driverMarkersById.set(driver.id, marker);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Stage 1 <-> Stage 2 Transitions (Real GPS / Manual Sri Lanka / Denied Fallback)
      ------------------------------------------------------------------------ */
   const locationGateWrap = document.getElementById("locationGateWrap");
   const gateDefaultContent = document.getElementById("gateDefaultContent");
@@ -168,33 +261,92 @@
   const chooseManualBtn = document.getElementById("chooseManualBtn");
   const manualPickerPanel = document.getElementById("manualPickerPanel");
   const changeLocationBtn = document.getElementById("changeLocationBtn");
+  const recenterMapBtn = document.getElementById("recenterMapBtn");
+  const finderStreetBtn = document.getElementById("finderStreetBtn");
+  const finderIslandBtn = document.getElementById("finderIslandBtn");
 
-  async function enterFinderWorkspace(cityKey, lat, lng, labelPrefix) {
-    applyCity(cityKey);
-    customerLat = lat;
-    customerLng = lng;
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    if (hasSearchCoordinates) {
+      pollTimer = setInterval(fetchAndRenderNearbyDrivers, POLL_INTERVAL_MS);
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function enterFinderWorkspace({
+    heading,
+    insetLabel,
+    lat,
+    lng,
+    labelPrefix,
+    zoom = CUSTOMER_FOCUS_ZOOM,
+    keepGateVisible = false,
+  }) {
+    hasSearchCoordinates = typeof lat === "number" && typeof lng === "number";
+    customerLat = hasSearchCoordinates ? lat : null;
+    customerLng = hasSearchCoordinates ? lng : null;
     locationSourceLabel = labelPrefix;
 
-    if (gateDefaultContent) gateDefaultContent.style.display = "none";
-    if (locatingOverlay) locatingOverlay.classList.add("is-active");
+    const headingEl = document.getElementById("activeAreaHeading");
+    const insetLabelEl = document.getElementById("finderInsetLabel");
+    if (headingEl) headingEl.textContent = heading;
+    if (insetLabelEl) insetLabelEl.textContent = insetLabel;
 
-    await fetchAndRenderNearbyDrivers();
+    if (!keepGateVisible) {
+      if (gateDefaultContent) gateDefaultContent.style.display = "none";
+      if (locatingOverlay) locatingOverlay.classList.add("is-active");
+    }
 
-    if (locationGateWrap) locationGateWrap.style.display = "none";
+    if (hasSearchCoordinates) {
+      await fetchAndRenderNearbyDrivers();
+    } else {
+      nearbyDrivers = [];
+      selectedDriverId = null;
+      renderDriversAndMarkers();
+    }
+
+    if (!keepGateVisible && locationGateWrap) {
+      locationGateWrap.style.display = "none";
+    }
     if (locatingOverlay) locatingOverlay.classList.remove("is-active");
     if (gateDefaultContent) gateDefaultContent.style.display = "block";
     if (finderWorkspace) finderWorkspace.classList.add("is-active");
-    syncPinPositions();
 
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(fetchAndRenderNearbyDrivers, 10000);
+    const map = ensureLeafletMap();
+    if (map) {
+      map.invalidateSize();
+      const targetCenter = hasSearchCoordinates ? [customerLat, customerLng] : SRI_LANKA_CENTER;
+      map.setView(targetCenter, zoom);
+      updateCustomerMarkerOnMap();
+      syncDriverMarkersOnMap();
+    }
+
+    updateViewToggleUI(zoom <= 8 ? "island" : "street");
+    startPolling();
   }
 
   if (allowLocationBtn) {
     allowLocationBtn.addEventListener("click", () => {
       if (!("geolocation" in navigator)) {
-        showGateNotice("Browser GPS is not supported. Please choose a Sri Lankan area manually.");
+        showGateNotice(
+          "Browser GPS is not supported. Showing Sri Lanka map below — please choose an area manually."
+        );
         manualPickerPanel?.classList.add("is-open");
+        enterFinderWorkspace({
+          heading: "Sri Lanka Overview",
+          insetLabel: "All Sri Lanka • OpenStreetMap",
+          lat: null,
+          lng: null,
+          labelPrefix: "📍 Allow location or choose a Sri Lankan city",
+          zoom: SRI_LANKA_OVERVIEW_ZOOM,
+          keepGateVisible: true,
+        });
         return;
       }
 
@@ -206,18 +358,17 @@
           allowLocationBtn.disabled = false;
           allowLocationBtn.textContent = "📍 Allow Location";
           const { latitude, longitude, accuracy } = pos.coords;
-          const headingEl = document.getElementById("activeAreaHeading");
-          await enterFinderWorkspace(
-            "colombo",
-            latitude,
-            longitude,
-            `🟢 Device GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)} • ±${Math.round(accuracy || 0)}m)`
-          );
-          if (headingEl) {
-            headingEl.textContent = `Your GPS Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
-          }
+          await enterFinderWorkspace({
+            heading: `Your GPS Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
+            insetLabel: "Device GPS • Live",
+            lat: latitude,
+            lng: longitude,
+            labelPrefix: `🟢 Device GPS (±${Math.round(accuracy || 0)}m)`,
+            zoom: CUSTOMER_FOCUS_ZOOM,
+            keepGateVisible: false,
+          });
         },
-        (err) => {
+        async (err) => {
           allowLocationBtn.disabled = false;
           allowLocationBtn.textContent = "📍 Allow Location";
           const msg =
@@ -227,6 +378,16 @@
           showGateNotice(msg);
           manualPickerPanel?.classList.add("is-open");
           chooseManualBtn?.setAttribute("aria-expanded", "true");
+
+          await enterFinderWorkspace({
+            heading: "Sri Lanka Overview",
+            insetLabel: "All Sri Lanka • OpenStreetMap",
+            lat: null,
+            lng: null,
+            labelPrefix: "📍 Location permission needed — choose an area to search nearby Tuks",
+            zoom: SRI_LANKA_OVERVIEW_ZOOM,
+            keepGateVisible: true,
+          });
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
       );
@@ -243,18 +404,65 @@
 
   document.querySelectorAll("[data-manual-city]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const cityKey = btn.dataset.manualCity;
-      const city = LOCATIONS[cityKey] || LOCATIONS.colombo;
-      enterFinderWorkspace(cityKey, city.lat, city.lng, "📍 Manual Sri Lanka location");
+      const city = MANUAL_CITIES[btn.dataset.manualCity] || MANUAL_CITIES.colombo;
+      enterFinderWorkspace({
+        heading: city.heading,
+        insetLabel: city.label,
+        lat: city.lat,
+        lng: city.lng,
+        labelPrefix: "📍 Manual Sri Lanka location",
+        zoom: CUSTOMER_FOCUS_ZOOM,
+        keepGateVisible: false,
+      });
     });
   });
 
   if (changeLocationBtn) {
     changeLocationBtn.addEventListener("click", () => {
-      if (pollTimer) clearInterval(pollTimer);
+      stopPolling();
       if (finderWorkspace) finderWorkspace.classList.remove("is-active");
       if (locationGateWrap) locationGateWrap.style.display = "block";
       window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  function updateViewToggleUI(mode) {
+    const isIsland = mode === "island";
+    finderStreetBtn?.classList.toggle("is-active", !isIsland);
+    finderIslandBtn?.classList.toggle("is-active", isIsland);
+  }
+
+  if (recenterMapBtn) {
+    recenterMapBtn.addEventListener("click", () => {
+      const map = ensureLeafletMap();
+      if (!map) return;
+      if (hasSearchCoordinates) {
+        map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+        updateViewToggleUI("street");
+      } else {
+        map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate: true });
+        updateViewToggleUI("island");
+      }
+    });
+  }
+
+  if (finderStreetBtn) {
+    finderStreetBtn.addEventListener("click", () => {
+      const map = ensureLeafletMap();
+      if (!map) return;
+      if (hasSearchCoordinates) {
+        map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+      }
+      updateViewToggleUI("street");
+    });
+  }
+
+  if (finderIslandBtn) {
+    finderIslandBtn.addEventListener("click", () => {
+      const map = ensureLeafletMap();
+      if (!map) return;
+      map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate: true });
+      updateViewToggleUI("island");
     });
   }
 
@@ -262,6 +470,7 @@
      Real API Fetch: GET /api/drivers/nearby?lat=...&lng=...&radius=...
      ------------------------------------------------------------------------ */
   async function fetchAndRenderNearbyDrivers() {
+    if (!hasSearchCoordinates || customerLat === null || customerLng === null) return;
     try {
       const url = `/api/drivers/nearby?lat=${encodeURIComponent(customerLat)}&lng=${encodeURIComponent(customerLng)}&radius=${encodeURIComponent(activeMaxMeters)}`;
       const res = await fetch(url);
@@ -273,63 +482,30 @@
         selectedDriverId = nearbyDrivers[0]?.id || null;
       }
 
-      renderDriversAndPins();
+      renderDriversAndMarkers();
     } catch (err) {
       nearbyDrivers = [];
-      renderDriversAndPins(err.message);
+      renderDriversAndMarkers(err.message);
     }
   }
 
-  function driverSvgPoint(driver) {
-    // Map real relative GPS delta (customer -> driver) cleanly around customer SVG point (418, 280)
-    const dLat = driver.latitude - customerLat;
-    const dLng = driver.longitude - customerLng;
-    const scale = 12000; // ~0.01 deg -> 120px
-    const x = Math.max(220, Math.min(620, Math.round(418 + dLng * scale)));
-    const y = Math.max(120, Math.min(440, Math.round(280 - dLat * scale)));
-    return { x, y };
-  }
-
-  function renderDriversAndPins(errorMsg = "") {
+  function renderDriversAndMarkers(errorMsg = "") {
     const activeAreaStatus = document.getElementById("activeAreaStatus");
     if (activeAreaStatus) {
-      activeAreaStatus.textContent = `${locationSourceLabel} • ${nearbyDrivers.length} live GPS driver${nearbyDrivers.length === 1 ? "" : "s"} nearby`;
+      activeAreaStatus.textContent = hasSearchCoordinates
+        ? `${locationSourceLabel} • ${nearbyDrivers.length} live GPS driver${nearbyDrivers.length === 1 ? "" : "s"} nearby`
+        : locationSourceLabel;
     }
 
-    // Update filter pills labels cleanly
     const filterBar = document.querySelector(".distance-pills");
     if (filterBar) {
       const pills = filterBar.querySelectorAll("[data-max-meters]");
       if (pills[0]) pills[0].textContent = `Within 5 km (${nearbyDrivers.length})`;
     }
 
-    // Render Map Pins (keeping 📍 YOU)
-    const finderPinsLayer = document.getElementById("finderPinsLayer");
-    if (finderPinsLayer) {
-      finderPinsLayer.querySelectorAll("[data-pin-wrap]").forEach((el) => el.remove());
+    updateCustomerMarkerOnMap();
+    syncDriverMarkersOnMap();
 
-      nearbyDrivers.forEach((driver) => {
-        const pt = driverSvgPoint(driver);
-        driver._svgPt = pt;
-        driver._routePath = `M${pt.x} ${pt.y} L${pt.x} 280 L418 280`;
-
-        const wrap = document.createElement("div");
-        wrap.className = "map-pin";
-        wrap.dataset.pinWrap = driver.id;
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = `pin-tuk-btn${driver.id === selectedDriverId ? " is-selected" : ""}`;
-        btn.dataset.finderPin = driver.id;
-        btn.innerHTML = `🛺 <span class="tabular">${driver.name} • ${formatShortDist(driver.distanceMeters)}</span>`;
-        btn.addEventListener("click", () => selectDriver(driver.id));
-
-        wrap.appendChild(btn);
-        finderPinsLayer.appendChild(wrap);
-      });
-    }
-
-    // Render Nearby Driver Cards
     const listEl = document.getElementById("finderDriversList");
     if (listEl) {
       listEl.querySelectorAll(".driver-card, .empty-nearby-card").forEach((el) => el.remove());
@@ -340,7 +516,12 @@
         empty.innerHTML = `
           <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">No Live GPS Drivers Nearby</h3>
           <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9375rem;">
-            ${errorMsg || "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."}
+            ${escapeHtml(
+              errorMsg ||
+                (hasSearchCoordinates
+                  ? "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."
+                  : "Allow location permission or choose a Sri Lankan city above to find nearby drivers.")
+            )}
           </p>
           <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Open Driver Dashboard to Turn On Live GPS →</a>
         `;
@@ -360,24 +541,24 @@
               <div class="driver-identity">
                 <div class="driver-icon-box">🛺</div>
                 <div>
-                  <h3 class="driver-name">${driver.serviceName}</h3>
-                  <span class="driver-vehicle">${driver.area} • ${driver.model} • ${driver.regNo}</span>
+                  <h3 class="driver-name">${escapeHtml(driver.serviceName || driver.name)}</h3>
+                  <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
                 </div>
               </div>
               <span class="status-pill">${statusLabel}</span>
             </div>
             <div class="driver-metrics">
-              <span class="driver-metric tabular">📍 ${formatDistance(driver.distanceMeters)}</span>
-              <span class="driver-metric tabular">⭐ ${driver.rating}</span>
+              <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
+              <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
             </div>
-            <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${driver.id}">
+            <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${escapeHtml(driver.id)}">
               📞 CALL DRIVER
             </a>
           `;
 
           card.addEventListener("click", (e) => {
             if (e.target.closest("[data-finder-call]")) return;
-            selectDriver(driver.id);
+            selectDriver(driver.id, { openPopup: true });
           });
 
           card.querySelector("[data-finder-call]")?.addEventListener("click", (e) => {
@@ -389,36 +570,32 @@
       }
     }
 
-    // Update Bottom Map Selected Driver Bar & Route Line
     updateSelectedBanner();
-    syncPinPositions();
   }
 
   function updateSelectedBanner() {
     const driver = nearbyDrivers.find((d) => d.id === selectedDriverId) || null;
     const banner = document.getElementById("mapSelectedBanner");
-    const routeLine = document.getElementById("finderRouteLine");
     const mobileStickyCallBtn = document.getElementById("mobileStickyCallBtn");
 
     if (!driver) {
       if (banner) banner.style.display = "none";
-      if (routeLine) routeLine.setAttribute("d", "M418 280 L418 280");
+      if (mobileStickyCallBtn) mobileStickyCallBtn.onclick = null;
       return;
     }
 
     if (banner) banner.style.display = "flex";
-    if (routeLine && driver._routePath) routeLine.setAttribute("d", driver._routePath);
 
     const bannerName = document.getElementById("bannerDriverName");
     const bannerMeta = document.getElementById("bannerDriverMeta");
     const bannerCallBtn = document.getElementById("bannerCallBtn");
 
-    if (bannerName) bannerName.textContent = driver.serviceName;
+    if (bannerName) bannerName.textContent = driver.serviceName || driver.name;
     if (bannerMeta) {
       bannerMeta.textContent = `🟢 Available • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
     }
     if (bannerCallBtn) {
-      bannerCallBtn.dataset.finderCall = driver.id;
+      bannerCallBtn.href = toTelHref(driver.phone);
       bannerCallBtn.onclick = (e) => handleCallClick(e, driver);
     }
     if (mobileStickyCallBtn) {
@@ -426,130 +603,27 @@
     }
   }
 
-  function selectDriver(driverId) {
+  function selectDriver(driverId, { openPopup = false } = {}) {
     selectedDriverId = driverId;
-    document.querySelectorAll("[data-finder-pin]").forEach((pin) => {
-      pin.classList.toggle("is-selected", pin.dataset.finderPin === driverId);
-    });
+
     document.querySelectorAll("[data-finder-card]").forEach((card) => {
       card.classList.toggle("is-selected", card.dataset.finderCard === driverId);
     });
+
+    nearbyDrivers.forEach((d) => {
+      const marker = driverMarkersById.get(d.id);
+      if (!marker) return;
+      marker.setIcon(buildDriverDivIcon(d, d.id === driverId));
+      if (d.id === driverId && openPopup) {
+        leafletMap?.panTo([d.latitude, d.longitude], { animate: true });
+        marker.openPopup();
+      }
+    });
+
     updateSelectedBanner();
   }
 
-  /* ------------------------------------------------------------------------
-     Sync HTML Map Pins to SVG Coordinates
-     ------------------------------------------------------------------------ */
-  const finderMapSvg = document.getElementById("finderMapSvg");
-  const finderPinsLayer = document.getElementById("finderPinsLayer");
-
-  function syncPinPositions() {
-    if (!finderMapSvg || !finderPinsLayer) return;
-    const svgRect = finderMapSvg.getBoundingClientRect();
-    if (svgRect.width === 0 || svgRect.height === 0) return;
-    const ctm = finderMapSvg.getScreenCTM();
-    if (!ctm) return;
-
-    const placePin = (el, svgX, svgY) => {
-      if (!el) return;
-      const pt = finderMapSvg.createSVGPoint();
-      pt.x = svgX;
-      pt.y = svgY;
-      const screenPt = pt.matrixTransform(ctm);
-      let leftPx = screenPt.x - svgRect.left;
-      let topPx = screenPt.y - svgRect.top;
-
-      const halfW = (el.offsetWidth || 100) / 2 + 8;
-      const halfH = (el.offsetHeight || 34) / 2 + 8;
-      leftPx = Math.max(halfW, Math.min(svgRect.width - halfW, leftPx));
-      topPx = Math.max(90, Math.min(svgRect.height - halfH, topPx));
-
-      el.style.left = `${leftPx.toFixed(1)}px`;
-      el.style.top = `${topPx.toFixed(1)}px`;
-    };
-
-    placePin(finderPinsLayer.querySelector(".pin-customer"), 418, 280);
-
-    nearbyDrivers.forEach((driver) => {
-      if (!driver._svgPt) return;
-      const wrap = finderPinsLayer.querySelector(`[data-pin-wrap="${driver.id}"]`);
-      placePin(wrap, driver._svgPt.x, driver._svgPt.y);
-    });
-  }
-
-  window.addEventListener("resize", syncPinPositions);
-
-  /* ------------------------------------------------------------------------
-     City / Map View Switcher
-     ------------------------------------------------------------------------ */
-  const finderStreetLayer = document.getElementById("finderStreetLayer");
-  const finderIslandLayer = document.getElementById("finderIslandLayer");
-  const finderStreetBtn = document.getElementById("finderStreetBtn");
-  const finderIslandBtn = document.getElementById("finderIslandBtn");
-  const mapSelectedBanner = document.getElementById("mapSelectedBanner");
-
-  function setFinderMapView(mode) {
-    const isIsland = mode === "island";
-    if (finderStreetLayer) finderStreetLayer.style.display = isIsland ? "none" : "block";
-    if (finderIslandLayer) finderIslandLayer.style.display = isIsland ? "block" : "none";
-    if (finderPinsLayer) finderPinsLayer.style.display = isIsland ? "none" : "block";
-    if (mapSelectedBanner) {
-      mapSelectedBanner.style.display = isIsland || nearbyDrivers.length === 0 ? "none" : "flex";
-    }
-    if (finderMapSvg) {
-      finderMapSvg.setAttribute(
-        "preserveAspectRatio",
-        isIsland ? "xMidYMid meet" : "xMidYMid slice"
-      );
-    }
-    if (finderStreetBtn) finderStreetBtn.classList.toggle("is-active", !isIsland);
-    if (finderIslandBtn) finderIslandBtn.classList.toggle("is-active", isIsland);
-    if (!isIsland) requestAnimationFrame(syncPinPositions);
-  }
-
-  if (finderStreetBtn) finderStreetBtn.addEventListener("click", () => setFinderMapView("street"));
-  if (finderIslandBtn) finderIslandBtn.addEventListener("click", () => setFinderMapView("island"));
-
-  function applyCity(cityKey) {
-    const city = LOCATIONS[cityKey] || LOCATIONS.colombo;
-    activeCity = LOCATIONS[cityKey] ? cityKey : "colombo";
-
-    const updates = {
-      activeAreaHeading: city.heading,
-      finderInsetLabel: city.inset,
-      finderParkLabel: city.park,
-      finderLakeLabel: city.lake,
-      finderRoadWest: city.roadWest,
-      finderRoadMain: city.roadMain,
-      finderRoadNorth: city.roadNorth,
-      finderRoadSouth: city.roadSouth,
-    };
-
-    Object.entries(updates).forEach(([id, val]) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val;
-    });
-
-    const insetDot = document.getElementById("finderInsetDot");
-    if (insetDot) {
-      insetDot.setAttribute("cx", String(city.dotX));
-      insetDot.setAttribute("cy", String(city.dotY));
-    }
-  }
-
-  document.querySelectorAll("[data-island-city]").forEach((pin) => {
-    pin.addEventListener("click", () => {
-      const key = pin.dataset.islandCity;
-      const city = LOCATIONS[key] || LOCATIONS.colombo;
-      applyCity(key);
-      customerLat = city.lat;
-      customerLng = city.lng;
-      setFinderMapView("street");
-      fetchAndRenderNearbyDrivers();
-    });
-  });
-
-  // Radius filter pills (remap cleanly to real meter radii)
+  // Radius filter pills
   const filterButtons = document.querySelectorAll("[data-max-meters]");
   if (filterButtons[0]) filterButtons[0].dataset.maxMeters = "5000";
   if (filterButtons[1]) {
@@ -612,7 +686,6 @@
   }
 
   function handleCallClick(e, driver) {
-    // On desktop browsers, show direct tel: modal + create request record on server
     if (e) e.preventDefault();
     selectDriver(driver.id);
 
@@ -627,12 +700,12 @@
     }).catch(() => {});
 
     openModal({
-      title: `Call ${driver.serviceName}`,
+      title: `Call ${driver.serviceName || driver.name}`,
       bodyHtml: `
         <p>AtoZ TukGo uses <strong>direct phone call only</strong> (no WhatsApp chat or ride commission).</p>
         <div class="modal-call-box">
-          <strong>📞 ${driver.phone}</strong>
-          <span>${driver.area} • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}</span>
+          <strong>📞 ${escapeHtml(driver.phone)}</strong>
+          <span>${escapeHtml(driver.area)} • ${escapeHtml(formatDistance(driver.distanceMeters))} • ⭐ ${escapeHtml(driver.rating)}</span>
         </div>
       `,
       actions: [
@@ -649,4 +722,6 @@
       ],
     });
   }
+
+  window.addEventListener("beforeunload", stopPolling);
 })();

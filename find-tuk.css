@@ -411,6 +411,8 @@
 
 .finder-map-stage {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   width: 100%;
   height: 440px;
   background-color: #D6ECF7;
@@ -503,4 +505,73 @@
   font-size: 0.875rem;
   color: #86EFAC;
   font-weight: 700;
+}
+
+
+/* ==========================================================================
+   Real Leaflet + OpenStreetMap Integration
+   ========================================================================== */
+.leaflet-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background-color: #E2ECE9;
+  font-family: inherit;
+}
+
+.finder-map-stage .map-top-overlays {
+  z-index: 450;
+  left: 54px; /* Leave room for Leaflet top-left +/- zoom controls */
+}
+
+.map-recenter-btn {
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: 0.8125rem;
+  box-shadow: var(--shadow-md);
+}
+
+/* Override Leaflet default square divIcon box so our custom pins look crisp */
+.atoz-leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.atoz-leaflet-popup .leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  padding: 2px;
+  box-shadow: var(--shadow-lg);
+}
+
+.atoz-leaflet-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  font-family: inherit;
+  min-width: 190px;
+}
+
+.tuk-popup-card strong {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 800;
+  color: var(--black);
+  margin-bottom: 4px;
+}
+
+.tuk-popup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--slate-600);
+  margin-bottom: 10px;
+}
+
+.tuk-popup-card .btn {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 0.84375rem;
+  color: var(--white);
 }
