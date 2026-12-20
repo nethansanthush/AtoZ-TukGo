@@ -473,6 +473,7 @@
           <p><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</p>
           <p><strong>WhatsApp:</strong> ${escapeHtml(driver.whatsapp || driver.phone || "—")}</p>
           <p><strong>NIC (Admin Only):</strong> ${escapeHtml(driver.nic || "Hidden from customers")}</p>
+          <p><strong>Login PIN Status:</strong> ${driver.hasPin ? "🟢 6-Digit PIN Set (Hidden)" : "🟡 Not Set (Setup Required)"}</p>
         </div>
         <div class="detail-block">
           <h4>Vehicle &amp; GPS Location</h4>
@@ -538,6 +539,7 @@
             ? `<button type="button" class="btn btn-primary btn-full btn-lg" id="detailUnblockBtn">✅ UNBLOCK DRIVER</button>`
             : `<button type="button" class="btn btn-danger-solid btn-full btn-lg" id="detailBlockBtn">🚫 BLOCK DRIVER</button>`
         }
+        <button type="button" class="btn btn-outline btn-full" id="detailResetPinBtn">🔑 RESET DRIVER PIN</button>
         <div class="admin-secondary-actions">
           <a href="find-tuk.html" class="btn btn-outline">Check Customer Map →</a>
           <a href="driver-dashboard.html" class="btn btn-outline">Open Driver Dashboard →</a>
@@ -571,6 +573,56 @@
 
     document.getElementById("detailUnblockBtn")?.addEventListener("click", () => {
       openUnblockModal(driver.id);
+    });
+
+    document.getElementById("detailResetPinBtn")?.addEventListener("click", () => {
+      openResetPinModal(driver.id);
+    });
+  }
+
+  function openResetPinModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+
+    modalTitle.textContent = "Reset Driver PIN?";
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.appId || driver.id)})</p>
+      <p>This will immediately invalidate the driver's existing 6-digit PIN. Admin never sees or sets the driver's PIN — if approved and unblocked, a single-use verification code will be shown once so the driver can set a new private PIN.</p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmResetPinBtn">🔑 Confirm Reset PIN</button>
+    `;
+    modal.classList.add("is-open");
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    document.getElementById("confirmResetPinBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("confirmResetPinBtn");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/reset-pin`, {
+          method: "POST",
+        });
+        await loadAllDriversFromApi();
+        if (res.resetChallenge && res.resetChallenge.verificationCode) {
+          modalTitle.textContent = "Driver PIN Invalidated";
+          modalBody.innerHTML = `
+            <p><strong>${escapeHtml(driver.name)}</strong>'s existing PIN has been cleared.</p>
+            <p>Share this single-use verification code with the verified driver (${escapeHtml(res.resetChallenge.maskedPhone)}) so they can set their own new 6-digit PIN:</p>
+            <div style="margin:12px 0;padding:14px;border-radius:12px;background:#F0FDF4;border:1.5px solid #86EFAC;text-align:center;">
+              <div style="font-size:0.8rem;font-weight:700;color:#166534;">SINGLE-USE VERIFICATION CODE (SHOWN ONCE)</div>
+              <div style="font-size:1.75rem;font-weight:800;letter-spacing:0.18em;color:#0F172A;margin-top:4px;">${escapeHtml(res.resetChallenge.verificationCode)}</div>
+            </div>
+            <p style="font-size:0.85rem;color:#475569;">Expires in ${Math.round((res.resetChallenge.expiresInSeconds || 900) / 60)} minutes. Admin cannot view the driver's chosen PIN.</p>
+          `;
+          modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="doneResetPinBtn">Done</button>`;
+          document.getElementById("doneResetPinBtn")?.addEventListener("click", () => closeModal(true));
+        } else {
+          closeModal(true);
+        }
+      } catch (err) {
+        alert(err.message || "Could not reset driver PIN.");
+      }
     });
   }
 

@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS drivers (
   whatsapp TEXT,
   nic TEXT,
   password_hash TEXT NOT NULL,
+  pin_hash TEXT,
+  pin_updated_at INTEGER,
   vehicle_type TEXT NOT NULL DEFAULT 'Tuk',
   reg_no TEXT NOT NULL,
   model TEXT NOT NULL,
@@ -67,3 +69,17 @@ CREATE TABLE IF NOT EXISTS driver_requests (
 
 CREATE INDEX IF NOT EXISTS idx_drivers_visibility
   ON drivers(approval_status, blocked, availability_status, latest_location_at);
+
+CREATE TABLE IF NOT EXISTS driver_pin_challenges (
+  id TEXT PRIMARY KEY,
+  driver_id TEXT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'setup' CHECK(purpose IN ('setup', 'reset', 'admin_reset')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pin_challenges_driver_time
+  ON driver_pin_challenges(driver_id, created_at DESC);

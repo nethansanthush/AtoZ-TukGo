@@ -33,18 +33,24 @@ Protected routes require an `Authorization: Bearer <token>` header obtained from
 The server **never** trusts `driverId`, `approvalStatus`, `blocked`, or `paymentStatus` from the client.
 
 ### `POST /api/auth/driver/login`
-Authenticates an existing registered driver using only their Driver ID or NIC Number (no driver password required). Includes IP-based failed-attempt rate limiting (`429 Too Many Requests`).
+Authenticates an existing registered driver using their Driver ID/NIC Number and 6-digit numeric PIN. Enforces dual failed-attempt rate limiting by client IP (proxy-aware when `ATOZ_TRUST_PROXY=1` or on Render) and per Driver Identifier (`429 Too Many Requests`).
 
 - **Request Body**:
   ```json
-  { "idNumber": "198812345678" }
+  { "idNumber": "198812345678", "pin": "048291" }
   ```
-- **200 Response** (Approved + Unblocked only; resets status to `offline`): `{ "token": "<jwt>", "driver": { ... } }`
+- **200 Response** (Approved + Unblocked + Valid PIN; resets status to `offline`): `{ "token": "<jwt>", "driver": { ... } }`
 - **400 / 401 / 403 / 429 Errors**:
-  - `400`: Missing ID/NIC
-  - `401`: Unknown or invalid ID/NIC (generic message)
-  - `403`: Pending (`"Your driver application is still pending Admin approval."`), Rejected, or Blocked (`"Your Driver Account is Blocked. Please contact Admin."`)
+  - `400`: Missing ID/NIC or invalid 6-digit PIN format (`PIN must be exactly 6 digits (0-9).`)
+  - `401`: Invalid Driver ID/NIC or PIN (generic message)
+  - `403`: Pending, Rejected, Blocked, or `PIN_SETUP_REQUIRED` (`"Please set your 6-digit Driver PIN to continue."` with masked phone `******8821`)
   - `429`: Too many failed attempts
+
+### `POST /api/auth/driver/pin/challenge` & `POST /api/auth/driver/pin/setup`
+Supports secure initial PIN setup and **Forgot PIN?** reset using ownership verification (SMS OTP webhook/provider when configured, or Admin-issued single-use verification code). Never returns the verification code, PIN, or `pin_hash` in responses.
+
+- **`POST /api/auth/driver/pin/challenge`**: `{ "idNumber": "ATG-000124", "purpose": "setup" }` → `200 { "ok": true, "maskedPhone": "******8821", ... }` (`403` if pending/rejected/blocked).
+- **`POST /api/auth/driver/pin/setup`**: `{ "idNumber": "ATG-000124", "verificationCode": "123456", "pin": "048291", "confirmPin": "048291" }` → stores salted `scrypt` `pin_hash`.
 
 ### `POST /api/auth/admin/login`
 Authenticates an administrator using hashed credentials stored in the `admins` table.
@@ -180,3 +186,4 @@ Creates a request record for an available driver (`status: "pending"`).
 - `POST /api/admin/drivers/:id/block` — Sets `blocked = 1`, forces `availability_status = 'offline'`, and clears active `latest_location_at`.
 - `POST /api/admin/drivers/:id/unblock` — Clears `blocked = 0` and strictly sets `availability_status = 'offline'` (driver must manually press `GO AVAILABLE`).
 - `POST /api/admin/drivers/:id/payment` — Updates `payment_status` (`paid` | `due` | `overdue`) and `due_date`.
+- `POST /api/admin/drivers/:id/reset-pin` — Invalidates the driver's existing PIN (`pin_hash = NULL`) and, if approved and unblocked, generates a single-use 6-digit setup/reset verification code (Admin never sees or chooses the driver's new PIN).

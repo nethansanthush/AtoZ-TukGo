@@ -107,6 +107,22 @@ function normalizeIdOrNic(value) {
   return value.trim().replace(/[\s-]+/g, "").toUpperCase();
 }
 
+function validateSixDigitPin(pin) {
+  if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) {
+    return {
+      valid: false,
+      error: "PIN must be exactly 6 digits (0-9).",
+    };
+  }
+  return { valid: true };
+}
+
+function maskPhoneNumber(phone) {
+  const digits = normalizePhone(phone);
+  if (!digits || digits.length < 4) return "******";
+  return `******${digits.slice(-4)}`;
+}
+
 module.exports = {
   hashPassword,
   verifyPassword,
@@ -115,4 +131,6 @@ module.exports = {
   extractBearerToken,
   normalizePhone,
   normalizeIdOrNic,
+  validateSixDigitPin,
+  maskPhoneNumber,
 };

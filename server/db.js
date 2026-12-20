@@ -28,6 +28,8 @@ function getSeedDrivers(now) {
       whatsapp: "077 412 8821",
       nic: "198812345678",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP ABC-1234",
       model: "Bajaj RE 4S",
@@ -59,6 +61,8 @@ function getSeedDrivers(now) {
       whatsapp: "071 835 2204",
       nic: "199104512389",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP XYZ-5678",
       model: "Piaggio Ape",
@@ -90,6 +94,8 @@ function getSeedDrivers(now) {
       whatsapp: "076 290 4419",
       nic: "199308745120",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP BQK-7710",
       model: "Bajaj RE 4S",
@@ -121,6 +127,8 @@ function getSeedDrivers(now) {
       whatsapp: "075 618 3302",
       nic: "198611234509",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP CAE-4420",
       model: "TVS King",
@@ -152,6 +160,8 @@ function getSeedDrivers(now) {
       whatsapp: "077 908 1123",
       nic: "199502348712",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP CBE-8812",
       model: "Bajaj RE 4S",
@@ -183,6 +193,8 @@ function getSeedDrivers(now) {
       whatsapp: "071 344 7765",
       nic: "198501239845",
       password_hash: defaultPasswordHash,
+      pin_hash: null,
+      pin_updated_at: null,
       vehicle_type: "Tuk",
       reg_no: "WP AAZ-3104",
       model: "Piaggio Ape",
@@ -214,12 +226,14 @@ function seedIfEmpty(db) {
   const insert = db.prepare(`
     INSERT INTO drivers (
       id, app_id, first_name, name, service_name, phone, whatsapp, nic, password_hash,
+      pin_hash, pin_updated_at,
       vehicle_type, reg_no, model, colour, area, rating, photo_url,
       approval_status, availability_status, blocked, block_reason, blocked_date,
       payment_status, due_date, latest_latitude, latest_longitude, latest_accuracy,
       latest_location_at, created_at, updated_at
     ) VALUES (
       @id, @app_id, @first_name, @name, @service_name, @phone, @whatsapp, @nic, @password_hash,
+      @pin_hash, @pin_updated_at,
       @vehicle_type, @reg_no, @model, @colour, @area, @rating, @photo_url,
       @approval_status, @availability_status, @blocked, @block_reason, @blocked_date,
       @payment_status, @due_date, @latest_latitude, @latest_longitude, @latest_accuracy,
@@ -258,11 +272,13 @@ function openDatabase(dbPath) {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
   db.exec(schemaSql);
 
-  // Additive migration safety if an existing SQLite DB existed without GPS columns
+  // Additive migration safety if an existing SQLite DB existed without GPS or PIN columns
   ensureColumn(db, "drivers", "latest_latitude", "REAL");
   ensureColumn(db, "drivers", "latest_longitude", "REAL");
   ensureColumn(db, "drivers", "latest_accuracy", "REAL");
   ensureColumn(db, "drivers", "latest_location_at", "INTEGER");
+  ensureColumn(db, "drivers", "pin_hash", "TEXT");
+  ensureColumn(db, "drivers", "pin_updated_at", "INTEGER");
 
   ensureAdminAccount(db);
   seedIfEmpty(db);

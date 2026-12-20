@@ -81,39 +81,173 @@
         </div>
       </div>
 
-      <!-- DRIVER LOGIN SCREEN (ID / NIC Number ONLY — No Driver Password) -->
+      <!-- DRIVER LOGIN SCREEN (ID / NIC Number + 6-Digit PIN) -->
       <section class="status-center-card" id="driverLoginGate" aria-label="Driver Login">
-        <div style="text-align:center;margin-bottom:20px;">
-          <span class="eyebrow" style="margin-bottom:10px;">🛺 AtoZ TukGo Driver Access</span>
-          <h1 class="section-title" style="font-size:1.75rem;margin-bottom:6px;">Driver Login</h1>
-          <p style="margin:0;color:var(--slate-600);font-size:0.95rem;">
-            Enter your registered Driver ID or NIC Number to open your Driver Dashboard.
-          </p>
-        </div>
-
-        <form id="driverLoginForm" style="display:flex;flex-direction:column;gap:14px;">
-          <div class="form-field">
-            <label for="driverIdNumberInput">ID / NIC Number</label>
-            <input
-              id="driverIdNumberInput"
-              class="form-input"
-              type="text"
-              autocomplete="off"
-              placeholder="e.g. 198812345678 or ATG-000124"
-              required
-            />
+        <div id="driverLoginMainView">
+          <div style="text-align:center;margin-bottom:20px;">
+            <span class="eyebrow" style="margin-bottom:10px;">🛺 AtoZ TukGo Driver Access</span>
+            <h1 class="section-title" style="font-size:1.75rem;margin-bottom:6px;">Driver Login</h1>
+            <p style="margin:0;color:var(--slate-600);font-size:0.95rem;">
+              Enter your registered Driver ID or NIC Number and 6-digit PIN to open your Driver Dashboard.
+            </p>
           </div>
 
-          <p
-            id="driverLoginError"
-            role="alert"
-            style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
-          ></p>
+          <form id="driverLoginForm" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-field">
+              <label for="driverIdNumberInput">Driver ID / NIC Number</label>
+              <input
+                id="driverIdNumberInput"
+                class="form-input"
+                type="text"
+                autocomplete="username"
+                placeholder="e.g. 198812345678 or ATG-000124"
+                required
+              />
+            </div>
 
-          <button type="submit" class="btn btn-primary btn-lg btn-block" id="driverLoginBtn">
-            LOGIN
-          </button>
-        </form>
+            <div class="form-field">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <label for="driverPinInput">6-Digit PIN</label>
+                <button
+                  type="button"
+                  id="openForgotPinBtn"
+                  style="background:none;border:none;padding:0;color:var(--green-dark);font-size:0.84375rem;font-weight:800;cursor:pointer;text-decoration:underline;font-family:inherit;"
+                >
+                  Forgot PIN?
+                </button>
+              </div>
+              <input
+                id="driverPinInput"
+                class="form-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                autocomplete="current-password"
+                placeholder="Enter 6-digit PIN"
+                required
+              />
+            </div>
+
+            <p
+              id="driverLoginNotice"
+              role="status"
+              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#F0FDF4;border:1px solid #86EFAC;color:#166534;font-size:0.875rem;font-weight:700;"
+            ></p>
+
+            <p
+              id="driverLoginError"
+              role="alert"
+              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
+            ></p>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="driverLoginBtn">
+              LOGIN
+            </button>
+          </form>
+
+          <div style="margin-top:14px;text-align:center;">
+            <button
+              type="button"
+              id="openSetPinBtn"
+              class="btn btn-outline btn-sm btn-block"
+            >
+              First time signing in? Set Your 6-Digit PIN
+            </button>
+          </div>
+        </div>
+
+        <div id="driverPinSetupView" style="display:none;">
+          <div style="text-align:center;margin-bottom:18px;">
+            <span class="eyebrow" style="margin-bottom:10px;">🔐 Driver PIN Security</span>
+            <h2 class="section-title" id="pinSetupHeading" style="font-size:1.5rem;margin-bottom:6px;">Set Your 6-Digit PIN</h2>
+            <p id="pinSetupSubtitle" style="margin:0;color:var(--slate-600);font-size:0.9375rem;">
+              Verify your account ownership and create your private 6-digit numeric PIN.
+            </p>
+          </div>
+
+          <form id="driverPinSetupForm" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-field">
+              <label for="pinSetupIdInput">Driver ID / NIC Number</label>
+              <input
+                id="pinSetupIdInput"
+                class="form-input"
+                type="text"
+                autocomplete="username"
+                placeholder="e.g. 198812345678 or ATG-000124"
+                required
+              />
+            </div>
+
+            <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn">
+              📲 Verify Account / Request Code
+            </button>
+
+            <p
+              id="pinChallengeNotice"
+              role="status"
+              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;font-size:0.84375rem;font-weight:700;"
+            ></p>
+
+            <div class="form-field">
+              <label for="pinVerificationCodeInput">6-Digit Verification Code</label>
+              <input
+                id="pinVerificationCodeInput"
+                class="form-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                autocomplete="one-time-code"
+                placeholder="Enter 6-digit verification code"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="newPinInput">New 6-Digit PIN</label>
+              <input
+                id="newPinInput"
+                class="form-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                autocomplete="new-password"
+                placeholder="Enter 6 digits (0-9)"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="confirmPinInput">Confirm 6-Digit PIN</label>
+              <input
+                id="confirmPinInput"
+                class="form-input"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                autocomplete="new-password"
+                placeholder="Re-enter 6-digit PIN"
+                required
+              />
+            </div>
+
+            <p
+              id="pinSetupError"
+              role="alert"
+              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
+            ></p>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="savePinBtn">
+              SAVE 6-DIGIT PIN
+            </button>
+            <button type="button" class="btn btn-outline btn-block" id="backToLoginBtn">
+              ← Back to Driver Login
+            </button>
+          </form>
+        </div>
 
         <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);text-align:center;font-size:0.84375rem;color:var(--slate-600);font-weight:600;">
           Not registered yet? <a href="become-driver.html" style="color:var(--green-dark);font-weight:800;text-decoration:underline;">Apply as a Driver</a>

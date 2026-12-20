@@ -7,11 +7,14 @@ const crypto = require("node:crypto");
 const { URL } = require("node:url");
 
 const {
+  hashPassword,
   verifyPassword,
   signToken,
   verifyToken,
   extractBearerToken,
   normalizeIdOrNic,
+  validateSixDigitPin,
+  maskPhoneNumber,
 } = require("./auth");
 const { validateCoordinates, haversineMeters } = require("./geo");
 
@@ -97,6 +100,7 @@ function toDriverSelfDto(row) {
     latestLongitude: row.latest_longitude,
     latestAccuracy: row.latest_accuracy,
     latestLocationAt: row.latest_location_at,
+    hasPin: Boolean(row.pin_hash),
   };
 }
 
@@ -185,33 +189,131 @@ function serveStaticFile(req, res, pathname, rootDir) {
   });
 }
 
-function createApp({ db, config }) {
+function createApp({ db, config, sendOtp = null }) {
   const maxAgeMs = config.LOCATION_MAX_AGE_SECONDS * 1000;
   const loginWindowMs = config.DRIVER_LOGIN_WINDOW_MS || 60000;
   const loginMaxAttempts = config.DRIVER_LOGIN_MAX_ATTEMPTS || 15;
-  const driverLoginFailures = new Map();
+  const idLockoutMs = config.DRIVER_ID_LOCKOUT_MS || 15 * 60 * 1000;
+  const idMaxAttempts = config.DRIVER_ID_MAX_ATTEMPTS || 5;
+  const pinChallengeTtlMs = config.PIN_CHALLENGE_TTL_MS || 15 * 60 * 1000;
+  const pinChallengeMaxAttempts = config.PIN_CHALLENGE_MAX_ATTEMPTS || 5;
+
+  const driverIpFailures = new Map();
+  const driverIdFailures = new Map();
+  const dummyHash = hashPassword("000000");
 
   function getClientIp(req) {
+    if (config.TRUST_PROXY) {
+      const xff = req.headers && req.headers["x-forwarded-for"];
+      if (typeof xff === "string" && xff.trim()) {
+        const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+        if (parts.length > 0) return parts[parts.length - 1];
+      }
+      const cfIp = req.headers && req.headers["cf-connecting-ip"];
+      if (typeof cfIp === "string" && cfIp.trim()) return cfIp.trim();
+    }
     return (req.socket && req.socket.remoteAddress) || "unknown";
   }
 
-  function isDriverLoginRateLimited(ip, now) {
-    const list = driverLoginFailures.get(ip);
+  function isIpRateLimited(ip, now) {
+    const list = driverIpFailures.get(ip);
     if (!list) return false;
     const recent = list.filter((ts) => now - ts < loginWindowMs);
-    driverLoginFailures.set(ip, recent);
+    if (recent.length) driverIpFailures.set(ip, recent);
+    else driverIpFailures.delete(ip);
     return recent.length >= loginMaxAttempts;
   }
 
-  function recordDriverLoginFailure(ip, now) {
-    const list = driverLoginFailures.get(ip) || [];
-    const recent = list.filter((ts) => now - ts < loginWindowMs);
-    recent.push(now);
-    driverLoginFailures.set(ip, recent);
+  function isIdentifierLockedOut(normId, now) {
+    if (!normId) return { locked: false, retryAfterSeconds: 0 };
+    const entry = driverIdFailures.get(normId);
+    if (!entry) return { locked: false, retryAfterSeconds: 0 };
+
+    if (entry.lockedUntil && now < entry.lockedUntil) {
+      return {
+        locked: true,
+        retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)),
+      };
+    }
+
+    const recent = entry.timestamps.filter((ts) => now - ts < idLockoutMs);
+    if (!recent.length) {
+      driverIdFailures.delete(normId);
+      return { locked: false, retryAfterSeconds: 0 };
+    }
+    entry.timestamps = recent;
+    return { locked: false, retryAfterSeconds: 0 };
   }
 
-  function clearDriverLoginFailures(ip) {
-    driverLoginFailures.delete(ip);
+  function recordAuthFailure(ip, normId, now) {
+    const ipList = (driverIpFailures.get(ip) || []).filter((ts) => now - ts < loginWindowMs);
+    ipList.push(now);
+    driverIpFailures.set(ip, ipList);
+
+    if (normId) {
+      const entry = driverIdFailures.get(normId) || {
+        timestamps: [],
+        lockedUntil: 0,
+        lockCount: 0,
+      };
+      const recent = entry.timestamps.filter((ts) => now - ts < idLockoutMs);
+      recent.push(now);
+      entry.timestamps = recent;
+      if (recent.length >= idMaxAttempts) {
+        entry.lockCount = Math.min(entry.lockCount + 1, 5);
+        const cooldownMs = Math.min(idLockoutMs, 60000 * Math.pow(2, entry.lockCount - 1));
+        entry.lockedUntil = now + cooldownMs;
+        entry.timestamps = [];
+      }
+      driverIdFailures.set(normId, entry);
+    }
+  }
+
+  function clearAuthFailures(ip, normId) {
+    driverIpFailures.delete(ip);
+    if (normId) driverIdFailures.delete(normId);
+  }
+
+  function createStoredPinChallenge(driverId, purpose, now) {
+    db.prepare(
+      "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
+    ).run(now, driverId);
+    const code = String(crypto.randomInt(100000, 1000000));
+    const challengeId = `pch_${crypto.randomUUID().slice(0, 10)}`;
+    const codeHash = hashPassword(code);
+    const expiresAt = now + pinChallengeTtlMs;
+    db.prepare(`
+      INSERT INTO driver_pin_challenges (id, driver_id, code_hash, purpose, attempts, expires_at, used_at, created_at)
+      VALUES (?, ?, ?, ?, 0, ?, NULL, ?)
+    `).run(challengeId, driverId, codeHash, purpose, expiresAt, now);
+    return { challengeId, code, expiresAt };
+  }
+
+  async function dispatchPinChallengeOtp({ driver, maskedPhone, code, purpose }) {
+    if (typeof sendOtp === "function") {
+      await sendOtp({
+        driverId: driver.id,
+        phone: driver.phone,
+        maskedPhone,
+        code,
+        purpose,
+      });
+      return true;
+    }
+    if (config.SMS_WEBHOOK_URL) {
+      const resp = await fetch(config.SMS_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: driver.phone,
+          maskedPhone,
+          code,
+          purpose,
+        }),
+      });
+      return resp.ok;
+    }
+    return false;
   }
 
   function authenticate(req, requiredRole) {
@@ -265,13 +367,13 @@ function createApp({ db, config }) {
       }
 
       // ------------------------------------------------------------------
-      // POST /api/auth/driver/login  (Driver ID / NIC Number only — no password)
+      // POST /api/auth/driver/login  (Driver ID/NIC Number + 6-Digit PIN)
       // ------------------------------------------------------------------
       if (method === "POST" && pathname === "/api/auth/driver/login") {
         const now = Date.now();
         const clientIp = getClientIp(req);
 
-        if (isDriverLoginRateLimited(clientIp, now)) {
+        if (isIpRateLimited(clientIp, now)) {
           sendJson(res, 429, {
             error: "Too many login attempts. Please wait a minute and try again.",
           });
@@ -284,19 +386,27 @@ function createApp({ db, config }) {
           return;
         }
 
-        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
-        if (ambiguous || !driver) {
-          recordDriverLoginFailure(clientIp, now);
-          sendJson(res, 401, { error: "Invalid Driver ID or NIC number." });
+        const normId = normalizeIdOrNic(body.idNumber);
+        const lockState = isIdentifierLockedOut(normId, now);
+        if (lockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many failed PIN attempts for this account. Please wait and try again.",
+            retryAfterSeconds: lockState.retryAfterSeconds,
+          });
           return;
         }
 
-        if (driver.blocked) {
-          recordDriverLoginFailure(clientIp, now);
-          sendJson(res, 403, {
-            error: "Your Driver Account is Blocked. Please contact Admin.",
-            code: "DRIVER_BLOCKED",
-          });
+        const pinCheck = validateSixDigitPin(body.pin);
+        if (!pinCheck.valid) {
+          sendJson(res, 400, { error: pinCheck.error });
+          return;
+        }
+
+        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        if (ambiguous || !driver) {
+          verifyPassword(body.pin, dummyHash);
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Invalid Driver ID/NIC or PIN." });
           return;
         }
 
@@ -321,7 +431,31 @@ function createApp({ db, config }) {
           return;
         }
 
-        clearDriverLoginFailures(clientIp);
+        if (driver.blocked) {
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 403, {
+            error: "Your Driver Account is Blocked. Please contact Admin.",
+            code: "DRIVER_BLOCKED",
+          });
+          return;
+        }
+
+        if (!driver.pin_hash) {
+          sendJson(res, 403, {
+            error: "Please set your 6-digit Driver PIN to continue.",
+            code: "PIN_SETUP_REQUIRED",
+            maskedPhone: maskPhoneNumber(driver.phone),
+          });
+          return;
+        }
+
+        if (!verifyPassword(body.pin, driver.pin_hash)) {
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Invalid Driver ID/NIC or PIN." });
+          return;
+        }
+
+        clearAuthFailures(clientIp, normId);
 
         // Approved + Unblocked driver always starts OFFLINE after login
         db.prepare(
@@ -336,6 +470,216 @@ function createApp({ db, config }) {
         );
         sendJson(res, 200, {
           token,
+          driver: toDriverSelfDto(updated),
+        });
+        return;
+      }
+
+      // ------------------------------------------------------------------
+      // POST /api/auth/driver/pin/challenge  (Ownership OTP Request)
+      // ------------------------------------------------------------------
+      if (method === "POST" && pathname === "/api/auth/driver/pin/challenge") {
+        const now = Date.now();
+        const clientIp = getClientIp(req);
+
+        if (isIpRateLimited(clientIp, now)) {
+          sendJson(res, 429, {
+            error: "Too many verification requests. Please wait a minute and try again.",
+          });
+          return;
+        }
+
+        const body = await readJsonBody(req);
+        if (!body.idNumber || typeof body.idNumber !== "string" || !body.idNumber.trim()) {
+          sendJson(res, 400, { error: "Driver ID or NIC number is required." });
+          return;
+        }
+
+        const normId = normalizeIdOrNic(body.idNumber);
+        const lockState = isIdentifierLockedOut(normId, now);
+        if (lockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many verification attempts. Please wait and try again.",
+            retryAfterSeconds: lockState.retryAfterSeconds,
+          });
+          return;
+        }
+
+        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        if (ambiguous || !driver) {
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Unable to verify driver account." });
+          return;
+        }
+
+        if (driver.approval_status === "pending") {
+          sendJson(res, 403, {
+            error: "Your driver application is still pending Admin approval.",
+            code: "DRIVER_PENDING",
+          });
+          return;
+        }
+
+        if (driver.approval_status === "rejected") {
+          sendJson(res, 403, {
+            error: "Your driver application was not approved.",
+            code: "DRIVER_REJECTED",
+          });
+          return;
+        }
+
+        if (driver.blocked) {
+          sendJson(res, 403, {
+            error: "Your Driver Account is Blocked. Please contact Admin.",
+            code: "DRIVER_BLOCKED",
+          });
+          return;
+        }
+
+        const purpose = body.purpose === "reset" ? "reset" : "setup";
+        const maskedPhone = maskPhoneNumber(driver.phone);
+        const { code } = createStoredPinChallenge(driver.id, purpose, now);
+        const smsDelivered = await dispatchPinChallengeOtp({
+          driver,
+          maskedPhone,
+          code,
+          purpose,
+        });
+
+        sendJson(res, 200, {
+          ok: true,
+          maskedPhone,
+          smsDelivered,
+          expiresInSeconds: Math.round(pinChallengeTtlMs / 1000),
+          message: smsDelivered
+            ? `OTP sent to ${maskedPhone}`
+            : `Verification needed for phone ${maskedPhone}. Contact AtoZ TukGo Admin to obtain your single-use setup/reset code.`,
+        });
+        return;
+      }
+
+      // ------------------------------------------------------------------
+      // POST /api/auth/driver/pin/setup  (Set / Reset 6-Digit Driver PIN)
+      // ------------------------------------------------------------------
+      if (method === "POST" && pathname === "/api/auth/driver/pin/setup") {
+        const now = Date.now();
+        const clientIp = getClientIp(req);
+
+        if (isIpRateLimited(clientIp, now)) {
+          sendJson(res, 429, {
+            error: "Too many PIN setup attempts. Please wait a minute and try again.",
+          });
+          return;
+        }
+
+        const body = await readJsonBody(req);
+        if (!body.idNumber || typeof body.idNumber !== "string" || !body.idNumber.trim()) {
+          sendJson(res, 400, { error: "Driver ID or NIC number is required." });
+          return;
+        }
+
+        const normId = normalizeIdOrNic(body.idNumber);
+        const lockState = isIdentifierLockedOut(normId, now);
+        if (lockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many failed attempts for this account. Please wait and try again.",
+            retryAfterSeconds: lockState.retryAfterSeconds,
+          });
+          return;
+        }
+
+        const codeCheck = validateSixDigitPin(body.verificationCode);
+        if (!codeCheck.valid) {
+          sendJson(res, 400, { error: "Verification code must be 6 digits." });
+          return;
+        }
+
+        const pinCheck = validateSixDigitPin(body.pin);
+        if (!pinCheck.valid) {
+          sendJson(res, 400, { error: pinCheck.error });
+          return;
+        }
+
+        if (body.pin !== body.confirmPin) {
+          sendJson(res, 400, { error: "PIN and Confirm PIN do not match." });
+          return;
+        }
+
+        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        if (ambiguous || !driver) {
+          verifyPassword(body.verificationCode, dummyHash);
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Invalid Driver ID/NIC or verification code." });
+          return;
+        }
+
+        if (driver.approval_status === "pending") {
+          sendJson(res, 403, {
+            error: "Your driver application is still pending Admin approval.",
+            code: "DRIVER_PENDING",
+          });
+          return;
+        }
+
+        if (driver.approval_status === "rejected") {
+          sendJson(res, 403, {
+            error: "Your driver application was not approved.",
+            code: "DRIVER_REJECTED",
+          });
+          return;
+        }
+
+        if (driver.blocked) {
+          sendJson(res, 403, {
+            error: "Your Driver Account is Blocked. Please contact Admin.",
+            code: "DRIVER_BLOCKED",
+          });
+          return;
+        }
+
+        const challenge = db
+          .prepare(
+            `SELECT * FROM driver_pin_challenges
+             WHERE driver_id = ? AND used_at IS NULL
+             ORDER BY created_at DESC LIMIT 1`
+          )
+          .get(driver.id);
+
+        if (
+          !challenge ||
+          challenge.expires_at < now ||
+          challenge.attempts >= pinChallengeMaxAttempts
+        ) {
+          verifyPassword(body.verificationCode, dummyHash);
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Invalid or expired verification code." });
+          return;
+        }
+
+        if (!verifyPassword(body.verificationCode, challenge.code_hash)) {
+          db.prepare("UPDATE driver_pin_challenges SET attempts = attempts + 1 WHERE id = ?").run(
+            challenge.id
+          );
+          recordAuthFailure(clientIp, normId, now);
+          sendJson(res, 401, { error: "Invalid or expired verification code." });
+          return;
+        }
+
+        const newPinHash = hashPassword(body.pin);
+        db.prepare("UPDATE driver_pin_challenges SET used_at = ? WHERE id = ?").run(now, challenge.id);
+        db.prepare("UPDATE drivers SET pin_hash = ?, pin_updated_at = ?, updated_at = ? WHERE id = ?").run(
+          newPinHash,
+          now,
+          now,
+          driver.id
+        );
+
+        clearAuthFailures(clientIp, normId);
+
+        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        sendJson(res, 200, {
+          ok: true,
+          message: "6-digit Driver PIN saved successfully. You can now sign in.",
           driver: toDriverSelfDto(updated),
         });
         return;
@@ -721,7 +1065,7 @@ function createApp({ db, config }) {
       }
 
       const adminDriverAction = pathname.match(
-        /^\/api\/admin\/drivers\/([^/]+)\/(approve|reject|block|unblock|payment)$/
+        /^\/api\/admin\/drivers\/([^/]+)\/(approve|reject|block|unblock|payment|reset-pin)$/
       );
       if (method === "POST" && adminDriverAction) {
         const auth = authenticate(req, "admin");
@@ -738,6 +1082,7 @@ function createApp({ db, config }) {
 
         const body = await readJsonBody(req);
         const now = Date.now();
+        let resetChallenge = null;
 
         if (action === "approve") {
           db.prepare(
@@ -799,12 +1144,30 @@ function createApp({ db, config }) {
           db.prepare(
             "UPDATE drivers SET payment_status = ?, due_date = ?, updated_at = ? WHERE id = ?"
           ).run(status, dueDate, now, driverId);
+        } else if (action === "reset-pin") {
+          // Invalidate driver's existing PIN; Admin never sets or views the driver's new PIN
+          db.prepare(
+            "UPDATE drivers SET pin_hash = NULL, pin_updated_at = NULL, updated_at = ? WHERE id = ?"
+          ).run(now, driverId);
+          db.prepare(
+            "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
+          ).run(now, driverId);
+
+          if (driver.approval_status === "approved" && !driver.blocked) {
+            const created = createStoredPinChallenge(driver.id, "admin_reset", now);
+            resetChallenge = {
+              verificationCode: created.code,
+              maskedPhone: maskPhoneNumber(driver.phone),
+              expiresInSeconds: Math.round(pinChallengeTtlMs / 1000),
+            };
+          }
         }
 
         const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
         sendJson(res, 200, {
           ok: true,
           driver: toAdminDriverDto(updated, now, maxAgeMs),
+          ...(resetChallenge ? { resetChallenge } : {}),
         });
         return;
       }

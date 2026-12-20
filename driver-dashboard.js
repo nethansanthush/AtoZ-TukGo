@@ -55,13 +55,31 @@
   let gpsStatusMessage = "";
   let gpsWarningMessage = "";
 
-  // Login Gate Elements
+  // Login Gate & PIN Setup Elements
   const loginGate = document.getElementById("driverLoginGate");
+  const loginMainView = document.getElementById("driverLoginMainView");
+  const pinSetupView = document.getElementById("driverPinSetupView");
   const dashboardShell = document.getElementById("driverDashboardShell");
   const loginForm = document.getElementById("driverLoginForm");
   const idInput = document.getElementById("driverIdNumberInput");
+  const pinInput = document.getElementById("driverPinInput");
+  const loginNoticeEl = document.getElementById("driverLoginNotice");
   const loginErrorEl = document.getElementById("driverLoginError");
   const loginBtn = document.getElementById("driverLoginBtn");
+  const openForgotPinBtn = document.getElementById("openForgotPinBtn");
+  const openSetPinBtn = document.getElementById("openSetPinBtn");
+  const pinSetupHeading = document.getElementById("pinSetupHeading");
+  const pinSetupSubtitle = document.getElementById("pinSetupSubtitle");
+  const pinSetupForm = document.getElementById("driverPinSetupForm");
+  const pinSetupIdInput = document.getElementById("pinSetupIdInput");
+  const requestPinChallengeBtn = document.getElementById("requestPinChallengeBtn");
+  const pinChallengeNotice = document.getElementById("pinChallengeNotice");
+  const pinVerificationCodeInput = document.getElementById("pinVerificationCodeInput");
+  const newPinInput = document.getElementById("newPinInput");
+  const confirmPinInput = document.getElementById("confirmPinInput");
+  const pinSetupError = document.getElementById("pinSetupError");
+  const savePinBtn = document.getElementById("savePinBtn");
+  const backToLoginBtn = document.getElementById("backToLoginBtn");
   const logoutBtn = document.getElementById("driverLogoutBtn");
   const toggleBlockedBtn = document.getElementById("toggleBlockedPreviewBtn");
 
@@ -102,13 +120,40 @@
   const customerCardBadge = document.getElementById("customerCardBadge");
   const customerPreviewCallBtn = document.getElementById("customerPreviewCallBtn");
 
-  function showLoginGate(message = "") {
+  function openPinSetupMode({ mode = "setup", idNumber = "", subtitle = "", challengeMsg = "" } = {}) {
+    if (loginMainView) loginMainView.style.display = "none";
+    if (pinSetupView) pinSetupView.style.display = "block";
+    if (pinSetupHeading) {
+      pinSetupHeading.textContent = mode === "reset" ? "Reset Your 6-Digit PIN" : "Set Your 6-Digit PIN";
+    }
+    if (pinSetupSubtitle) {
+      pinSetupSubtitle.textContent =
+        subtitle || "Verify your account ownership and create your private 6-digit numeric PIN.";
+    }
+    if (pinSetupIdInput && idNumber) {
+      pinSetupIdInput.value = idNumber;
+    } else if (pinSetupIdInput && idInput?.value?.trim()) {
+      pinSetupIdInput.value = idInput.value.trim();
+    }
+    if (pinSetupError) pinSetupError.style.display = "none";
+    if (pinChallengeNotice) {
+      pinChallengeNotice.textContent = challengeMsg;
+      pinChallengeNotice.style.display = challengeMsg ? "block" : "none";
+    }
+    if (newPinInput) newPinInput.value = "";
+    if (confirmPinInput) confirmPinInput.value = "";
+    if (pinVerificationCodeInput) pinVerificationCodeInput.value = "";
+  }
+
+  function showLoginGate(message = "", notice = "") {
     stopGpsWatcher();
     driverToken = null;
     activeDriver = null;
     sessionStorage.removeItem(DRIVER_TOKEN_KEY);
 
     if (loginGate) loginGate.style.display = "block";
+    if (loginMainView) loginMainView.style.display = "block";
+    if (pinSetupView) pinSetupView.style.display = "none";
     if (dashboardShell) dashboardShell.style.display = "none";
     if (logoutBtn) logoutBtn.style.display = "none";
     if (toggleBlockedBtn) toggleBlockedBtn.style.display = "none";
@@ -116,6 +161,10 @@
     if (loginErrorEl) {
       loginErrorEl.textContent = message;
       loginErrorEl.style.display = message ? "block" : "none";
+    }
+    if (loginNoticeEl) {
+      loginNoticeEl.textContent = notice;
+      loginNoticeEl.style.display = notice ? "block" : "none";
     }
   }
 
@@ -457,32 +506,177 @@
   }
 
   /* ------------------------------------------------------------------------
-     Driver ID / NIC Login Form Handler (No Driver Password)
+     Driver ID / NIC + 6-Digit PIN Login & Setup / Forgot PIN Handlers
      ------------------------------------------------------------------------ */
+  function isSixDigitPinFormat(val) {
+    return typeof val === "string" && /^\d{6}$/.test(val);
+  }
+
+  openForgotPinBtn?.addEventListener("click", () => {
+    openPinSetupMode({
+      mode: "reset",
+      subtitle: "Request a verification code for your registered phone and choose a new 6-digit PIN.",
+    });
+  });
+
+  openSetPinBtn?.addEventListener("click", () => {
+    openPinSetupMode({
+      mode: "setup",
+      subtitle: "Please set your 6-digit Driver PIN to continue.",
+    });
+  });
+
+  backToLoginBtn?.addEventListener("click", () => {
+    showLoginGate("", "");
+    if (pinSetupIdInput?.value?.trim() && idInput) {
+      idInput.value = pinSetupIdInput.value.trim();
+    }
+  });
+
+  requestPinChallengeBtn?.addEventListener("click", async () => {
+    const idNumber = pinSetupIdInput?.value.trim() || "";
+    if (!idNumber) {
+      if (pinSetupError) {
+        pinSetupError.textContent = "Please enter your Driver ID or NIC number first.";
+        pinSetupError.style.display = "block";
+      }
+      return;
+    }
+
+    requestPinChallengeBtn.disabled = true;
+    if (pinSetupError) pinSetupError.style.display = "none";
+    try {
+      const resp = await apiRequest("/api/auth/driver/pin/challenge", {
+        method: "POST",
+        body: JSON.stringify({ idNumber, purpose: "setup" }),
+      });
+      if (pinChallengeNotice) {
+        pinChallengeNotice.textContent = resp.message || `Verification code sent to ${resp.maskedPhone}`;
+        pinChallengeNotice.style.display = "block";
+      }
+    } catch (err) {
+      if (pinChallengeNotice) pinChallengeNotice.style.display = "none";
+      if (pinSetupError) {
+        pinSetupError.textContent = err.message || "Unable to verify account.";
+        pinSetupError.style.display = "block";
+      }
+    } finally {
+      requestPinChallengeBtn.disabled = false;
+    }
+  });
+
+  pinSetupForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const idNumber = pinSetupIdInput?.value.trim() || "";
+    const verificationCode = pinVerificationCodeInput?.value.trim() || "";
+    const pin = newPinInput?.value || "";
+    const confirmPin = confirmPinInput?.value || "";
+
+    if (pinSetupError) pinSetupError.style.display = "none";
+
+    if (!idNumber) {
+      if (pinSetupError) {
+        pinSetupError.textContent = "Driver ID or NIC number is required.";
+        pinSetupError.style.display = "block";
+      }
+      return;
+    }
+    if (!isSixDigitPinFormat(verificationCode)) {
+      if (pinSetupError) {
+        pinSetupError.textContent = "Verification code must be 6 digits (0-9).";
+        pinSetupError.style.display = "block";
+      }
+      return;
+    }
+    if (!isSixDigitPinFormat(pin)) {
+      if (pinSetupError) {
+        pinSetupError.textContent = "PIN must be exactly 6 digits (0-9).";
+        pinSetupError.style.display = "block";
+      }
+      return;
+    }
+    if (pin !== confirmPin) {
+      if (pinSetupError) {
+        pinSetupError.textContent = "PIN and Confirm PIN do not match.";
+        pinSetupError.style.display = "block";
+      }
+      return;
+    }
+
+    if (savePinBtn) {
+      savePinBtn.disabled = true;
+      savePinBtn.textContent = "Saving PIN...";
+    }
+
+    try {
+      const resp = await apiRequest("/api/auth/driver/pin/setup", {
+        method: "POST",
+        body: JSON.stringify({ idNumber, verificationCode, pin, confirmPin }),
+      });
+      if (idInput) idInput.value = idNumber;
+      if (pinInput) pinInput.value = "";
+      showLoginGate("", resp.message || "Your 6-digit PIN is set. Please sign in.");
+    } catch (err) {
+      if (pinSetupError) {
+        pinSetupError.textContent = err.message || "Unable to save 6-digit PIN.";
+        pinSetupError.style.display = "block";
+      }
+    } finally {
+      if (savePinBtn) {
+        savePinBtn.disabled = false;
+        savePinBtn.textContent = "SAVE 6-DIGIT PIN";
+      }
+    }
+  });
+
   if (loginForm) {
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const idNumber = idInput?.value.trim() || "";
+      const pin = pinInput?.value || "";
       if (!idNumber) return;
+
+      if (loginErrorEl) loginErrorEl.style.display = "none";
+      if (loginNoticeEl) loginNoticeEl.style.display = "none";
+
+      if (!isSixDigitPinFormat(pin)) {
+        if (loginErrorEl) {
+          loginErrorEl.textContent = "PIN must be exactly 6 digits (0-9).";
+          loginErrorEl.style.display = "block";
+        }
+        return;
+      }
 
       if (loginBtn) {
         loginBtn.disabled = true;
         loginBtn.textContent = "Signing in...";
       }
-      if (loginErrorEl) loginErrorEl.style.display = "none";
 
       try {
         const data = await apiRequest("/api/auth/driver/login", {
           method: "POST",
-          body: JSON.stringify({ idNumber }),
+          body: JSON.stringify({ idNumber, pin }),
         });
         driverToken = data.token;
         activeDriver = data.driver;
         sessionStorage.setItem(DRIVER_TOKEN_KEY, driverToken);
         if (idInput) idInput.value = "";
+        if (pinInput) pinInput.value = "";
         showDashboardShell();
         render();
       } catch (err) {
+        if (pinInput) pinInput.value = "";
+        if (err.data && err.data.code === "PIN_SETUP_REQUIRED") {
+          openPinSetupMode({
+            mode: "setup",
+            idNumber,
+            subtitle: err.message || "Please set your 6-digit Driver PIN to continue.",
+            challengeMsg: err.data.maskedPhone
+              ? `Account phone: ${err.data.maskedPhone}. Click "Verify Account / Request Code" or obtain a setup code from Admin.`
+              : "",
+          });
+          return;
+        }
         if (loginErrorEl) {
           loginErrorEl.textContent = err.message || "Unable to sign in.";
           loginErrorEl.style.display = "block";

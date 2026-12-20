@@ -7,7 +7,7 @@ const crypto = require("node:crypto");
 const baseConfig = require("../server/config");
 const { hashPassword } = require("../server/auth");
 const { openDatabase } = require("../server/db");
-const { createHttpServer } = require("../server/app");
+const { createApp, createHttpServer } = require("../server/app");
 
 async function jsonFetch(baseUrl, path, { method = "GET", token = null, body = null } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -35,10 +35,14 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     TOKEN_SECRET: crypto.randomBytes(32).toString("hex"),
     DRIVER_LOGIN_WINDOW_MS: 60 * 1000,
     DRIVER_LOGIN_MAX_ATTEMPTS: 50,
+    DRIVER_ID_MAX_ATTEMPTS: 20,
+    DRIVER_ID_LOCKOUT_MS: 60 * 1000,
   };
 
   const testAdminEmail = "nilan1616@gmail.com";
   const testAdminPassword = `test-admin-${crypto.randomBytes(8).toString("hex")}`;
+  const nimalPin = "048291";
+  const sunilPin = "739104";
 
   before(async () => {
     db = openDatabase(":memory:");
@@ -51,24 +55,6 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     const addr = server.address();
     baseUrl = `http://127.0.0.1:${addr.port}`;
 
-    // Authenticate approved drivers via ID/NIC only (no password)
-    const nimalLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
-      method: "POST",
-      body: { idNumber: "1988 1234 5678" }, // Tests normalization of spaces
-    });
-    assert.equal(nimalLogin.status, 200);
-    assert.equal(nimalLogin.data.driver.availabilityStatus, "offline");
-    assert.equal(nimalLogin.data.driver.passwordHash, undefined);
-    assert.equal(nimalLogin.data.driver.nic, undefined);
-    nimalToken = nimalLogin.data.token;
-
-    const sunilLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
-      method: "POST",
-      body: { idNumber: "atg-000119" }, // Tests case-insensitive App/Driver ID
-    });
-    assert.equal(sunilLogin.status, 200);
-    sunilToken = sunilLogin.data.token;
-
     // Authenticate Admin via email + password (unchanged Admin flow)
     const adminLoginRes = await jsonFetch(baseUrl, "/api/auth/admin/login", {
       method: "POST",
@@ -76,6 +62,73 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     });
     assert.equal(adminLoginRes.status, 200);
     adminToken = adminLoginRes.data.token;
+
+    // Existing approved drivers start with NO predictable PIN -> must complete Set PIN first
+    const needSetupRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "1988 1234 5678", pin: "000000" },
+    });
+    assert.equal(needSetupRes.status, 403);
+    assert.equal(needSetupRes.data.code, "PIN_SETUP_REQUIRED");
+    assert.equal(needSetupRes.data.maskedPhone, "******8821");
+
+    // Admin issues one-time setup verification code for Nimal (Admin never sees driver's PIN)
+    const nimalReset = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/reset-pin", {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(nimalReset.status, 200);
+    assert.ok(/^\d{6}$/.test(nimalReset.data.resetChallenge.verificationCode));
+
+    const nimalSetup = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "1988 1234 5678",
+        verificationCode: nimalReset.data.resetChallenge.verificationCode,
+        pin: nimalPin,
+        confirmPin: nimalPin,
+      },
+    });
+    assert.equal(nimalSetup.status, 200);
+    assert.equal(nimalSetup.data.driver.hasPin, true);
+    assert.equal(nimalSetup.data.driver.pinHash, undefined);
+
+    // Same setup for Sunil
+    const sunilReset = await jsonFetch(baseUrl, "/api/admin/drivers/sunil/reset-pin", {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(sunilReset.status, 200);
+    const sunilSetup = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "atg-000119",
+        verificationCode: sunilReset.data.resetChallenge.verificationCode,
+        pin: sunilPin,
+        confirmPin: sunilPin,
+      },
+    });
+    assert.equal(sunilSetup.status, 200);
+
+    // Authenticate approved drivers via ID/NIC + 6-digit PIN
+    const nimalLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "1988 1234 5678", pin: nimalPin },
+    });
+    assert.equal(nimalLogin.status, 200);
+    assert.equal(nimalLogin.data.driver.availabilityStatus, "offline");
+    assert.equal(nimalLogin.data.driver.passwordHash, undefined);
+    assert.equal(nimalLogin.data.driver.pinHash, undefined);
+    assert.equal(nimalLogin.data.driver.pin, undefined);
+    assert.equal(nimalLogin.data.driver.nic, undefined);
+    nimalToken = nimalLogin.data.token;
+
+    const sunilLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "atg-000119", pin: sunilPin },
+    });
+    assert.equal(sunilLogin.status, 200);
+    sunilToken = sunilLogin.data.token;
   });
 
   after(async () => {
@@ -83,25 +136,34 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     db.close();
   });
 
-  it("1. Driver ID/NIC auth: valid Approved ID succeeds; Unknown/Pending/Rejected/Blocked rejected", async () => {
-    // Unknown ID -> 401 generic error
+  it("1. Driver ID/NIC + PIN auth: valid Approved ID+PIN succeeds; Unknown/WrongPIN/Pending/Rejected/Blocked rejected", async () => {
+    // Unknown ID + PIN -> 401 generic error
     const unknownRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "999999999V" },
+      body: { idNumber: "999999999V", pin: "123456" },
     });
     assert.equal(unknownRes.status, 401);
+    assert.equal(unknownRes.data.error, "Invalid Driver ID/NIC or PIN.");
+
+    // Wrong PIN for Nimal -> identical 401 generic error
+    const wrongPinRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", pin: "999999" },
+    });
+    assert.equal(wrongPinRes.status, 401);
+    assert.equal(wrongPinRes.data.error, "Invalid Driver ID/NIC or PIN.");
 
     // Client cannot impersonate via driverId body field
     const impersonateRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { driverId: "nimal" },
+      body: { driverId: "nimal", pin: nimalPin },
     });
     assert.equal(impersonateRes.status, 400);
 
     // Pending Driver ID (Kavinda: ATG-000125 / 199502348712) -> 403
     const pendingRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "199502348712" },
+      body: { idNumber: "199502348712", pin: "123456" },
     });
     assert.equal(pendingRes.status, 403);
     assert.equal(pendingRes.data.error, "Your driver application is still pending Admin approval.");
@@ -109,7 +171,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     // Blocked Driver ID (Saman: ATG-000094 / 198501239845) -> 403
     const blockedRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "198501239845" },
+      body: { idNumber: "198501239845", pin: "123456" },
     });
     assert.equal(blockedRes.status, 403);
     assert.equal(blockedRes.data.error, "Your Driver Account is Blocked. Please contact Admin.");
@@ -121,7 +183,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     });
     const rejectedRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "198611234509" },
+      body: { idNumber: "198611234509", pin: "123456" },
     });
     assert.equal(rejectedRes.status, 403);
     await jsonFetch(baseUrl, "/api/admin/drivers/amal/approve", {
@@ -307,7 +369,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
 
     const blockedLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "198812345678" },
+      body: { idNumber: "198812345678", pin: nimalPin },
     });
     assert.equal(blockedLogin.status, 403);
 
@@ -320,10 +382,10 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.equal(unblockRes.data.driver.blocked, false);
     assert.equal(unblockRes.data.driver.availabilityStatus, "offline");
 
-    // Re-login after unblock -> succeeds and starts OFFLINE
+    // Re-login after unblock -> succeeds with PIN and starts OFFLINE
     const relogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
       method: "POST",
-      body: { idNumber: "ATG-000124" },
+      body: { idNumber: "ATG-000124", pin: nimalPin },
     });
     assert.equal(relogin.status, 200);
     assert.equal(relogin.data.driver.availabilityStatus, "offline");
@@ -375,30 +437,212 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.equal(unauthAdmin.status, 401);
   });
 
-  it("12. Rate limiting protects Driver ID/NIC login from repeated failed attempts (429)", async () => {
+  it("12. Dual rate limiting protects Driver Login by IP and per Driver Identifier (proxy-safe)", async () => {
     const rlDb = openDatabase(":memory:");
-    const rlServer = createHttpServer({
+    const http = require("node:http");
+    const rlHandler = createApp({
       db: rlDb,
-      config: { ...testConfig, DRIVER_LOGIN_MAX_ATTEMPTS: 3 },
+      config: {
+        ...testConfig,
+        DRIVER_LOGIN_MAX_ATTEMPTS: 3,
+        DRIVER_ID_MAX_ATTEMPTS: 3,
+        TRUST_PROXY: true,
+      },
     });
+    const rlServer = http.createServer(rlHandler);
     await new Promise((resolve) => rlServer.listen(0, "127.0.0.1", resolve));
     const rlUrl = `http://127.0.0.1:${rlServer.address().port}`;
 
+    // Per-identifier throttling across rotating IPs
     for (let i = 0; i < 3; i += 1) {
-      const r = await jsonFetch(rlUrl, "/api/auth/driver/login", {
+      const r = await fetch(`${rlUrl}/api/auth/driver/login`, {
         method: "POST",
-        body: { idNumber: `UNKNOWN-${i}` },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": `203.0.113.${10 + i}`,
+        },
+        body: JSON.stringify({ idNumber: "SAME-TARGET-ID", pin: "111111" }),
       });
       assert.equal(r.status, 401);
     }
-
-    const blocked429 = await jsonFetch(rlUrl, "/api/auth/driver/login", {
+    const idLocked429 = await fetch(`${rlUrl}/api/auth/driver/login`, {
       method: "POST",
-      body: { idNumber: "198812345678" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "203.0.113.99",
+      },
+      body: JSON.stringify({ idNumber: "SAME-TARGET-ID", pin: "111111" }),
     });
-    assert.equal(blocked429.status, 429);
+    assert.equal(idLocked429.status, 429);
+
+    // Another driver from a different forwarded IP is NOT blocked by SAME-TARGET-ID failures
+    const otherDriverRes = await fetch(`${rlUrl}/api/auth/driver/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "198.51.100.25",
+      },
+      body: JSON.stringify({ idNumber: "198812345678", pin: "000000" }),
+    });
+    assert.equal(otherDriverRes.status, 403); // PIN_SETUP_REQUIRED, not 429!
+
+    // Per-IP spraying cap also triggers 429
+    for (let i = 0; i < 3; i += 1) {
+      const r = await fetch(`${rlUrl}/api/auth/driver/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "192.0.2.50",
+        },
+        body: JSON.stringify({ idNumber: `SPRAY-${i}`, pin: "222222" }),
+      });
+      assert.equal(r.status, 401);
+    }
+    const ipLocked429 = await fetch(`${rlUrl}/api/auth/driver/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "192.0.2.50",
+      },
+      body: JSON.stringify({ idNumber: "198812345678", pin: "000000" }),
+    });
+    assert.equal(ipLocked429.status, 429);
 
     await new Promise((resolve) => rlServer.close(resolve));
     rlDb.close();
+  });
+
+  it("13. PIN format validation rejects missing, short, long, alphabetic, and special-char PINs", async () => {
+    const invalidPins = [undefined, "", "12345", "1234567", "12ab56", "12 456", "12-456", "12!456"];
+    for (const badPin of invalidPins) {
+      const r = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+        method: "POST",
+        body: badPin === undefined ? { idNumber: "ATG-000124" } : { idNumber: "ATG-000124", pin: badPin },
+      });
+      assert.equal(r.status, 400);
+    }
+  });
+
+  it("14. PIN setup security: salted hashing, no plain/hash leaks, pending/blocked rejected, OTP challenge & Admin reset flow", async () => {
+    const http = require("node:http");
+    const otpDb = openDatabase(":memory:");
+    otpDb.prepare("UPDATE admins SET password_hash = ? WHERE lower(email) = ?").run(
+      hashPassword(testAdminPassword),
+      testAdminEmail
+    );
+    const sentOtps = [];
+    const otpServer = http.createServer(
+      createApp({
+        db: otpDb,
+        config: testConfig,
+        sendOtp: async (payload) => {
+          sentOtps.push(payload);
+        },
+      })
+    );
+    await new Promise((resolve) => otpServer.listen(0, "127.0.0.1", resolve));
+    const otpUrl = `http://127.0.0.1:${otpServer.address().port}`;
+
+    // Pending/Blocked cannot request OTP challenge or complete PIN setup
+    const pendingChallenge = await jsonFetch(otpUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000125" },
+    });
+    assert.equal(pendingChallenge.status, 403);
+
+    const blockedChallenge = await jsonFetch(otpUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000094" },
+    });
+    assert.equal(blockedChallenge.status, 403);
+
+    // Approved driver requests OTP -> response NEVER contains OTP or full phone
+    const chal = await jsonFetch(otpUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", purpose: "setup" },
+    });
+    assert.equal(chal.status, 200);
+    assert.equal(chal.data.maskedPhone, "******8821");
+    assert.equal(chal.data.code, undefined);
+    assert.equal(chal.data.verificationCode, undefined);
+    assert.equal(sentOtps.length, 1);
+
+    const otpCode = sentOtps[0].code;
+
+    // Mismatched confirmPin or wrong code rejected
+    const mismatchRes = await jsonFetch(otpUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", verificationCode: otpCode, pin: "654321", confirmPin: "654322" },
+    });
+    assert.equal(mismatchRes.status, 400);
+
+    const wrongCodeRes = await jsonFetch(otpUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", verificationCode: "000000", pin: "654321", confirmPin: "654321" },
+    });
+    assert.equal(wrongCodeRes.status, 401);
+
+    // Valid OTP sets PIN for Nimal; also verify two drivers with same PIN get distinct salted hashes
+    const setupOk = await jsonFetch(otpUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", verificationCode: otpCode, pin: "654321", confirmPin: "654321" },
+    });
+    assert.equal(setupOk.status, 200);
+
+    // Verification code is single-use
+    const reuseRes = await jsonFetch(otpUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", verificationCode: otpCode, pin: "112233", confirmPin: "112233" },
+    });
+    assert.equal(reuseRes.status, 401);
+
+    // Second driver sets identical PIN -> distinct random salt & hash in SQLite
+    await jsonFetch(otpUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000119", purpose: "setup" },
+    });
+    await jsonFetch(otpUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000119",
+        verificationCode: sentOtps[1].code,
+        pin: "654321",
+        confirmPin: "654321",
+      },
+    });
+
+    const nimalDb = otpDb.prepare("SELECT pin_hash FROM drivers WHERE id = 'nimal'").get();
+    const sunilDb = otpDb.prepare("SELECT pin_hash FROM drivers WHERE id = 'sunil'").get();
+    assert.ok(nimalDb.pin_hash.includes(":"));
+    assert.notEqual(nimalDb.pin_hash, "654321");
+    assert.notEqual(nimalDb.pin_hash, sunilDb.pin_hash);
+
+    // Admin resets Nimal's PIN -> old PIN invalidated immediately; Admin cannot see any PIN
+    const adminAuth = await jsonFetch(otpUrl, "/api/auth/admin/login", {
+      method: "POST",
+      body: { email: testAdminEmail, password: testAdminPassword },
+    });
+    const resetRes = await jsonFetch(otpUrl, "/api/admin/drivers/nimal/reset-pin", {
+      method: "POST",
+      token: adminAuth.data.token,
+    });
+    assert.equal(resetRes.status, 200);
+    assert.equal(resetRes.data.driver.hasPin, false);
+    assert.equal(resetRes.data.driver.pinHash, undefined);
+
+    const oldPinAfterReset = await jsonFetch(otpUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", pin: "654321" },
+    });
+    assert.equal(oldPinAfterReset.status, 403);
+    assert.equal(oldPinAfterReset.data.code, "PIN_SETUP_REQUIRED");
+
+    // Admin API never returns pin_hash or plaintext PIN on list
+    const adminList = await jsonFetch(otpUrl, "/api/admin/drivers", { token: adminAuth.data.token });
+    assert.equal(adminList.status, 200);
+    assert.equal(adminList.data.drivers.every((d) => d.pinHash === undefined && d.pin === undefined), true);
+
+    await new Promise((resolve) => otpServer.close(resolve));
+    otpDb.close();
   });
 });
