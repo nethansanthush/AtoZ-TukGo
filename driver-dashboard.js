@@ -55,6 +55,7 @@
   let gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
   let gpsWarnState = { type: "", acc: 0, customMsg: "" };
   let currentPinMode = "setup";
+  let currentVerifyMethod = "registered_details";
   let isCustomPinSubtitle = false;
   let isLoggingIn = false;
   let isSavingPin = false;
@@ -76,6 +77,12 @@
   const pinSetupSubtitle = document.getElementById("pinSetupSubtitle");
   const pinSetupForm = document.getElementById("driverPinSetupForm");
   const pinSetupIdInput = document.getElementById("pinSetupIdInput");
+  const pinSelfVerifyFields = document.getElementById("pinSelfVerifyFields");
+  const pinOtpVerifyFields = document.getElementById("pinOtpVerifyFields");
+  const pinVerifyPhoneInput = document.getElementById("pinVerifyPhoneInput");
+  const pinVerifyNicInput = document.getElementById("pinVerifyNicInput");
+  const pinVerifyVehicleRegInput = document.getElementById("pinVerifyVehicleRegInput");
+  const toggleVerifyMethodBtn = document.getElementById("toggleVerifyMethodBtn");
   const requestPinChallengeBtn = document.getElementById("requestPinChallengeBtn");
   const pinChallengeNotice = document.getElementById("pinChallengeNotice");
   const pinVerificationCodeInput = document.getElementById("pinVerificationCodeInput");
@@ -133,7 +140,32 @@
     return "";
   }
 
-  function openPinSetupMode({ mode = "setup", idNumber = "", subtitle = "", challengeMsg = "" } = {}) {
+  function applyVerifyMethodUI(method) {
+    currentVerifyMethod = method === "otp" ? "otp" : "registered_details";
+    const useOtp = currentVerifyMethod === "otp";
+    if (pinSelfVerifyFields) pinSelfVerifyFields.style.display = useOtp ? "none" : "flex";
+    if (pinOtpVerifyFields) pinOtpVerifyFields.style.display = useOtp ? "flex" : "none";
+
+    if (pinVerifyPhoneInput) pinVerifyPhoneInput.required = !useOtp;
+    if (pinVerifyNicInput) pinVerifyNicInput.required = !useOtp;
+    if (pinVerifyVehicleRegInput) pinVerifyVehicleRegInput.required = !useOtp;
+    if (pinVerificationCodeInput) pinVerificationCodeInput.required = useOtp;
+
+    if (toggleVerifyMethodBtn) {
+      toggleVerifyMethodBtn.style.display = currentPinMode === "setup" ? "inline-block" : "none";
+      toggleVerifyMethodBtn.textContent = useOtp
+        ? t("dash.useRegisteredDetailsBtn")
+        : t("dash.useCodeInsteadBtn");
+    }
+  }
+
+  function openPinSetupMode({
+    mode = "setup",
+    idNumber = "",
+    subtitle = "",
+    challengeMsg = "",
+    verifyMethod = "registered_details",
+  } = {}) {
     currentPinMode = mode;
     isCustomPinSubtitle = Boolean(subtitle);
     if (loginMainView) loginMainView.style.display = "none";
@@ -154,9 +186,14 @@
       pinChallengeNotice.textContent = challengeMsg;
       pinChallengeNotice.style.display = challengeMsg ? "block" : "none";
     }
+    if (pinVerifyPhoneInput) pinVerifyPhoneInput.value = "";
+    if (pinVerifyNicInput) pinVerifyNicInput.value = "";
+    if (pinVerifyVehicleRegInput) pinVerifyVehicleRegInput.value = "";
     if (newPinInput) newPinInput.value = "";
     if (confirmPinInput) confirmPinInput.value = "";
     if (pinVerificationCodeInput) pinVerificationCodeInput.value = "";
+
+    applyVerifyMethodUI(mode === "reset" ? "otp" : verifyMethod);
   }
 
   function showLoginGate(message = "", notice = "") {
@@ -506,6 +543,7 @@
   openForgotPinBtn?.addEventListener("click", () => {
     openPinSetupMode({
       mode: "reset",
+      verifyMethod: "otp",
       subtitle: t("dash.resetPinSubtitle"),
     });
   });
@@ -513,8 +551,14 @@
   openSetPinBtn?.addEventListener("click", () => {
     openPinSetupMode({
       mode: "setup",
-      subtitle: t("dash.setPinSubtitleRequired"),
+      verifyMethod: "registered_details",
+      subtitle: t("dash.setPinSelfSubtitle"),
     });
+  });
+
+  toggleVerifyMethodBtn?.addEventListener("click", () => {
+    if (pinSetupError) pinSetupError.style.display = "none";
+    applyVerifyMethodUI(currentVerifyMethod === "otp" ? "registered_details" : "otp");
   });
 
   backToLoginBtn?.addEventListener("click", () => {
@@ -539,7 +583,10 @@
     try {
       const resp = await apiRequest("/api/auth/driver/pin/challenge", {
         method: "POST",
-        body: JSON.stringify({ idNumber, purpose: "setup" }),
+        body: JSON.stringify({
+          idNumber,
+          purpose: currentPinMode === "reset" ? "reset" : "setup",
+        }),
       });
       if (pinChallengeNotice) {
         pinChallengeNotice.textContent =
@@ -560,7 +607,11 @@
   pinSetupForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const idNumber = pinSetupIdInput?.value.trim() || "";
+    const useOtp = currentPinMode === "reset" || currentVerifyMethod === "otp";
     const verificationCode = pinVerificationCodeInput?.value.trim() || "";
+    const registeredPhone = pinVerifyPhoneInput?.value.trim() || "";
+    const nic = pinVerifyNicInput?.value.trim() || "";
+    const vehicleReg = pinVerifyVehicleRegInput?.value.trim() || "";
     const pin = newPinInput?.value || "";
     const confirmPin = confirmPinInput?.value || "";
 
@@ -573,9 +624,17 @@
       }
       return;
     }
-    if (!isSixDigitPinFormat(verificationCode)) {
+    if (useOtp) {
+      if (!isSixDigitPinFormat(verificationCode)) {
+        if (pinSetupError) {
+          pinSetupError.textContent = t("dash.errCodeFormat");
+          pinSetupError.style.display = "block";
+        }
+        return;
+      }
+    } else if (!registeredPhone || !nic || !vehicleReg) {
       if (pinSetupError) {
-        pinSetupError.textContent = t("dash.errCodeFormat");
+        pinSetupError.textContent = t("dash.errDetailsRequired");
         pinSetupError.style.display = "block";
       }
       return;
@@ -602,13 +661,40 @@
     }
 
     try {
+      const payload = useOtp
+        ? { idNumber, verificationCode, pin, confirmPin }
+        : {
+            idNumber,
+            verificationMethod: "registered_details",
+            registeredPhone,
+            nic,
+            vehicleReg,
+            pin,
+            confirmPin,
+          };
+
       const resp = await apiRequest("/api/auth/driver/pin/setup", {
         method: "POST",
-        body: JSON.stringify({ idNumber, verificationCode, pin, confirmPin }),
+        body: JSON.stringify(payload),
       });
-      if (idInput) idInput.value = idNumber;
-      if (pinInput) pinInput.value = "";
-      showLoginGate("", resp.message || t("dash.pinSetSuccess"));
+
+      if (newPinInput) newPinInput.value = "";
+      if (confirmPinInput) confirmPinInput.value = "";
+      if (pinVerificationCodeInput) pinVerificationCodeInput.value = "";
+
+      if (resp.token && resp.driver) {
+        driverToken = resp.token;
+        activeDriver = resp.driver;
+        sessionStorage.setItem(DRIVER_TOKEN_KEY, driverToken);
+        if (idInput) idInput.value = "";
+        if (pinInput) pinInput.value = "";
+        showDashboardShell();
+        render();
+      } else {
+        if (idInput) idInput.value = idNumber;
+        if (pinInput) pinInput.value = "";
+        showLoginGate("", resp.message || t("dash.pinSetSuccess"));
+      }
     } catch (err) {
       if (pinSetupError) {
         pinSetupError.textContent = err.message || t("dash.errPinSave");
@@ -662,13 +748,18 @@
       } catch (err) {
         if (pinInput) pinInput.value = "";
         if (err.data && err.data.code === "PIN_SETUP_REQUIRED") {
+          const allowSelfVerify = err.data.selfVerifyAllowed !== false;
           openPinSetupMode({
             mode: "setup",
             idNumber,
-            subtitle: err.message || t("dash.setPinSubtitleRequired"),
-            challengeMsg: err.data.maskedPhone
-              ? t("dash.pinSetupMsgHint", { phone: err.data.maskedPhone })
-              : "",
+            verifyMethod: allowSelfVerify ? "registered_details" : "otp",
+            subtitle: allowSelfVerify
+              ? t("dash.setPinSelfSubtitle")
+              : err.message || t("dash.setPinSubtitleRequired"),
+            challengeMsg:
+              !allowSelfVerify && err.data.maskedPhone
+                ? t("dash.pinSetupMsgHint", { phone: err.data.maskedPhone })
+                : "",
           });
           return;
         }
@@ -750,6 +841,7 @@
       }
       if (loginBtn) loginBtn.textContent = isLoggingIn ? t("dash.signingIn") : t("dash.loginBtn");
       if (savePinBtn) savePinBtn.textContent = isSavingPin ? t("dash.savingPinBtn") : t("dash.savePinBtn");
+      applyVerifyMethodUI(currentVerifyMethod);
       render();
     });
   }

@@ -408,6 +408,21 @@ function createApp({ db, config, sendOtp = null }) {
     return false;
   }
 
+  function isSmsOtpConfigured() {
+    return typeof sendOtp === "function" || Boolean(config.SMS_WEBHOOK_URL);
+  }
+
+  function hasPendingAdminResetChallenge(driverId, now) {
+    const row = db
+      .prepare(
+        `SELECT id FROM driver_pin_challenges
+         WHERE driver_id = ? AND purpose = 'admin_reset' AND used_at IS NULL AND expires_at >= ?
+         ORDER BY created_at DESC LIMIT 1`
+      )
+      .get(driverId, now);
+    return Boolean(row);
+  }
+
   function authenticate(req, requiredRole) {
     const token = extractBearerToken(req);
     if (!token) return { ok: false, status: 401, error: "Authentication required." };
@@ -533,10 +548,13 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         if (!driver.pin_hash) {
+          const selfVerifyAllowed =
+            !isSmsOtpConfigured() && !hasPendingAdminResetChallenge(driver.id, now);
           sendJson(res, 403, {
             error: "Please set your 6-digit Driver PIN to continue.",
             code: "PIN_SETUP_REQUIRED",
             maskedPhone: maskPhoneNumber(driver.phone),
+            selfVerifyAllowed,
           });
           return;
         }
@@ -638,14 +656,22 @@ function createApp({ db, config, sendOtp = null }) {
           purpose,
         });
 
+        const selfVerifyAllowed =
+          !driver.pin_hash &&
+          !isSmsOtpConfigured() &&
+          !hasPendingAdminResetChallenge(driver.id, now);
+
         sendJson(res, 200, {
           ok: true,
           maskedPhone,
           smsDelivered,
+          selfVerifyAllowed,
           expiresInSeconds: Math.round(pinChallengeTtlMs / 1000),
           message: smsDelivered
             ? `OTP sent to ${maskedPhone}`
-            : `Verification needed for phone ${maskedPhone}. Contact AtoZ TukGo Admin to obtain your single-use setup/reset code.`,
+            : selfVerifyAllowed
+              ? `SMS is not configured. Verify your registered phone (${maskedPhone}), NIC, and vehicle number below, or obtain a 6-digit code from Admin.`
+              : `Verification needed for phone ${maskedPhone}. Contact AtoZ TukGo Admin to obtain your single-use setup/reset code.`,
         });
         return;
       }
@@ -680,12 +706,8 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const codeCheck = validateSixDigitPin(body.verificationCode);
-        if (!codeCheck.valid) {
-          sendJson(res, 400, { error: "Verification code must be 6 digits." });
-          return;
-        }
-
+        const rawCode =
+          typeof body.verificationCode === "string" ? body.verificationCode.trim() : "";
         const pinCheck = validateSixDigitPin(body.pin);
         if (!pinCheck.valid) {
           sendJson(res, 400, { error: pinCheck.error });
@@ -699,9 +721,9 @@ function createApp({ db, config, sendOtp = null }) {
 
         const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
         if (ambiguous || !driver) {
-          verifyPassword(body.verificationCode, dummyHash);
+          verifyPassword(rawCode || "000000", dummyHash);
           recordAuthFailure(clientIp, normId, now);
-          sendJson(res, 401, { error: "Invalid Driver ID/NIC or verification code." });
+          sendJson(res, 401, { error: "Invalid Driver ID/NIC or verification details." });
           return;
         }
 
@@ -721,6 +743,11 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
+        if (driver.approval_status !== "approved") {
+          sendJson(res, 403, { error: "Driver account is not eligible for PIN setup." });
+          return;
+        }
+
         if (driver.blocked) {
           sendJson(res, 403, {
             error: "Your Driver Account is Blocked. Please contact Admin.",
@@ -729,49 +756,102 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const challenge = db
-          .prepare(
-            `SELECT * FROM driver_pin_challenges
-             WHERE driver_id = ? AND used_at IS NULL
-             ORDER BY created_at DESC LIMIT 1`
-          )
-          .get(driver.id);
+        const canUseOwnershipFallback =
+          !driver.pin_hash &&
+          !isSmsOtpConfigured() &&
+          !hasPendingAdminResetChallenge(driver.id, now);
 
-        if (
-          !challenge ||
-          challenge.expires_at < now ||
-          challenge.attempts >= pinChallengeMaxAttempts
-        ) {
-          verifyPassword(body.verificationCode, dummyHash);
-          recordAuthFailure(clientIp, normId, now);
-          sendJson(res, 401, { error: "Invalid or expired verification code." });
-          return;
-        }
+        if (rawCode) {
+          const codeCheck = validateSixDigitPin(rawCode);
+          if (!codeCheck.valid) {
+            sendJson(res, 400, { error: "Verification code must be 6 digits." });
+            return;
+          }
 
-        if (!verifyPassword(body.verificationCode, challenge.code_hash)) {
-          db.prepare("UPDATE driver_pin_challenges SET attempts = attempts + 1 WHERE id = ?").run(
+          const challenge = db
+            .prepare(
+              `SELECT * FROM driver_pin_challenges
+               WHERE driver_id = ? AND used_at IS NULL
+               ORDER BY created_at DESC LIMIT 1`
+            )
+            .get(driver.id);
+
+          if (
+            !challenge ||
+            challenge.expires_at < now ||
+            challenge.attempts >= pinChallengeMaxAttempts
+          ) {
+            verifyPassword(rawCode, dummyHash);
+            recordAuthFailure(clientIp, normId, now);
+            sendJson(res, 401, { error: "Invalid or expired verification code." });
+            return;
+          }
+
+          if (!verifyPassword(rawCode, challenge.code_hash)) {
+            db.prepare("UPDATE driver_pin_challenges SET attempts = attempts + 1 WHERE id = ?").run(
+              challenge.id
+            );
+            recordAuthFailure(clientIp, normId, now);
+            sendJson(res, 401, { error: "Invalid or expired verification code." });
+            return;
+          }
+
+          db.prepare("UPDATE driver_pin_challenges SET used_at = ? WHERE id = ?").run(
+            now,
             challenge.id
           );
-          recordAuthFailure(clientIp, normId, now);
-          sendJson(res, 401, { error: "Invalid or expired verification code." });
+        } else if (canUseOwnershipFallback) {
+          const suppliedPhone = normalizePhoneDigits(body.registeredPhone);
+          const suppliedNic = normalizeIdOrNic(body.nic);
+          const suppliedReg = normalizeVehicleReg(body.vehicleReg);
+
+          if (!suppliedPhone || !suppliedNic || !suppliedReg) {
+            sendJson(res, 400, {
+              error:
+                "Please enter your Registered Phone Number, NIC Number, and Vehicle Registration Number (or a 6-digit verification code).",
+            });
+            return;
+          }
+
+          const storedPhone = normalizePhoneDigits(driver.phone);
+          const storedNic = normalizeIdOrNic(driver.nic);
+          const storedReg = normalizeVehicleReg(driver.reg_no);
+          const detailsMatch =
+            Boolean(storedPhone && storedNic && storedReg) &&
+            suppliedPhone === storedPhone &&
+            suppliedNic === storedNic &&
+            suppliedReg === storedReg;
+
+          if (!detailsMatch) {
+            verifyPassword("000000", dummyHash);
+            recordAuthFailure(clientIp, normId, now);
+            sendJson(res, 401, {
+              error: "Verification details did not match this driver account.",
+            });
+            return;
+          }
+        } else {
+          sendJson(res, 400, { error: "Verification code must be 6 digits." });
           return;
         }
 
         const newPinHash = hashPassword(body.pin);
-        db.prepare("UPDATE driver_pin_challenges SET used_at = ? WHERE id = ?").run(now, challenge.id);
-        db.prepare("UPDATE drivers SET pin_hash = ?, pin_updated_at = ?, updated_at = ? WHERE id = ?").run(
-          newPinHash,
-          now,
-          now,
-          driver.id
-        );
+        db.prepare(
+          "UPDATE drivers SET pin_hash = ?, pin_updated_at = ?, availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
+        ).run(newPinHash, now, now, driver.id);
 
         clearAuthFailures(clientIp, normId);
 
         const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        const token = signToken(
+          { sub: updated.id, role: "driver" },
+          config.TOKEN_SECRET,
+          config.TOKEN_TTL_SECONDS
+        );
         sendJson(res, 200, {
           ok: true,
-          message: "6-digit Driver PIN saved successfully. You can now sign in.",
+          message: "6-digit Driver PIN saved successfully.",
+          token,
           driver: toDriverSelfDto(updated),
         });
         return;

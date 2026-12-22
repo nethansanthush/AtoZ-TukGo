@@ -512,6 +512,18 @@
       "dash.pinSetSuccess": "Your 6-digit PIN is set. Please sign in.",
       "dash.pinSetupMsgHint":
         'Account phone: {phone}. Click "Verify Account / Request Code" or obtain a setup code from Admin.',
+      "dash.setPinSelfSubtitle":
+        "First-time setup: verify your registered Phone, NIC, and Vehicle Registration Number to create your 6-digit PIN.",
+      "dash.verifyPhoneLabel": "Registered Phone Number",
+      "dash.verifyPhonePh": "e.g. 0774128821",
+      "dash.verifyNicLabel": "Registered NIC Number",
+      "dash.verifyNicPh": "e.g. 198812345678 or 901234567V",
+      "dash.verifyVehicleLabel": "Vehicle Registration Number",
+      "dash.verifyVehiclePh": "e.g. WP ABC-1234",
+      "dash.useCodeInsteadBtn": "Have a 6-digit Admin / SMS code instead?",
+      "dash.useRegisteredDetailsBtn": "Verify using registered details instead",
+      "dash.errDetailsRequired":
+        "Please enter your Registered Phone Number, NIC Number, and Vehicle Registration Number.",
       "dash.footerCopyright": "© 2026 AtoZ TukGo Driver Dashboard.",
 
       // Admin Approval Panel
@@ -1193,6 +1205,18 @@
       "dash.pinSetSuccess": "ඔබේ ඉලක්කම් 6 PIN අංකය සකසා ඇත. කරුණාකර පිවිසෙන්න.",
       "dash.pinSetupMsgHint":
         'ගිණුම් දුරකථනය: {phone}. "ගිණුම තහවුරු කරන්න / කේතය ඉල්ලන්න" ඔබන්න හෝ පරිපාලකගෙන් කේතයක් ලබාගන්න.',
+      "dash.setPinSelfSubtitle":
+        "පළමු වර පිවිසීම: ඔබේ ලියාපදිංචි දුරකථන අංකය, NIC අංකය සහ වාහන අංකය තහවුරු කර ඉලක්කම් 6 PIN සකසන්න.",
+      "dash.verifyPhoneLabel": "ලියාපදිංචි දුරකථන අංකය",
+      "dash.verifyPhonePh": "උදා: 0774128821",
+      "dash.verifyNicLabel": "ලියාපදිංචි NIC අංකය",
+      "dash.verifyNicPh": "උදා: 198812345678 හෝ 901234567V",
+      "dash.verifyVehicleLabel": "වාහන ලියාපදිංචි අංකය",
+      "dash.verifyVehiclePh": "උදා: WP ABC-1234",
+      "dash.useCodeInsteadBtn": "පරිපාලක / SMS ඉලක්කම් 6 කේතයක් තිබේද?",
+      "dash.useRegisteredDetailsBtn": "ලියාපදිංචි තොරතුරු මගින් තහවුරු කරන්න",
+      "dash.errDetailsRequired":
+        "කරුණාකර ඔබේ ලියාපදිංචි දුරකථන අංකය, NIC අංකය සහ වාහන ලියාපදිංචි අංකය ඇතුළත් කරන්න.",
       "dash.footerCopyright": "© 2026 AtoZ TukGo රියදුරු පුවරුව.",
 
       // Admin Approval Panel

@@ -185,31 +185,77 @@
               />
             </div>
 
-            <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn" data-i18n="dash.requestCodeBtn">
-              📲 Verify Account / Request Code
-            </button>
+            <div id="pinSelfVerifyFields" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="form-field">
+                <label for="pinVerifyPhoneInput" data-i18n="dash.verifyPhoneLabel">Registered Phone Number</label>
+                <input
+                  id="pinVerifyPhoneInput"
+                  class="form-input"
+                  type="tel"
+                  autocomplete="tel"
+                  data-i18n-placeholder="dash.verifyPhonePh"
+                  placeholder="e.g. 0774128821"
+                />
+              </div>
 
-            <p
-              id="pinChallengeNotice"
-              role="status"
-              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;font-size:0.84375rem;font-weight:700;"
-            ></p>
+              <div class="form-field">
+                <label for="pinVerifyNicInput" data-i18n="dash.verifyNicLabel">Registered NIC Number</label>
+                <input
+                  id="pinVerifyNicInput"
+                  class="form-input"
+                  type="text"
+                  data-i18n-placeholder="dash.verifyNicPh"
+                  placeholder="e.g. 198812345678 or 901234567V"
+                />
+              </div>
 
-            <div class="form-field">
-              <label for="pinVerificationCodeInput" data-i18n="dash.verifCodeLabel">6-Digit Verification Code</label>
-              <input
-                id="pinVerificationCodeInput"
-                class="form-input"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                pattern="[0-9]{6}"
-                autocomplete="one-time-code"
-                data-i18n-placeholder="dash.verifCodePh"
-                placeholder="Enter 6-digit verification code"
-                required
-              />
+              <div class="form-field">
+                <label for="pinVerifyVehicleRegInput" data-i18n="dash.verifyVehicleLabel">Vehicle Registration Number</label>
+                <input
+                  id="pinVerifyVehicleRegInput"
+                  class="form-input"
+                  type="text"
+                  data-i18n-placeholder="dash.verifyVehiclePh"
+                  placeholder="e.g. WP ABC-1234"
+                />
+              </div>
             </div>
+
+            <div id="pinOtpVerifyFields" style="display:none;flex-direction:column;gap:14px;">
+              <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn" data-i18n="dash.requestCodeBtn">
+                📲 Verify Account / Request Code
+              </button>
+
+              <p
+                id="pinChallengeNotice"
+                role="status"
+                style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;font-size:0.84375rem;font-weight:700;"
+              ></p>
+
+              <div class="form-field">
+                <label for="pinVerificationCodeInput" data-i18n="dash.verifCodeLabel">6-Digit Verification Code</label>
+                <input
+                  id="pinVerificationCodeInput"
+                  class="form-input"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  autocomplete="one-time-code"
+                  data-i18n-placeholder="dash.verifCodePh"
+                  placeholder="Enter 6-digit verification code"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="toggleVerifyMethodBtn"
+              style="background:none;border:none;padding:0;text-align:left;color:var(--green-dark);font-size:0.84375rem;font-weight:800;cursor:pointer;text-decoration:underline;font-family:inherit;"
+              data-i18n="dash.useCodeInsteadBtn"
+            >
+              Have a 6-digit Admin / SMS code instead?
+            </button>
 
             <div class="form-field">
               <label for="newPinInput" data-i18n="dash.newPinLabel">New 6-Digit PIN</label>

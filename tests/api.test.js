@@ -1134,4 +1134,168 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
       assert.ok(adminListAfter.data.drivers.some((d) => d.id === seedId));
     }
   });
+
+  it("20. First-time approved Driver PIN setup works securely without SMS webhook, verifies ownership details, issues JWT login, and refuses replay/unauthorized status", async () => {
+    const reg = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: {
+        fullName: "First Pin Driver",
+        nic: "199344556677",
+        phone: "0778899001",
+        whatsapp: "0778899001",
+        vehicleReg: "WP FST-2026",
+        vehicleType: "Tuk / Three-Wheeler",
+        vehicleModel: "Bajaj RE",
+        vehicleColour: "Green",
+        province: "Western Province",
+        district: "Colombo District",
+        cityTown: "Colombo 04",
+        nearbyAreas: true,
+        agreeTerms: true,
+      },
+    });
+    assert.equal(reg.status, 201);
+    const driverId = reg.data.driver.id;
+    const appId = reg.data.applicationId;
+
+    // Pending driver rejected even with matching details
+    const pendingAttempt = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: appId,
+        verificationMethod: "registered_details",
+        registeredPhone: "0778899001",
+        nic: "199344556677",
+        vehicleReg: "WP FST-2026",
+        pin: "246810",
+        confirmPin: "246810",
+      },
+    });
+    assert.equal(pendingAttempt.status, 403);
+    assert.equal(pendingAttempt.data.code, "DRIVER_PENDING");
+
+    // Approve driver (pin_hash remains NULL)
+    const approveRes = await jsonFetch(baseUrl, `/api/admin/drivers/${driverId}/approve`, {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(approveRes.status, 200);
+
+    // Login attempt without PIN signals PIN_SETUP_REQUIRED with selfVerifyAllowed = true (no SMS webhook)
+    const needSetup = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: appId, pin: "246810" },
+    });
+    assert.equal(needSetup.status, 403);
+    assert.equal(needSetup.data.code, "PIN_SETUP_REQUIRED");
+    assert.equal(needSetup.data.selfVerifyAllowed, true);
+
+    // Arbitrary person knowing ONLY Driver ID or ONLY NIC is rejected (400 / 401)
+    const onlyId = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: appId,
+        verificationMethod: "registered_details",
+        pin: "246810",
+        confirmPin: "246810",
+      },
+    });
+    assert.equal(onlyId.status, 400);
+
+    const wrongVehicle = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "199344556677",
+        verificationMethod: "registered_details",
+        registeredPhone: "0778899001",
+        nic: "199344556677",
+        vehicleReg: "WP WRONG-99",
+        pin: "246810",
+        confirmPin: "246810",
+      },
+    });
+    assert.equal(wrongVehicle.status, 401);
+
+    // Invalid PIN format rejected
+    const badPin = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: appId,
+        verificationMethod: "registered_details",
+        registeredPhone: "077 889 9001",
+        nic: "199344556677",
+        vehicleReg: "wp fst2026",
+        pin: "12ab56",
+        confirmPin: "12ab56",
+      },
+    });
+    assert.equal(badPin.status, 400);
+
+    // Valid ownership verification succeeds, hashes PIN securely, logs driver in directly (JWT returned)
+    const setupOk = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: appId,
+        verificationMethod: "registered_details",
+        registeredPhone: "077 889 9001",
+        nic: "199344556677",
+        vehicleReg: "wp fst 2026",
+        pin: "246810",
+        confirmPin: "246810",
+      },
+    });
+    assert.equal(setupOk.status, 200);
+    assert.ok(setupOk.data.token);
+    assert.equal(setupOk.data.driver.availabilityStatus, "offline");
+    assert.equal(setupOk.data.driver.hasPin, true);
+    assert.equal(setupOk.data.driver.pinHash, undefined);
+
+    const dbPinRow = db.prepare("SELECT pin_hash FROM drivers WHERE id = ?").get(driverId);
+    assert.ok(dbPinRow.pin_hash && dbPinRow.pin_hash.includes(":"));
+    assert.notEqual(dbPinRow.pin_hash, "246810");
+
+    // Token works immediately on Driver Dashboard APIs
+    const meRes = await jsonFetch(baseUrl, "/api/drivers/me", { token: setupOk.data.token });
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.data.driver.id, driverId);
+
+    // Subsequent login with the new 6-digit PIN works normally
+    const normalLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "199344556677", pin: "246810" },
+    });
+    assert.equal(normalLogin.status, 200);
+    assert.ok(normalLogin.data.token);
+
+    // Once PIN is set, registered_details CANNOT reset the PIN (must use OTP / Admin reset)
+    const replayResetAttempt = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: appId,
+        verificationMethod: "registered_details",
+        registeredPhone: "0778899001",
+        nic: "199344556677",
+        vehicleReg: "WP FST-2026",
+        pin: "135790",
+        confirmPin: "135790",
+      },
+    });
+    assert.equal(replayResetAttempt.status, 400);
+
+    // Blocked driver cannot use PIN setup or login
+    await jsonFetch(baseUrl, `/api/admin/drivers/${driverId}/block`, {
+      method: "POST",
+      token: adminToken,
+      body: { reason: "Blocked check" },
+    });
+    const blockedLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: appId, pin: "246810" },
+    });
+    assert.equal(blockedLogin.status, 403);
+    assert.equal(blockedLogin.data.code, "DRIVER_BLOCKED");
+
+    // Cleanup test driver
+    db.prepare("DELETE FROM drivers WHERE id = ?").run(driverId);
+  });
 });
