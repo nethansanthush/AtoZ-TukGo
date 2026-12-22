@@ -267,16 +267,17 @@
                       <option value="" selected data-i18n="reg.selectDistrict">Select District</option>
                     </select>
                   </div>
-                  <div class="form-field" style="grid-column: 1 / -1;">
-                    <label for="cityTownSelect"><span data-i18n="reg.cityTown">City / Town</span> <span aria-hidden="true">*</span></label>
-                    <input
-                      class="form-input"
-                      id="cityTownSelect"
-                      type="text"
-                      data-i18n-placeholder="reg.cityTownPh"
-                      placeholder="Enter City / Town"
-                      required
-                    />
+                  <div class="form-field">
+                    <label for="dsDivisionSelect"><span data-i18n="reg.dsDivision">Divisional Secretariat (DS) Division</span> <span aria-hidden="true">*</span></label>
+                    <select class="form-select" id="dsDivisionSelect" required disabled>
+                      <option value="" selected data-i18n="reg.selectDsDivision">Select DS Division</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="townSelect"><span data-i18n="reg.town">Town</span> <span aria-hidden="true">*</span></label>
+                    <select class="form-select" id="townSelect" required disabled>
+                      <option value="" selected data-i18n="reg.selectTown">Select Town</option>
+                    </select>
                   </div>
                 </div>
 
@@ -402,6 +403,7 @@
     </div>
   </footer>
 
+  <script src="sl-locations.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="become-driver.js"></script>
 </body>

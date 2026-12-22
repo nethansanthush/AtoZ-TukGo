@@ -97,28 +97,11 @@
     });
   }
 
-  // Exact official mapping: all 9 Sri Lankan Provinces -> all 25 Districts
-  const SRI_LANKA_PROVINCE_DISTRICTS = {
-    "Western Province": ["Colombo District", "Gampaha District", "Kalutara District"],
-    "Central Province": ["Kandy District", "Matale District", "Nuwara Eliya District"],
-    "Southern Province": ["Galle District", "Matara District", "Hambantota District"],
-    "Northern Province": [
-      "Jaffna District",
-      "Kilinochchi District",
-      "Mannar District",
-      "Mullaitivu District",
-      "Vavuniya District",
-    ],
-    "Eastern Province": ["Batticaloa District", "Ampara District", "Trincomalee District"],
-    "North Western Province": ["Kurunegala District", "Puttalam District"],
-    "North Central Province": ["Anuradhapura District", "Polonnaruwa District"],
-    "Uva Province": ["Badulla District", "Monaragala District"],
-    "Sabaragamuwa Province": ["Ratnapura District", "Kegalle District"],
-  };
-
+  const locApi = window.AtoZSriLankaLocations || null;
   const provinceSelect = document.getElementById("provinceSelect");
   const districtSelect = document.getElementById("districtSelect");
-  const cityTownSelect = document.getElementById("cityTownSelect");
+  const dsDivisionSelect = document.getElementById("dsDivisionSelect");
+  const townSelect = document.getElementById("townSelect");
 
   function translateProvinceOptions() {
     if (!provinceSelect) return;
@@ -131,11 +114,61 @@
     });
   }
 
+  function populateTownsForDsDivision(preserveSelection = false) {
+    if (!provinceSelect || !districtSelect || !dsDivisionSelect || !townSelect) return;
+    const prevTown = preserveSelection ? townSelect.value : "";
+    const province = provinceSelect.value;
+    const district = districtSelect.value;
+    const dsDivision = dsDivisionSelect.value;
+    const towns = locApi ? locApi.getTowns(province, district, dsDivision) : [];
+
+    townSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = t("reg.selectTown");
+    townSelect.appendChild(placeholder);
+
+    towns.forEach((town) => {
+      const opt = document.createElement("option");
+      opt.value = town;
+      opt.textContent = town;
+      townSelect.appendChild(opt);
+    });
+
+    townSelect.disabled = towns.length === 0;
+    townSelect.value = preserveSelection && towns.includes(prevTown) ? prevTown : "";
+  }
+
+  function populateDsDivisionsForDistrict(preserveSelection = false) {
+    if (!provinceSelect || !districtSelect || !dsDivisionSelect) return;
+    const prevDs = preserveSelection ? dsDivisionSelect.value : "";
+    const province = provinceSelect.value;
+    const district = districtSelect.value;
+    const dsDivisions = locApi ? locApi.getDsDivisions(province, district) : [];
+
+    dsDivisionSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = t("reg.selectDsDivision");
+    dsDivisionSelect.appendChild(placeholder);
+
+    dsDivisions.forEach((ds) => {
+      const opt = document.createElement("option");
+      opt.value = ds;
+      opt.textContent = ds;
+      dsDivisionSelect.appendChild(opt);
+    });
+
+    dsDivisionSelect.disabled = dsDivisions.length === 0;
+    dsDivisionSelect.value = preserveSelection && dsDivisions.includes(prevDs) ? prevDs : "";
+    populateTownsForDsDivision(preserveSelection);
+  }
+
   function populateDistrictsForProvince(preserveSelection = false) {
     if (!provinceSelect || !districtSelect) return;
     const prevDistrict = preserveSelection ? districtSelect.value : "";
     const province = provinceSelect.value;
-    const districts = SRI_LANKA_PROVINCE_DISTRICTS[province] || [];
+    const districts = locApi ? locApi.getDistricts(province) : [];
 
     districtSelect.innerHTML = "";
 
@@ -154,12 +187,15 @@
     districtSelect.disabled = districts.length === 0;
     districtSelect.value =
       preserveSelection && districts.includes(prevDistrict) ? prevDistrict : "";
+    populateDsDivisionsForDistrict(preserveSelection);
   }
 
-  if (provinceSelect && districtSelect) {
+  if (provinceSelect && districtSelect && dsDivisionSelect && townSelect) {
     translateProvinceOptions();
     populateDistrictsForProvince(false);
     provinceSelect.addEventListener("change", () => populateDistrictsForProvince(false));
+    districtSelect.addEventListener("change", () => populateDsDivisionsForDistrict(false));
+    dsDivisionSelect.addEventListener("change", () => populateTownsForDsDivision(false));
   }
 
   document.querySelectorAll("[data-next-step]").forEach((btn) => {
@@ -169,9 +205,6 @@
       if (activePane) {
         const fields = Array.from(activePane.querySelectorAll("input, select"));
         for (const field of fields) {
-          if (field === cityTownSelect) {
-            field.value = field.value.trim();
-          }
           if (!field.disabled && !field.checkValidity()) {
             field.reportValidity();
             return;
@@ -318,7 +351,8 @@
         vehicleColour: document.getElementById("vehicleColour")?.value?.trim() || "",
         province: provinceSelect?.value || "",
         district: districtSelect?.value || "",
-        cityTown: cityTownSelect?.value?.trim() || "",
+        dsDivision: dsDivisionSelect?.value || "",
+        town: townSelect?.value || "",
         nearbyAreas: Boolean(document.getElementById("nearbyAreasCheck")?.checked),
         agreeTerms: Boolean(terms?.checked),
       };

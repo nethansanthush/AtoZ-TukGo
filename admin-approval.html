@@ -193,6 +193,36 @@
                 data-i18n-aria="admin.searchAria"
                 aria-label="Search drivers"
               />
+              <div class="mgmt-location-filters" id="mgmtLocationFilters">
+                <div class="mgmt-filter-field">
+                  <label for="mgmtFilterProvince" data-i18n="admin.filterProvince">Province</label>
+                  <select id="mgmtFilterProvince" class="mgmt-filter-select">
+                    <option value="" data-i18n="admin.allProvinces">All Provinces</option>
+                  </select>
+                </div>
+                <div class="mgmt-filter-field">
+                  <label for="mgmtFilterDistrict" data-i18n="admin.filterDistrict">District</label>
+                  <select id="mgmtFilterDistrict" class="mgmt-filter-select" disabled>
+                    <option value="" data-i18n="admin.allDistricts">All Districts</option>
+                  </select>
+                </div>
+                <div class="mgmt-filter-field">
+                  <label for="mgmtFilterDsDivision" data-i18n="admin.filterDsDivision">DS Division</label>
+                  <select id="mgmtFilterDsDivision" class="mgmt-filter-select" disabled>
+                    <option value="" data-i18n="admin.allDsDivisions">All DS Divisions</option>
+                  </select>
+                </div>
+                <div class="mgmt-filter-field">
+                  <label for="mgmtFilterTown" data-i18n="admin.filterTown">Town</label>
+                  <select id="mgmtFilterTown" class="mgmt-filter-select" disabled>
+                    <option value="" data-i18n="admin.allTowns">All Towns</option>
+                  </select>
+                </div>
+                <div class="mgmt-filter-actions">
+                  <button type="button" id="mgmtClearLocationFiltersBtn" class="btn btn-outline btn-sm mgmt-clear-filters-btn" data-i18n="admin.clearFilters">Clear Filters</button>
+                </div>
+              </div>
+
               <div class="mgmt-filter-pills" id="mgmtFilterPills" role="tablist" aria-label="Driver status filters">
                 <button type="button" class="mgmt-filter-pill is-active" data-filter="all" data-i18n="admin.filterAll">All</button>
                 <button type="button" class="mgmt-filter-pill" data-filter="available" data-i18n="admin.filterAvailable">Available</button>
@@ -395,6 +425,7 @@
     </div>
   </div>
 
+  <script src="sl-locations.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="admin-approval.js"></script>
 </body>

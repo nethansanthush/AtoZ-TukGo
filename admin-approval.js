@@ -1,5 +1,8 @@
 (() => {
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+  const tProvince = (name) => (window.AtoZI18n ? window.AtoZI18n.tProvince(name) : name);
+  const tDistrict = (name) => (window.AtoZI18n ? window.AtoZI18n.tDistrict(name) : name);
+  const locApi = window.AtoZSriLankaLocations || null;
 
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
@@ -99,6 +102,11 @@
   const mgmtDriverList = document.getElementById("mgmtDriverList");
   const mgmtDetailPanel = document.getElementById("mgmtDetailPanel");
   const mgmtSearchInput = document.getElementById("mgmtSearchInput");
+  const mgmtFilterProvince = document.getElementById("mgmtFilterProvince");
+  const mgmtFilterDistrict = document.getElementById("mgmtFilterDistrict");
+  const mgmtFilterDsDivision = document.getElementById("mgmtFilterDsDivision");
+  const mgmtFilterTown = document.getElementById("mgmtFilterTown");
+  const mgmtClearLocationFiltersBtn = document.getElementById("mgmtClearLocationFiltersBtn");
   const mgmtFilterPills = document.getElementById("mgmtFilterPills");
   const mgmtListCount = document.getElementById("mgmtListCount");
 
@@ -141,6 +149,12 @@
   let activeSection = "dashboard";
   let activeFilter = "all";
   let searchQuery = "";
+  let locationFilters = {
+    province: "",
+    district: "",
+    dsDivision: "",
+    town: "",
+  };
   let selectedDriverId = "";
   let activeAppTab = "pending";
   let selectedApplicantId = "";
@@ -318,10 +332,143 @@
     return true;
   }
 
+  function hasStructuredLocation(driver) {
+    return Boolean(
+      driver && driver.province && driver.district && driver.dsDivision && driver.town
+    );
+  }
+
+  function formatStructuredLocation(driver) {
+    if (!hasStructuredLocation(driver)) return t("admin.locationNotAssigned");
+    return `${driver.province} → ${driver.district} → ${driver.dsDivision} → ${driver.town}`;
+  }
+
+  function fillSelectOptions(selectEl, items, placeholderText, labelFn, selectedVal, enabled) {
+    if (!selectEl) return;
+    selectEl.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = placeholderText;
+    selectEl.appendChild(placeholder);
+
+    items.forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item;
+      opt.textContent = labelFn ? labelFn(item) : item;
+      selectEl.appendChild(opt);
+    });
+
+    selectEl.disabled = !enabled;
+    selectEl.value = selectedVal && items.includes(selectedVal) ? selectedVal : "";
+  }
+
+  function syncLocationFilterDropdowns() {
+    if (!locApi || !mgmtFilterProvince) return;
+    const provinces = locApi.getProvinces();
+    if (!provinces.includes(locationFilters.province)) {
+      locationFilters.province = "";
+    }
+    fillSelectOptions(
+      mgmtFilterProvince,
+      provinces,
+      t("admin.allProvinces"),
+      tProvince,
+      locationFilters.province,
+      provinces.length > 0
+    );
+
+    const districts = locationFilters.province ? locApi.getDistricts(locationFilters.province) : [];
+    if (!districts.includes(locationFilters.district)) {
+      locationFilters.district = "";
+    }
+    fillSelectOptions(
+      mgmtFilterDistrict,
+      districts,
+      t("admin.allDistricts"),
+      tDistrict,
+      locationFilters.district,
+      Boolean(locationFilters.province) && districts.length > 0
+    );
+
+    const dsDivisions =
+      locationFilters.province && locationFilters.district
+        ? locApi.getDsDivisions(locationFilters.province, locationFilters.district)
+        : [];
+    if (!dsDivisions.includes(locationFilters.dsDivision)) {
+      locationFilters.dsDivision = "";
+    }
+    fillSelectOptions(
+      mgmtFilterDsDivision,
+      dsDivisions,
+      t("admin.allDsDivisions"),
+      null,
+      locationFilters.dsDivision,
+      Boolean(locationFilters.district) && dsDivisions.length > 0
+    );
+
+    const towns =
+      locationFilters.province && locationFilters.district && locationFilters.dsDivision
+        ? locApi.getTowns(
+            locationFilters.province,
+            locationFilters.district,
+            locationFilters.dsDivision
+          )
+        : [];
+    if (!towns.includes(locationFilters.town)) {
+      locationFilters.town = "";
+    }
+    fillSelectOptions(
+      mgmtFilterTown,
+      towns,
+      t("admin.allTowns"),
+      null,
+      locationFilters.town,
+      Boolean(locationFilters.dsDivision) && towns.length > 0
+    );
+
+    if (mgmtClearLocationFiltersBtn) {
+      const hasAnyLocationFilter = Boolean(
+        locationFilters.province ||
+          locationFilters.district ||
+          locationFilters.dsDivision ||
+          locationFilters.town
+      );
+      mgmtClearLocationFiltersBtn.disabled = !hasAnyLocationFilter;
+    }
+  }
+
+  function clearLocationFilters(shouldRender = true) {
+    locationFilters = { province: "", district: "", dsDivision: "", town: "" };
+    syncLocationFilterDropdowns();
+    if (shouldRender) {
+      renderDriverList();
+      renderDetailPanel();
+    }
+  }
+
+  function matchesLocationFilters(driver) {
+    if (locationFilters.province && driver.province !== locationFilters.province) return false;
+    if (locationFilters.district && driver.district !== locationFilters.district) return false;
+    if (locationFilters.dsDivision && driver.dsDivision !== locationFilters.dsDivision) return false;
+    if (locationFilters.town && driver.town !== locationFilters.town) return false;
+    return true;
+  }
+
   function matchesSearch(driver) {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
-    return [driver.id, driver.appId, driver.name, driver.phone, driver.regNo, driver.area]
+    return [
+      driver.id,
+      driver.appId,
+      driver.name,
+      driver.phone,
+      driver.regNo,
+      driver.area,
+      driver.province,
+      driver.district,
+      driver.dsDivision,
+      driver.town,
+    ]
       .filter(Boolean)
       .some((val) => String(val).toLowerCase().includes(q));
   }
@@ -335,7 +482,9 @@
 
   function renderDriverList({ preserveEmptySelection = false } = {}) {
     if (!mgmtDriverList) return;
-    const filtered = driversCache.filter((d) => matchesFilter(d) && matchesSearch(d));
+    const filtered = driversCache.filter(
+      (d) => matchesFilter(d) && matchesSearch(d) && matchesLocationFilters(d)
+    );
 
     if (mgmtListCount) {
       const unit = filtered.length === 1 ? t("admin.driverSingular") : t("admin.driverPlural");
@@ -375,6 +524,10 @@
               <div><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")}</div>
               <div><strong>${escapeHtml(t("admin.availabilityLabel"))}</strong> ${escapeHtml(availChip.label)}</div>
               <div><strong>${escapeHtml(t("admin.accessLabel"))}</strong> ${escapeHtml(blockedLabel)}</div>
+            </div>
+
+            <div class="mgmt-driver-loc-note ${hasStructuredLocation(driver) ? "" : "is-unassigned"}">
+              🗺️ ${escapeHtml(formatStructuredLocation(driver))}
             </div>
 
             <div class="mgmt-driver-badges">
@@ -493,8 +646,15 @@
           <p><strong>${escapeHtml(t("admin.vehicleLabel"))}</strong> ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")}</p>
           <p><strong>${escapeHtml(t("admin.modelColour"))}</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
           <p><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
+          <p><strong>${escapeHtml(t("admin.filterProvince"))}:</strong> ${escapeHtml(driver.province || t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterDistrict"))}:</strong> ${escapeHtml(driver.district || t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterDsDivision"))}:</strong> ${escapeHtml(driver.dsDivision || t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterTown"))}:</strong> ${escapeHtml(driver.town || t("admin.notAssigned"))}</p>
           <p><strong>${escapeHtml(t("admin.customerMapLabel"))}</strong> ${escapeHtml(customerVisible ? t("admin.visibleCustMap") : t("admin.hiddenCustMap"))}</p>
           <p><strong>${escapeHtml(t("admin.latestGpsLabel"))}</strong> ${escapeHtml(gpsInfo)}</p>
+          <button type="button" class="btn btn-outline btn-sm" id="detailAssignLocationBtn" style="margin-top:8px;">
+            ${escapeHtml(hasStructuredLocation(driver) ? t("admin.updateLocationBtn") : t("admin.assignLocationBtn"))}
+          </button>
         </div>
       </div>
 
@@ -597,8 +757,149 @@
       openResetPinModal(driver.id);
     });
 
+    document.getElementById("detailAssignLocationBtn")?.addEventListener("click", () => {
+      openAssignLocationModal(driver.id);
+    });
+
     document.getElementById("detailPermDeleteBtn")?.addEventListener("click", () => {
       openApprovedPermDeleteModal(driver.id);
+    });
+  }
+
+  function openAssignLocationModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions || !locApi) return;
+    activeModalKind = "action";
+
+    modalTitle.textContent = t("admin.assignLocationTitle");
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.appId || driver.id)})</p>
+      <p style="font-size:0.875rem;color:#475569;">${escapeHtml(t("admin.assignLocationDesc", { name: driver.name }))}</p>
+      <div class="form-field" style="margin-top:10px;">
+        <label for="assignLocProvince">${escapeHtml(t("admin.filterProvince"))}</label>
+        <select id="assignLocProvince" class="form-select"></select>
+      </div>
+      <div class="form-field" style="margin-top:10px;">
+        <label for="assignLocDistrict">${escapeHtml(t("admin.filterDistrict"))}</label>
+        <select id="assignLocDistrict" class="form-select" disabled></select>
+      </div>
+      <div class="form-field" style="margin-top:10px;">
+        <label for="assignLocDsDivision">${escapeHtml(t("admin.filterDsDivision"))}</label>
+        <select id="assignLocDsDivision" class="form-select" disabled></select>
+      </div>
+      <div class="form-field" style="margin-top:10px;">
+        <label for="assignLocTown">${escapeHtml(t("admin.filterTown"))}</label>
+        <select id="assignLocTown" class="form-select" disabled></select>
+      </div>
+      <p id="assignLocError" style="display:none;margin:10px 0 0;color:#b91c1c;font-weight:700;font-size:0.875rem;"></p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-primary" id="saveAssignLocBtn">${escapeHtml(t("admin.saveLocationBtn"))}</button>
+    `;
+    modal.classList.add("is-open");
+
+    const provEl = document.getElementById("assignLocProvince");
+    const distEl = document.getElementById("assignLocDistrict");
+    const dsEl = document.getElementById("assignLocDsDivision");
+    const townEl = document.getElementById("assignLocTown");
+    const errEl = document.getElementById("assignLocError");
+    const saveBtn = document.getElementById("saveAssignLocBtn");
+
+    function syncAssignDropdowns(seedFromDriver) {
+      const provinces = locApi.getProvinces();
+      const selProv = seedFromDriver && driver.province ? driver.province : provEl.value;
+      fillSelectOptions(provEl, provinces, t("reg.selectProvince"), tProvince, selProv, true);
+
+      const districts = provEl.value ? locApi.getDistricts(provEl.value) : [];
+      const selDist = seedFromDriver && driver.district ? driver.district : distEl.value;
+      fillSelectOptions(
+        distEl,
+        districts,
+        t("reg.selectDistrict"),
+        tDistrict,
+        selDist,
+        Boolean(provEl.value) && districts.length > 0
+      );
+
+      const dsList = provEl.value && distEl.value ? locApi.getDsDivisions(provEl.value, distEl.value) : [];
+      const selDs = seedFromDriver && driver.dsDivision ? driver.dsDivision : dsEl.value;
+      fillSelectOptions(
+        dsEl,
+        dsList,
+        t("reg.selectDsDivision"),
+        null,
+        selDs,
+        Boolean(distEl.value) && dsList.length > 0
+      );
+
+      const towns =
+        provEl.value && distEl.value && dsEl.value
+          ? locApi.getTowns(provEl.value, distEl.value, dsEl.value)
+          : [];
+      const selTown = seedFromDriver && driver.town ? driver.town : townEl.value;
+      fillSelectOptions(
+        townEl,
+        towns,
+        t("reg.selectTown"),
+        null,
+        selTown,
+        Boolean(dsEl.value) && towns.length > 0
+      );
+    }
+
+    syncAssignDropdowns(true);
+
+    provEl?.addEventListener("change", () => {
+      distEl.value = "";
+      dsEl.value = "";
+      townEl.value = "";
+      syncAssignDropdowns(false);
+    });
+    distEl?.addEventListener("change", () => {
+      dsEl.value = "";
+      townEl.value = "";
+      syncAssignDropdowns(false);
+    });
+    dsEl?.addEventListener("change", () => {
+      townEl.value = "";
+      syncAssignDropdowns(false);
+    });
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    saveBtn?.addEventListener("click", async () => {
+      const province = provEl?.value || "";
+      const district = distEl?.value || "";
+      const dsDivision = dsEl?.value || "";
+      const town = townEl?.value || "";
+
+      if (!province || !district || !dsDivision || !town) {
+        if (errEl) {
+          errEl.textContent = t("admin.errAssignLocation");
+          errEl.style.display = "block";
+        }
+        return;
+      }
+
+      if (errEl) errEl.style.display = "none";
+      saveBtn.disabled = true;
+      saveBtn.textContent = t("admin.savingLocationBtn");
+
+      try {
+        await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/location`, {
+          method: "POST",
+          body: JSON.stringify({ province, district, dsDivision, town }),
+        });
+        closeModal(true);
+        await loadAllDriversFromApi();
+      } catch (err) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = t("admin.saveLocationBtn");
+        if (errEl) {
+          errEl.textContent = err.message || t("admin.errAssignLocation");
+          errEl.style.display = "block";
+        }
+      }
     });
   }
 
@@ -1025,7 +1326,11 @@
     if (revVehicle) revVehicle.textContent = driver.vehicleType || "Tuk / Three-Wheeler";
     if (revReg) revReg.textContent = driver.regNo || "—";
     if (revModel) revModel.textContent = `${driver.model || "Bajaj RE"} (${driver.colour || "Green & Black"})`;
-    if (revArea) revArea.textContent = driver.area || "—";
+    if (revArea) {
+      revArea.textContent = hasStructuredLocation(driver)
+        ? `${driver.province} → ${driver.district} → ${driver.dsDivision} → ${driver.town}`
+        : driver.area || t("admin.locationNotAssigned");
+    }
 
     if (revStatusBadge) {
       revStatusBadge.className = "status-pill";
@@ -1142,6 +1447,7 @@
       btn.addEventListener("click", () => {
         selectedDriverId = btn.dataset.attView;
         setDriverFilter("all");
+        clearLocationFilters(false);
         switchAdminSection("drivers");
         renderDriverList();
         renderDetailPanel();
@@ -1188,10 +1494,52 @@
       }
 
       setDriverFilter(filter);
+      clearLocationFilters(false);
       switchAdminSection("drivers");
       renderDriverList();
       renderDetailPanel();
     });
+  });
+
+  // Drivers section location cascading filters
+  syncLocationFilterDropdowns();
+
+  mgmtFilterProvince?.addEventListener("change", () => {
+    locationFilters.province = mgmtFilterProvince.value;
+    locationFilters.district = "";
+    locationFilters.dsDivision = "";
+    locationFilters.town = "";
+    syncLocationFilterDropdowns();
+    renderDriverList();
+    renderDetailPanel();
+  });
+
+  mgmtFilterDistrict?.addEventListener("change", () => {
+    locationFilters.district = mgmtFilterDistrict.value;
+    locationFilters.dsDivision = "";
+    locationFilters.town = "";
+    syncLocationFilterDropdowns();
+    renderDriverList();
+    renderDetailPanel();
+  });
+
+  mgmtFilterDsDivision?.addEventListener("change", () => {
+    locationFilters.dsDivision = mgmtFilterDsDivision.value;
+    locationFilters.town = "";
+    syncLocationFilterDropdowns();
+    renderDriverList();
+    renderDetailPanel();
+  });
+
+  mgmtFilterTown?.addEventListener("change", () => {
+    locationFilters.town = mgmtFilterTown.value;
+    syncLocationFilterDropdowns();
+    renderDriverList();
+    renderDetailPanel();
+  });
+
+  mgmtClearLocationFiltersBtn?.addEventListener("click", () => {
+    clearLocationFilters(true);
   });
 
   // Drivers section filter & search
@@ -1322,6 +1670,7 @@
         if (pwInp) pwInp.placeholder = t("admin.passwordPh");
         if (btn) btn.textContent = t("admin.signInBtn");
       }
+      syncLocationFilterDropdowns();
       renderAppDeleteBanner();
       renderAllViews();
     });

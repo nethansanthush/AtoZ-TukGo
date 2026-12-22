@@ -272,13 +272,17 @@ function openDatabase(dbPath) {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8");
   db.exec(schemaSql);
 
-  // Additive migration safety if an existing SQLite DB existed without GPS or PIN columns
+  // Additive migration safety if an existing SQLite DB existed without GPS, PIN, or structured location columns
   ensureColumn(db, "drivers", "latest_latitude", "REAL");
   ensureColumn(db, "drivers", "latest_longitude", "REAL");
   ensureColumn(db, "drivers", "latest_accuracy", "REAL");
   ensureColumn(db, "drivers", "latest_location_at", "INTEGER");
   ensureColumn(db, "drivers", "pin_hash", "TEXT");
   ensureColumn(db, "drivers", "pin_updated_at", "INTEGER");
+  ensureColumn(db, "drivers", "province", "TEXT");
+  ensureColumn(db, "drivers", "district", "TEXT");
+  ensureColumn(db, "drivers", "ds_division", "TEXT");
+  ensureColumn(db, "drivers", "town", "TEXT");
 
   ensureAdminAccount(db);
   if (process.env.ATOZ_SEED_DEMO === "1") {
