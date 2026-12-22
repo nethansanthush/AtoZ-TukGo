@@ -1447,6 +1447,26 @@ function createApp({ db, config, sendOtp = null }) {
         return;
       }
 
+      function permanentlyDeleteDriverRecord(driverId, expectedApprovalStatus) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(driverId);
+          db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(driverId);
+          db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(driverId);
+          db.prepare(
+            "DELETE FROM drivers WHERE id = ? AND approval_status = ?"
+          ).run(driverId, expectedApprovalStatus);
+          db.exec("COMMIT");
+        } catch (delErr) {
+          try {
+            db.exec("ROLLBACK");
+          } catch {
+            // ignore rollback error
+          }
+          throw delErr;
+        }
+      }
+
       const adminPermDeleteMatch = pathname.match(
         /^\/api\/admin\/drivers\/([^/]+)\/permanent$/
       );
@@ -1471,29 +1491,48 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        db.exec("BEGIN IMMEDIATE");
-        try {
-          db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(driverId);
-          db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(driverId);
-          db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(driverId);
-          db.prepare(
-            "DELETE FROM drivers WHERE id = ? AND approval_status = 'rejected'"
-          ).run(driverId);
-          db.exec("COMMIT");
-        } catch (delErr) {
-          try {
-            db.exec("ROLLBACK");
-          } catch {
-            // ignore rollback error
-          }
-          throw delErr;
-        }
+        permanentlyDeleteDriverRecord(driverId, "rejected");
 
         sendJson(res, 200, {
           ok: true,
           deletedId: driver.id,
           appId: driver.app_id,
           message: "Application deleted successfully.",
+        });
+        return;
+      }
+
+      const adminApprovedPermDeleteMatch = pathname.match(
+        /^\/api\/admin\/drivers\/([^/]+)\/permanent-approved$/
+      );
+      if (method === "DELETE" && adminApprovedPermDeleteMatch) {
+        const auth = authenticate(req, "admin");
+        if (!auth.ok) {
+          sendJson(res, auth.status, { error: auth.error });
+          return;
+        }
+        const driverId = decodeURIComponent(adminApprovedPermDeleteMatch[1]);
+        const driver = db
+          .prepare("SELECT id, app_id, approval_status FROM drivers WHERE id = ?")
+          .get(driverId);
+        if (!driver) {
+          sendJson(res, 404, { error: "Driver not found." });
+          return;
+        }
+        if (driver.approval_status !== "approved") {
+          sendJson(res, 409, {
+            error: "Only approved drivers can be permanently deleted via this endpoint.",
+          });
+          return;
+        }
+
+        permanentlyDeleteDriverRecord(driverId, "approved");
+
+        sendJson(res, 200, {
+          ok: true,
+          deletedId: driver.id,
+          appId: driver.app_id,
+          message: "Approved driver permanently deleted.",
         });
         return;
       }

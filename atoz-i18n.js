@@ -727,6 +727,10 @@
       "admin.deletePermSuccess": "Application deleted successfully.",
       "admin.deletePermFailed": "Failed to delete application.",
       "admin.deleteOnlyRejected": "Only rejected applications can be permanently deleted.",
+      "admin.deleteApprovedModalTitle": "Delete Approved Driver",
+      "admin.deleteApprovedQuestion": "Are you sure you want to permanently delete this approved driver and all related records?",
+      "admin.deleteApprovedFailed": "Failed to delete approved driver.",
+      "admin.deleteOnlyApproved": "Only approved drivers can be permanently deleted here.",
     },
 
     si: {
@@ -1403,6 +1407,10 @@
       "admin.deletePermSuccess": "අයදුම්පත සාර්ථකව මකා දමන ලදී.",
       "admin.deletePermFailed": "අයදුම්පත මැකීමට නොහැකි විය.",
       "admin.deleteOnlyRejected": "ස්ථිරවම මකා දැමිය හැක්කේ ප්‍රතික්ෂේප කළ අයදුම්පත් පමණි.",
+      "admin.deleteApprovedModalTitle": "අනුමත රියදුරු ස්ථිරවම මකන්න",
+      "admin.deleteApprovedQuestion": "මෙම අනුමත රියදුරු සහ අදාළ සියලුම වාර්තා ස්ථිරවම මැකීමට ඔබට අවශ්‍ය බව විශ්වාසද?",
+      "admin.deleteApprovedFailed": "අනුමත රියදුරු මැකීමට නොහැකි විය.",
+      "admin.deleteOnlyApproved": "මෙහිදී ස්ථිරවම මකා දැමිය හැක්කේ අනුමත රියදුරන් පමණි.",
     },
   };
 

@@ -333,7 +333,7 @@
     });
   }
 
-  function renderDriverList() {
+  function renderDriverList({ preserveEmptySelection = false } = {}) {
     if (!mgmtDriverList) return;
     const filtered = driversCache.filter((d) => matchesFilter(d) && matchesSearch(d));
 
@@ -343,11 +343,12 @@
     }
 
     if (!filtered.length) {
+      selectedDriverId = "";
       mgmtDriverList.innerHTML = `<div class="admin-empty-box">${escapeHtml(t("admin.emptyDrivers"))}</div>`;
       return;
     }
 
-    if (!selectedDriverId || !filtered.some((d) => d.id === selectedDriverId)) {
+    if (!preserveEmptySelection && (!selectedDriverId || !filtered.some((d) => d.id === selectedDriverId))) {
       selectedDriverId = filtered[0].id;
     }
 
@@ -437,7 +438,7 @@
 
   function renderDetailPanel() {
     if (!mgmtDetailPanel) return;
-    const driver = driversCache.find((d) => d.id === selectedDriverId) || driversCache[0];
+    const driver = selectedDriverId ? driversCache.find((d) => d.id === selectedDriverId) : null;
     if (!driver) {
       mgmtDetailPanel.innerHTML = `<div class="admin-empty-box">${t("admin.selectDriverPrompt")}</div>`;
       return;
@@ -551,6 +552,11 @@
             ? `<button type="button" class="btn btn-primary btn-full btn-lg" id="detailUnblockBtn">${escapeHtml(t("admin.unblockDriverBtn"))}</button>`
             : `<button type="button" class="btn btn-danger-solid btn-full btn-lg" id="detailBlockBtn">${escapeHtml(t("admin.blockDriverBtn"))}</button>`
         }
+        ${
+          driver.approvalStatus === "approved"
+            ? `<button type="button" class="btn btn-danger-outline btn-full" id="detailPermDeleteBtn">${escapeHtml(t("admin.deletePermBtn"))}</button>`
+            : ""
+        }
         <button type="button" class="btn btn-outline btn-full" id="detailResetPinBtn">${escapeHtml(t("admin.resetPinBtn"))}</button>
         <div class="admin-secondary-actions">
           <a href="find-tuk.html" class="btn btn-outline">${escapeHtml(t("admin.checkMapBtn"))}</a>
@@ -589,6 +595,63 @@
 
     document.getElementById("detailResetPinBtn")?.addEventListener("click", () => {
       openResetPinModal(driver.id);
+    });
+
+    document.getElementById("detailPermDeleteBtn")?.addEventListener("click", () => {
+      openApprovedPermDeleteModal(driver.id);
+    });
+  }
+
+  function openApprovedPermDeleteModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+    if (driver.approvalStatus !== "approved") {
+      alert(t("admin.deleteOnlyApproved"));
+      return;
+    }
+
+    activeModalKind = "action";
+    modalTitle.textContent = t("admin.deleteApprovedModalTitle");
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.appId || driver.id)})</p>
+      <p><strong>${escapeHtml(t("admin.areYouSure"))}</strong> ${escapeHtml(t("admin.deleteApprovedQuestion"))}</p>
+      <p class="modal-warning-text">${escapeHtml(t("admin.cannotUndo"))}</p>
+      <p id="permDeleteApprovedModalError" style="display:none;margin:10px 0 0;color:#b91c1c;font-weight:700;font-size:0.875rem;"></p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-danger-solid" id="confirmApprovedPermDeleteBtn">${escapeHtml(t("admin.deleteWord"))}</button>
+    `;
+    modal.classList.add("is-open");
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    document.getElementById("confirmApprovedPermDeleteBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("confirmApprovedPermDeleteBtn");
+      const errEl = document.getElementById("permDeleteApprovedModalError");
+      if (btn) btn.disabled = true;
+      if (errEl) errEl.style.display = "none";
+
+      try {
+        await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/permanent-approved`, {
+          method: "DELETE",
+        });
+        driversCache = driversCache.filter((d) => d.id !== driver.id);
+        selectedDriverId = "";
+        if (selectedApplicantId === driver.id) selectedApplicantId = "";
+        closeModal(true);
+        updateSummaryCards();
+        renderDriverList({ preserveEmptySelection: true });
+        renderDetailPanel();
+        renderApplicationsSection();
+        renderAttentionSection();
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        const msg = err.message || t("admin.deleteApprovedFailed");
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.style.display = "block";
+        }
+      }
     });
   }
 

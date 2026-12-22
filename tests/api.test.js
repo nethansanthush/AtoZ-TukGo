@@ -964,4 +964,174 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
       }
     }
   });
+
+  it("19. Admin Permanent Delete for Approved Drivers enforces Admin auth, allows unblocked & blocked approved drivers, rejects pending/rejected, cleans child rows, and keeps admin account", async () => {
+    const createCandidate = async ({ fullName, nic, phone, vehicleReg }) => {
+      const res = await jsonFetch(baseUrl, "/api/drivers/register", {
+        method: "POST",
+        body: {
+          fullName,
+          nic,
+          phone,
+          whatsapp: phone,
+          vehicleReg,
+          vehicleType: "Tuk / Three-Wheeler",
+          vehicleModel: "Bajaj RE",
+          vehicleColour: "Green",
+          province: "Western Province",
+          district: "Colombo District",
+          cityTown: "Colombo 05",
+          nearbyAreas: true,
+          agreeTerms: true,
+        },
+      });
+      assert.equal(res.status, 201);
+      return res.data.driver.id;
+    };
+
+    const pendingId = await createCandidate({
+      fullName: "Pending Cannot Delete",
+      nic: "199501010101",
+      phone: "0771001001",
+      vehicleReg: "WP AAP-1001",
+    });
+    const rejectedId = await createCandidate({
+      fullName: "Rejected Not Via Approved Endpoint",
+      nic: "199502020202",
+      phone: "0771001002",
+      vehicleReg: "WP AAP-1002",
+    });
+    const approvedId = await createCandidate({
+      fullName: "Approved Delete Target",
+      nic: "199503030303",
+      phone: "0771001003",
+      vehicleReg: "WP AAP-1003",
+    });
+    const blockedApprovedId = await createCandidate({
+      fullName: "Blocked Approved Delete Target",
+      nic: "199504040404",
+      phone: "0771001004",
+      vehicleReg: "WP AAP-1004",
+    });
+
+    assert.equal(
+      (await jsonFetch(baseUrl, `/api/admin/drivers/${rejectedId}/reject`, { method: "POST", token: adminToken })).status,
+      200
+    );
+    assert.equal(
+      (await jsonFetch(baseUrl, `/api/admin/drivers/${approvedId}/approve`, { method: "POST", token: adminToken })).status,
+      200
+    );
+    assert.equal(
+      (await jsonFetch(baseUrl, `/api/admin/drivers/${blockedApprovedId}/approve`, { method: "POST", token: adminToken })).status,
+      200
+    );
+    assert.equal(
+      (
+        await jsonFetch(baseUrl, `/api/admin/drivers/${blockedApprovedId}/block`, {
+          method: "POST",
+          token: adminToken,
+          body: { reason: "Overdue fee" },
+        })
+      ).status,
+      200
+    );
+
+    // Seed child rows on approvedId to verify transaction cascade cleanup
+    const ts = Date.now();
+    db.prepare(
+      "INSERT INTO driver_locations (driver_id, latitude, longitude, accuracy, recorded_at) VALUES (?, 6.9271, 79.8612, 10, ?)"
+    ).run(approvedId, ts);
+    db.prepare(
+      "INSERT INTO driver_requests (id, driver_id, customer_latitude, customer_longitude, status, created_at, updated_at) VALUES (?, ?, 6.9271, 79.8612, 'pending', ?, ?)"
+    ).run(`req_${crypto.randomUUID().slice(0, 8)}`, approvedId, ts, ts);
+    db.prepare(
+      "INSERT INTO driver_pin_challenges (id, driver_id, code_hash, purpose, attempts, expires_at, created_at) VALUES (?, ?, 'hash', 'setup', 0, ?, ?)"
+    ).run(`chg_${crypto.randomUUID().slice(0, 8)}`, approvedId, ts + 60000, ts);
+
+    // g. Unauthorized / Driver token -> 401 / 403
+    assert.equal(
+      (await jsonFetch(baseUrl, `/api/admin/drivers/${approvedId}/permanent-approved`, { method: "DELETE" })).status,
+      401
+    );
+    assert.equal(
+      (
+        await jsonFetch(baseUrl, `/api/admin/drivers/${approvedId}/permanent-approved`, {
+          method: "DELETE",
+          token: nimalToken,
+        })
+      ).status,
+      403
+    );
+
+    // b & c. Pending and Rejected drivers MUST be rejected (409) and kept intact
+    assert.equal(
+      (
+        await jsonFetch(baseUrl, `/api/admin/drivers/${pendingId}/permanent-approved`, {
+          method: "DELETE",
+          token: adminToken,
+        })
+      ).status,
+      409
+    );
+    assert.equal(
+      (
+        await jsonFetch(baseUrl, `/api/admin/drivers/${rejectedId}/permanent-approved`, {
+          method: "DELETE",
+          token: adminToken,
+        })
+      ).status,
+      409
+    );
+    assert.ok(db.prepare("SELECT id FROM drivers WHERE id = ?").get(pendingId));
+    assert.ok(db.prepare("SELECT id FROM drivers WHERE id = ?").get(rejectedId));
+
+    // a & e. Approved driver can be permanently deleted + child rows cleaned safely
+    const delApproved = await jsonFetch(baseUrl, `/api/admin/drivers/${approvedId}/permanent-approved`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(delApproved.status, 200);
+    assert.equal(delApproved.data.ok, true);
+    assert.equal(delApproved.data.deletedId, approvedId);
+    assert.equal(db.prepare("SELECT id FROM drivers WHERE id = ?").get(approvedId), undefined);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM driver_locations WHERE driver_id = ?").get(approvedId).c, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM driver_requests WHERE driver_id = ?").get(approvedId).c, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM driver_pin_challenges WHERE driver_id = ?").get(approvedId).c, 0);
+
+    // Subsequent delete returns 404
+    assert.equal(
+      (
+        await jsonFetch(baseUrl, `/api/admin/drivers/${approvedId}/permanent-approved`, {
+          method: "DELETE",
+          token: adminToken,
+        })
+      ).status,
+      404
+    );
+
+    // d. Blocked approved driver can also be permanently deleted
+    const delBlocked = await jsonFetch(baseUrl, `/api/admin/drivers/${blockedApprovedId}/permanent-approved`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(delBlocked.status, 200);
+    assert.equal(db.prepare("SELECT id FROM drivers WHERE id = ?").get(blockedApprovedId), undefined);
+
+    // Existing rejected delete endpoint still works exclusively for rejected
+    const delRejViaOld = await jsonFetch(baseUrl, `/api/admin/drivers/${rejectedId}/permanent`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(delRejViaOld.status, 200);
+
+    // f. Admin account & unrelated seed drivers remain intact
+    const adminsAfter = db.prepare("SELECT email FROM admins").all();
+    assert.equal(adminsAfter.length, 1);
+    assert.equal(adminsAfter[0].email, testAdminEmail);
+    const adminListAfter = await jsonFetch(baseUrl, "/api/admin/drivers", { token: adminToken });
+    for (const seedId of ["nimal", "sunil", "kasun", "amal", "kavinda", "saman"]) {
+      assert.ok(adminListAfter.data.drivers.some((d) => d.id === seedId));
+    }
+  });
 });
