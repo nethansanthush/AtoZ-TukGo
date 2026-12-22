@@ -127,6 +127,12 @@
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(leafletMap);
 
+    leafletMap.on("zoomend", () => {
+      if (nearbyDrivers.length > 0) {
+        syncDriverMarkersOnMap();
+      }
+    });
+
     return leafletMap;
   }
 
@@ -207,11 +213,89 @@
     }
   }
 
+  function computeDisplayCoordsMap(drivers, map) {
+    const coordsMap = new Map();
+    const valid = drivers.filter(
+      (d) => typeof d.latitude === "number" && typeof d.longitude === "number"
+    );
+    if (!valid.length) return coordsMap;
+
+    if (!map || typeof map.latLngToLayerPoint !== "function") {
+      valid.forEach((d) => coordsMap.set(d.id, [d.latitude, d.longitude]));
+      return coordsMap;
+    }
+
+    const clusters = [];
+    valid.forEach((driver) => {
+      const pt = map.latLngToLayerPoint([driver.latitude, driver.longitude]);
+      const match = clusters.find(
+        (c) => Math.abs(c.anchorPt.x - pt.x) < 125 && Math.abs(c.anchorPt.y - pt.y) < 38
+      );
+      if (match) {
+        match.items.push({ driver, pt });
+      } else {
+        clusters.push({ anchorPt: pt, items: [{ driver, pt }] });
+      }
+    });
+
+    clusters.forEach((cluster) => {
+      if (cluster.items.length === 1) {
+        const d = cluster.items[0].driver;
+        coordsMap.set(d.id, [d.latitude, d.longitude]);
+        return;
+      }
+      const stepY = 42;
+      cluster.items.forEach((entry, idx) => {
+        const offsetY = (idx - (cluster.items.length - 1) / 2) * stepY;
+        const shifted = map.layerPointToLatLng(
+          window.L.point(cluster.anchorPt.x, cluster.anchorPt.y + offsetY)
+        );
+        coordsMap.set(entry.driver.id, [shifted.lat, shifted.lng]);
+      });
+    });
+
+    return coordsMap;
+  }
+
+  function hasOpenDriverPopup() {
+    for (const marker of driverMarkersById.values()) {
+      if (typeof marker.isPopupOpen === "function" && marker.isPopupOpen()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function fitMapToCustomerAndDrivers({ animate = true } = {}) {
+    const map = ensureLeafletMap();
+    if (!map || !hasSearchCoordinates || customerLat === null || customerLng === null) return;
+
+    if (nearbyDrivers.length === 0) {
+      map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate });
+      return;
+    }
+
+    const bounds = window.L.latLngBounds([[customerLat, customerLng]]);
+    nearbyDrivers.forEach((driver) => {
+      if (typeof driver.latitude === "number" && typeof driver.longitude === "number") {
+        bounds.extend([driver.latitude, driver.longitude]);
+      }
+    });
+
+    map.fitBounds(bounds, {
+      paddingTopLeft: [76, 62],
+      paddingBottomRight: [76, 48],
+      maxZoom: CUSTOMER_FOCUS_ZOOM,
+      animate,
+    });
+  }
+
   function syncDriverMarkersOnMap() {
     const map = ensureLeafletMap();
     if (!map) return;
 
     const activeIds = new Set(nearbyDrivers.map((d) => d.id));
+    const displayCoords = computeDisplayCoordsMap(nearbyDrivers, map);
 
     // Remove markers for drivers no longer returned by API
     for (const [id, marker] of driverMarkersById.entries()) {
@@ -224,7 +308,7 @@
     // Create or update markers for live drivers returned by API (no duplicates)
     nearbyDrivers.forEach((driver) => {
       const isSelected = driver.id === selectedDriverId;
-      const latLng = [driver.latitude, driver.longitude];
+      const latLng = displayCoords.get(driver.id) || [driver.latitude, driver.longitude];
       const existing = driverMarkersById.get(driver.id);
 
       if (existing) {
@@ -317,7 +401,7 @@
     }
 
     if (hasSearchCoordinates) {
-      await fetchAndRenderNearbyDrivers();
+      await fetchAndRenderNearbyDrivers({ fitBounds: false });
     } else {
       nearbyDrivers = [];
       selectedDriverId = null;
@@ -335,9 +419,12 @@
     const map = ensureLeafletMap();
     if (map) {
       map.invalidateSize();
-      const targetCenter = hasSearchCoordinates ? [customerLat, customerLng] : SRI_LANKA_CENTER;
-      map.setView(targetCenter, zoom);
       updateCustomerMarkerOnMap();
+      if (hasSearchCoordinates) {
+        fitMapToCustomerAndDrivers({ animate: false });
+      } else {
+        map.setView(SRI_LANKA_CENTER, zoom);
+      }
       syncDriverMarkersOnMap();
     }
 
@@ -417,7 +504,7 @@
       const map = ensureLeafletMap();
       if (!map) return;
       if (hasSearchCoordinates) {
-        map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+        fitMapToCustomerAndDrivers({ animate: true });
         updateViewToggleUI("street");
       } else {
         map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate: true });
@@ -431,7 +518,7 @@
       const map = ensureLeafletMap();
       if (!map) return;
       if (hasSearchCoordinates) {
-        map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+        fitMapToCustomerAndDrivers({ animate: true });
       }
       updateViewToggleUI("street");
     });
@@ -449,8 +536,9 @@
   /* ------------------------------------------------------------------------
      Real API Fetch: GET /api/drivers/nearby?lat=...&lng=...&radius=...
      ------------------------------------------------------------------------ */
-  async function fetchAndRenderNearbyDrivers() {
+  async function fetchAndRenderNearbyDrivers({ fitBounds = false } = {}) {
     if (!hasSearchCoordinates || customerLat === null || customerLng === null) return;
+    const prevIdsKey = nearbyDrivers.map((d) => d.id).join(",");
     try {
       const url = `/api/drivers/nearby?lat=${encodeURIComponent(customerLat)}&lng=${encodeURIComponent(customerLng)}&radius=${encodeURIComponent(activeMaxMeters)}`;
       const res = await fetch(url);
@@ -460,12 +548,18 @@
       lastFinderErrorMsg = "";
       nearbyDrivers = Array.isArray(data.drivers) ? data.drivers : [];
       if (!nearbyDrivers.some((d) => d.id === selectedDriverId)) {
-        selectedDriverId = nearbyDrivers[0]?.id || null;
+        selectedDriverId = null;
       }
 
+      const nextIdsKey = nearbyDrivers.map((d) => d.id).join(",");
       renderDriversAndMarkers();
+      if (fitBounds || (prevIdsKey !== nextIdsKey && !hasOpenDriverPopup())) {
+        fitMapToCustomerAndDrivers({ animate: true });
+        syncDriverMarkersOnMap();
+      }
     } catch (err) {
       nearbyDrivers = [];
+      selectedDriverId = null;
       lastFinderErrorMsg = err.message || "";
       renderDriversAndMarkers(lastFinderErrorMsg);
     }
@@ -618,7 +712,7 @@
       if (!marker) return;
       marker.setIcon(buildDriverDivIcon(d, d.id === driverId));
       if (d.id === driverId && openPopup) {
-        leafletMap?.panTo([d.latitude, d.longitude], { animate: true });
+        leafletMap?.panTo(marker.getLatLng(), { animate: true });
         marker.openPopup();
       }
     });
@@ -642,7 +736,10 @@
     pill.addEventListener("click", () => {
       activeMaxMeters = Number(pill.dataset.maxMeters) || 5000;
       filterButtons.forEach((p) => p.classList.toggle("is-active", p === pill));
-      fetchAndRenderNearbyDrivers();
+      if (hasSearchCoordinates) {
+        updateViewToggleUI("street");
+      }
+      fetchAndRenderNearbyDrivers({ fitBounds: true });
     });
   });
 
