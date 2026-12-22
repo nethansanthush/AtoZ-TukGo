@@ -242,6 +242,13 @@
             </button>
           </div>
 
+          <p
+            id="appDeleteBanner"
+            role="status"
+            hidden
+            style="margin:0 0 14px;padding:12px 16px;border-radius:10px;font-size:0.9rem;font-weight:700;"
+          ></p>
+
           <div class="admin-panel-grid" id="driverApplicationsSection">
             <div class="admin-box">
               <div class="admin-box-head">
@@ -299,6 +306,7 @@
                     <button type="button" class="btn btn-outline" id="requestInfoBtn" data-i18n="admin.requestInfoBtn">⚠️ REQUEST MORE INFORMATION</button>
                     <button type="button" class="btn btn-danger-outline" id="rejectDriverBtn" data-i18n="admin.rejectBtn">❌ REJECT APPLICATION</button>
                   </div>
+                  <button type="button" class="btn btn-danger-solid btn-full" id="reviewPermDeleteBtn" data-i18n="admin.deletePermBtn" hidden style="display:none;">🗑️ DELETE PERMANENTLY</button>
                 </div>
                 <p class="admin-feedback-msg" id="secondaryActionFeedback" hidden></p>
               </div>

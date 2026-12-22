@@ -645,4 +645,286 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     await new Promise((resolve) => otpServer.close(resolve));
     otpDb.close();
   });
+
+  it("15. Real Driver Registration validation: missing fields, invalid NIC/phone/Province/District/photo rejected (400), duplicate NIC/phone/vehicle rejected (409)", async () => {
+    const validPayload = {
+      fullName: "Ruwan Bandara",
+      nic: "199412348765",
+      phone: "0771239988",
+      whatsapp: "0771239988",
+      email: "ruwan@example.com",
+      vehicleReg: "SP CAB-9012",
+      vehicleType: "Tuk / Three-Wheeler",
+      vehicleModel: "Bajaj RE 4S",
+      vehicleColour: "Green",
+      province: "Southern Province",
+      district: "Galle District",
+      cityTown: "Galle",
+      nearbyAreas: true,
+      agreeTerms: true,
+      driverPhoto: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    };
+
+    // Missing required fields
+    const missingName = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, fullName: "" },
+    });
+    assert.equal(missingName.status, 400);
+
+    // Invalid Province / District mismatch
+    const badProvince = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, province: "Atlantis Province" },
+    });
+    assert.equal(badProvince.status, 400);
+
+    const mismatchedDistrict = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, province: "Southern Province", district: "Colombo District" },
+    });
+    assert.equal(mismatchedDistrict.status, 400);
+
+    // Invalid photo payload (non-image script/SVG rejected)
+    const badPhoto = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, driverPhoto: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" },
+    });
+    assert.equal(badPhoto.status, 400);
+
+    // Valid registration creates pending offline unblocked driver with sequential ATG-000xxx appId
+    const created = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: validPayload,
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.ok, true);
+    assert.match(created.data.applicationId, /^ATG-\d{6}$/);
+    assert.equal(created.data.status, "pending");
+    assert.equal(created.data.driver.approvalStatus, "pending");
+    assert.equal(created.data.driver.availabilityStatus, "offline");
+    assert.equal(created.data.driver.blocked, false);
+    assert.equal(created.data.driver.hasPin, false);
+
+    // Duplicate NIC, phone, or vehicle registration rejected (409)
+    const dupNic = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, phone: "0771239989", vehicleReg: "SP CAB-9013" },
+    });
+    assert.equal(dupNic.status, 409);
+
+    const dupPhone = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, nic: "199412348766", phone: "077 123 9988", vehicleReg: "SP CAB-9013" },
+    });
+    assert.equal(dupPhone.status, 409);
+
+    const dupReg = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, nic: "199412348766", phone: "0771239989", vehicleReg: "spcab9012" },
+    });
+    assert.equal(dupReg.status, 409);
+
+    // Cleanup this test row so test 16 starts cleanly or uses distinct data
+    db.prepare("DELETE FROM drivers WHERE app_id = ?").run(created.data.applicationId);
+  });
+
+  it("16. New registered driver stays invisible while pending, appears in Admin list, approves Offline, and uses 6-digit PIN setup before login", async () => {
+    const regRes = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: {
+        fullName: "Tharindu Perera",
+        nic: "921456789V",
+        phone: "0714455667",
+        whatsapp: "0714455667",
+        vehicleReg: "CP KDU-5544",
+        vehicleType: "Tuk / Three-Wheeler",
+        vehicleModel: "Bajaj RE",
+        vehicleColour: "Blue",
+        province: "Central Province",
+        district: "Kandy District",
+        cityTown: "Kandy",
+        nearbyAreas: true,
+        agreeTerms: true,
+      },
+    });
+    assert.equal(regRes.status, 201);
+    const newAppId = regRes.data.applicationId;
+    const newDriverId = regRes.data.driver.id;
+
+    // Pending driver cannot log in and cannot publish GPS
+    const pendingLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "921456789V", pin: "246810" },
+    });
+    assert.equal(pendingLogin.status, 403);
+    assert.equal(pendingLogin.data.code, "DRIVER_PENDING");
+
+    // Pending driver is NOT visible on customer nearby map
+    const nearbyBefore = await jsonFetch(baseUrl, "/api/drivers/nearby?lat=7.2906&lng=80.6337&radius=5000");
+    assert.equal(nearbyBefore.status, 200);
+    assert.equal(nearbyBefore.data.drivers.some((d) => d.id === newDriverId), false);
+
+    // Admin sees new pending application at the top of GET /api/admin/drivers
+    const adminList = await jsonFetch(baseUrl, "/api/admin/drivers", { token: adminToken });
+    assert.equal(adminList.status, 200);
+    const found = adminList.data.drivers.find((d) => d.id === newDriverId && d.appId === newAppId);
+    assert.ok(found);
+    assert.equal(found.approvalStatus, "pending");
+    assert.equal(found.availabilityStatus, "offline");
+    assert.equal(found.area, "Kandy, Kandy");
+
+    // Admin approves -> remains OFFLINE and still requires 6-digit PIN setup before login
+    const approved = await jsonFetch(baseUrl, `/api/admin/drivers/${newDriverId}/approve`, {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.data.driver.approvalStatus, "approved");
+    assert.equal(approved.data.driver.availabilityStatus, "offline");
+    assert.equal(approved.data.driver.hasPin, false);
+
+    const loginNeedsPin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: newAppId, pin: "246810" },
+    });
+    assert.equal(loginNeedsPin.status, 403);
+    assert.equal(loginNeedsPin.data.code, "PIN_SETUP_REQUIRED");
+
+    // Driver obtains setup challenge via Admin reset-pin (returns OTP once), sets PIN, and logs in
+    const challengeRes = await jsonFetch(baseUrl, `/api/admin/drivers/${newDriverId}/reset-pin`, {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(challengeRes.status, 200);
+    const setupRes = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "921456789V",
+        verificationCode: challengeRes.data.resetChallenge.verificationCode,
+        pin: "391827",
+        confirmPin: "391827",
+      },
+    });
+    assert.equal(setupRes.status, 200);
+
+    const realLogin = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: newAppId, pin: "391827" },
+    });
+    assert.equal(realLogin.status, 200);
+    assert.ok(realLogin.data.token);
+    assert.equal(realLogin.data.driver.availabilityStatus, "offline");
+  });
+
+  it("17. Admin Permanent Delete enforces Admin-only auth + rejected-only rule, cascades child rows, and preserves all non-rejected drivers", async () => {
+    // Create a new test application via real registration endpoint
+    const regRes = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: {
+        fullName: "Rejected Delete Candidate",
+        nic: "199677889900",
+        phone: "0775544332",
+        whatsapp: "0775544332",
+        vehicleReg: "WP DEL-9090",
+        vehicleType: "Tuk / Three-Wheeler",
+        vehicleModel: "Bajaj RE",
+        vehicleColour: "Black",
+        province: "Western Province",
+        district: "Gampaha District",
+        cityTown: "Negombo",
+        nearbyAreas: true,
+        agreeTerms: true,
+      },
+    });
+    assert.equal(regRes.status, 201);
+    const targetId = regRes.data.driver.id;
+
+    // Seed related request/location rows to verify clean cascading deletion
+    const ts = Date.now();
+    db.prepare(
+      "INSERT INTO driver_locations (driver_id, latitude, longitude, accuracy, recorded_at) VALUES (?, 7.2008, 79.8737, 10, ?)"
+    ).run(targetId, ts);
+    db.prepare(
+      "INSERT INTO driver_requests (id, driver_id, customer_latitude, customer_longitude, status, created_at, updated_at) VALUES (?, ?, 7.2008, 79.8737, 'pending', ?, ?)"
+    ).run(`req_${crypto.randomUUID().slice(0, 8)}`, targetId, ts, ts);
+
+    // 1. Unauthenticated user -> 401
+    const unauthDel = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/permanent`, {
+      method: "DELETE",
+    });
+    assert.equal(unauthDel.status, 401);
+
+    // 2. Driver token -> 403 Forbidden
+    const driverDel = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/permanent`, {
+      method: "DELETE",
+      token: nimalToken,
+    });
+    assert.equal(driverDel.status, 403);
+
+    // 3. Pending / Approved / Blocked applications MUST NOT be deletable (409)
+    const pendingSelfDel = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/permanent`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(pendingSelfDel.status, 409);
+
+    const kavindaDel = await jsonFetch(baseUrl, "/api/admin/drivers/kavinda/permanent", {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(kavindaDel.status, 409);
+
+    const approvedDel = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/permanent", {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(approvedDel.status, 409);
+
+    const blockedDel = await jsonFetch(baseUrl, "/api/admin/drivers/saman/permanent", {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(blockedDel.status, 409);
+
+    // 4. Reject target application -> now permanent delete succeeds (200)
+    const rejRes = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/reject`, {
+      method: "POST",
+      token: adminToken,
+    });
+    assert.equal(rejRes.status, 200);
+    assert.equal(rejRes.data.driver.approvalStatus, "rejected");
+
+    const delOk = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/permanent`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(delOk.status, 200);
+    assert.equal(delOk.data.ok, true);
+    assert.equal(delOk.data.deletedId, targetId);
+    assert.equal(delOk.data.passwordHash, undefined);
+    assert.equal(delOk.data.pinHash, undefined);
+
+    // 5. Permanently removed from DB & Admin API; subsequent DELETE -> 404
+    const dbRowAfter = db.prepare("SELECT id FROM drivers WHERE id = ?").get(targetId);
+    assert.equal(dbRowAfter, undefined);
+    const locAfter = db.prepare("SELECT COUNT(*) AS c FROM driver_locations WHERE driver_id = ?").get(targetId).c;
+    const reqAfter = db.prepare("SELECT COUNT(*) AS c FROM driver_requests WHERE driver_id = ?").get(targetId).c;
+    assert.equal(locAfter, 0);
+    assert.equal(reqAfter, 0);
+
+    const adminListAfter = await jsonFetch(baseUrl, "/api/admin/drivers", { token: adminToken });
+    assert.equal(adminListAfter.data.drivers.some((d) => d.id === targetId), false);
+
+    const secondDel = await jsonFetch(baseUrl, `/api/admin/drivers/${targetId}/permanent`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+    assert.equal(secondDel.status, 404);
+
+    // 6. All existing seed drivers remain intact
+    for (const seedId of ["nimal", "sunil", "kasun", "amal", "kavinda", "saman"]) {
+      assert.ok(adminListAfter.data.drivers.some((d) => d.id === seedId));
+    }
+  });
 });

@@ -33,6 +33,98 @@ const MIME_TYPES = {
 const BLOCKED_STATIC_PREFIXES = ["/server/", "/data/", "/tests/", "/docs/", "/.git/"];
 const BLOCKED_STATIC_FILES = new Set(["/package.json", "/package-lock.json", "/proto-state.js.bak"]);
 
+const SRI_LANKA_PROVINCE_DISTRICTS = {
+  "Western Province": ["Colombo District", "Gampaha District", "Kalutara District"],
+  "Central Province": ["Kandy District", "Matale District", "Nuwara Eliya District"],
+  "Southern Province": ["Galle District", "Matara District", "Hambantota District"],
+  "Northern Province": [
+    "Jaffna District",
+    "Kilinochchi District",
+    "Mannar District",
+    "Mullaitivu District",
+    "Vavuniya District",
+  ],
+  "Eastern Province": ["Batticaloa District", "Ampara District", "Trincomalee District"],
+  "North Western Province": ["Kurunegala District", "Puttalam District"],
+  "North Central Province": ["Anuradhapura District", "Polonnaruwa District"],
+  "Uva Province": ["Badulla District", "Monaragala District"],
+  "Sabaragamuwa Province": ["Ratnapura District", "Kegalle District"],
+};
+
+const MAX_PHOTO_DECODED_BYTES = 350 * 1024;
+const ALLOWED_IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i;
+
+function normalizePhoneDigits(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("94") && digits.length === 11) {
+    digits = `0${digits.slice(2)}`;
+  }
+  return digits;
+}
+
+function isValidSriLankanPhone(phone) {
+  const digits = normalizePhoneDigits(phone);
+  return /^0\d{9}$/.test(digits);
+}
+
+function isValidSriLankanNic(nicRaw) {
+  const norm = normalizeIdOrNic(nicRaw);
+  return /^(?:\d{9}[VX]|\d{12})$/.test(norm);
+}
+
+function normalizeVehicleReg(regRaw) {
+  return String(regRaw || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+function parseValidatedPhotoDataUrl(photoInput, fieldLabel) {
+  if (photoInput === undefined || photoInput === null || photoInput === "") {
+    return { provided: false, dataUrl: null };
+  }
+  let candidate = "";
+  if (typeof photoInput === "string") {
+    candidate = photoInput.trim();
+  } else if (typeof photoInput === "object" && typeof photoInput.dataUrl === "string") {
+    candidate = photoInput.dataUrl.trim();
+  } else {
+    return { provided: true, error: `Invalid ${fieldLabel} payload.` };
+  }
+
+  if (!candidate) return { provided: false, dataUrl: null };
+
+  const match = candidate.match(ALLOWED_IMAGE_DATA_URL_RE);
+  if (!match) {
+    return {
+      provided: true,
+      error: `${fieldLabel} must be a valid JPEG, PNG, or WebP image.`,
+    };
+  }
+  const base64Body = match[2];
+  const decoded = Buffer.from(base64Body, "base64");
+  if (!decoded.length || decoded.length > MAX_PHOTO_DECODED_BYTES) {
+    return {
+      provided: true,
+      error: `${fieldLabel} image size exceeds maximum allowed limit.`,
+    };
+  }
+  return { provided: true, dataUrl: candidate };
+}
+
+function generateNextAppId(db) {
+  const rows = db.prepare("SELECT app_id FROM drivers").all();
+  let maxNum = 125;
+  for (const r of rows) {
+    const m = /^ATG-(\d+)$/i.exec(String(r.app_id || "").trim());
+    if (m) {
+      const n = Number.parseInt(m[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `ATG-${String(maxNum + 1).padStart(6, "0")}`;
+}
+
 function sendJson(res, statusCode, data) {
   const body = JSON.stringify(data);
   res.writeHead(statusCode, {
@@ -1048,6 +1140,189 @@ function createApp({ db, config, sendOtp = null }) {
       }
 
       // ------------------------------------------------------------------
+      // POST /api/drivers/register  (Public Driver Application Submission)
+      // ------------------------------------------------------------------
+      if (method === "POST" && pathname === "/api/drivers/register") {
+        const now = Date.now();
+        const clientIp = getClientIp(req);
+        if (isIpRateLimited(clientIp, now)) {
+          sendJson(res, 429, {
+            error: "Too many registration attempts. Please wait a minute and try again.",
+          });
+          return;
+        }
+
+        const body = await readJsonBody(req, 1048576);
+        const fullName = typeof body.fullName === "string" ? body.fullName.trim().replace(/\s+/g, " ") : "";
+        const nicRaw = typeof body.nic === "string" ? body.nic.trim() : "";
+        const phoneRaw = typeof body.phone === "string" ? body.phone.trim() : "";
+        const whatsappRaw = typeof body.whatsapp === "string" ? body.whatsapp.trim() : "";
+        const emailRaw = typeof body.email === "string" ? body.email.trim() : "";
+        const vehicleRegRaw =
+          typeof body.vehicleReg === "string" ? body.vehicleReg.trim().replace(/\s+/g, " ") : "";
+        const vehicleTypeRaw =
+          typeof body.vehicleType === "string" ? body.vehicleType.trim() : "";
+        const vehicleModel =
+          typeof body.vehicleModel === "string" ? body.vehicleModel.trim().replace(/\s+/g, " ") : "";
+        const vehicleColour =
+          typeof body.vehicleColour === "string" ? body.vehicleColour.trim().replace(/\s+/g, " ") : "";
+        const province = typeof body.province === "string" ? body.province.trim() : "";
+        const district = typeof body.district === "string" ? body.district.trim() : "";
+        const cityTown =
+          typeof body.cityTown === "string" ? body.cityTown.trim().replace(/\s+/g, " ") : "";
+
+        if (fullName.length < 2 || fullName.length > 120) {
+          sendJson(res, 400, { error: "Full Name is required (2–120 characters)." });
+          return;
+        }
+        if (!isValidSriLankanNic(nicRaw)) {
+          sendJson(res, 400, {
+            error: "Please enter a valid Sri Lankan NIC number (e.g. 901234567V or 199012345678).",
+          });
+          return;
+        }
+        if (!isValidSriLankanPhone(phoneRaw)) {
+          sendJson(res, 400, { error: "Please enter a valid 10-digit Sri Lankan phone number." });
+          return;
+        }
+        if (!isValidSriLankanPhone(whatsappRaw)) {
+          sendJson(res, 400, { error: "Please enter a valid 10-digit Sri Lankan WhatsApp number." });
+          return;
+        }
+        if (emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+          sendJson(res, 400, { error: "Please enter a valid email address." });
+          return;
+        }
+        if (!/^[A-Z0-9][A-Z0-9 -]{3,19}$/i.test(vehicleRegRaw)) {
+          sendJson(res, 400, { error: "Please enter a valid Vehicle Registration Number." });
+          return;
+        }
+        if (!["Tuk / Three-Wheeler", "Tuk"].includes(vehicleTypeRaw)) {
+          sendJson(res, 400, { error: "Vehicle Type must be Tuk / Three-Wheeler." });
+          return;
+        }
+        if (vehicleModel.length < 2 || vehicleModel.length > 80) {
+          sendJson(res, 400, { error: "Vehicle Model is required." });
+          return;
+        }
+        if (vehicleColour.length < 2 || vehicleColour.length > 50) {
+          sendJson(res, 400, { error: "Vehicle Colour is required." });
+          return;
+        }
+        const validDistricts = SRI_LANKA_PROVINCE_DISTRICTS[province];
+        if (!Array.isArray(validDistricts)) {
+          sendJson(res, 400, { error: "Please select a valid Sri Lankan Province." });
+          return;
+        }
+        if (!validDistricts.includes(district)) {
+          sendJson(res, 400, { error: "Selected District does not belong to the chosen Province." });
+          return;
+        }
+        if (cityTown.length < 2 || cityTown.length > 80) {
+          sendJson(res, 400, { error: "City / Town is required." });
+          return;
+        }
+        if (body.agreeTerms !== true) {
+          sendJson(res, 400, { error: "You must agree to the AtoZ TukGo Terms & Conditions." });
+          return;
+        }
+
+        const driverPhotoCheck = parseValidatedPhotoDataUrl(body.driverPhoto, "Driver Photo");
+        if (driverPhotoCheck.error) {
+          sendJson(res, 400, { error: driverPhotoCheck.error });
+          return;
+        }
+        const vehiclePhotoCheck = parseValidatedPhotoDataUrl(body.vehiclePhoto, "Vehicle Photo");
+        if (vehiclePhotoCheck.error) {
+          sendJson(res, 400, { error: vehiclePhotoCheck.error });
+          return;
+        }
+
+        const normNic = normalizeIdOrNic(nicRaw);
+        const normPhone = normalizePhoneDigits(phoneRaw);
+        const normReg = normalizeVehicleReg(vehicleRegRaw);
+        const existingDrivers = db.prepare("SELECT nic, phone, reg_no FROM drivers").all();
+
+        for (const existing of existingDrivers) {
+          if (existing.nic && normalizeIdOrNic(existing.nic) === normNic) {
+            sendJson(res, 409, {
+              error: "A driver application with this NIC number already exists.",
+            });
+            return;
+          }
+          if (existing.phone && normalizePhoneDigits(existing.phone) === normPhone) {
+            sendJson(res, 409, {
+              error: "A driver application with this phone number already exists.",
+            });
+            return;
+          }
+          if (existing.reg_no && normalizeVehicleReg(existing.reg_no) === normReg) {
+            sendJson(res, 409, {
+              error: "A driver application with this vehicle registration number already exists.",
+            });
+            return;
+          }
+        }
+
+        const firstName = fullName.split(" ")[0] || fullName;
+        const serviceName = `${firstName} Tuk Service`;
+        const normalizedNicStored = normNic;
+        const normalizedRegStored = vehicleRegRaw.toUpperCase();
+        const districtShort = district.replace(/\s+District$/i, "");
+        const areaDisplay = `${cityTown}, ${districtShort}`;
+        const photoUrl = driverPhotoCheck.dataUrl || "assets/driver-nimal.jpg";
+        const placeholderHash = hashPassword(crypto.randomBytes(24).toString("hex"));
+
+        const driverId = `drv_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+        const appId = generateNextAppId(db);
+
+        db.prepare(`
+          INSERT INTO drivers (
+            id, app_id, first_name, name, service_name, phone, whatsapp, nic, password_hash,
+            pin_hash, pin_updated_at,
+            vehicle_type, reg_no, model, colour, area, rating, photo_url,
+            approval_status, availability_status, blocked, block_reason, blocked_date,
+            payment_status, due_date, latest_latitude, latest_longitude, latest_accuracy,
+            latest_location_at, created_at, updated_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            NULL, NULL,
+            ?, ?, ?, ?, ?, 4.8, ?,
+            'pending', 'offline', 0, '', '',
+            'paid', '25 December 2026', NULL, NULL, NULL,
+            NULL, ?, ?
+          )
+        `).run(
+          driverId,
+          appId,
+          firstName,
+          fullName,
+          serviceName,
+          phoneRaw,
+          whatsappRaw,
+          normalizedNicStored,
+          placeholderHash,
+          vehicleTypeRaw,
+          normalizedRegStored,
+          vehicleModel,
+          vehicleColour,
+          areaDisplay,
+          photoUrl,
+          now,
+          now
+        );
+
+        const created = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+        sendJson(res, 201, {
+          ok: true,
+          applicationId: created.app_id,
+          status: created.approval_status,
+          driver: toDriverSelfDto(created),
+        });
+        return;
+      }
+
+      // ------------------------------------------------------------------
       // ADMIN ENDPOINTS (requireAdmin)
       // ------------------------------------------------------------------
       if (method === "GET" && pathname === "/api/admin/drivers") {
@@ -1168,6 +1443,57 @@ function createApp({ db, config, sendOtp = null }) {
           ok: true,
           driver: toAdminDriverDto(updated, now, maxAgeMs),
           ...(resetChallenge ? { resetChallenge } : {}),
+        });
+        return;
+      }
+
+      const adminPermDeleteMatch = pathname.match(
+        /^\/api\/admin\/drivers\/([^/]+)\/permanent$/
+      );
+      if (method === "DELETE" && adminPermDeleteMatch) {
+        const auth = authenticate(req, "admin");
+        if (!auth.ok) {
+          sendJson(res, auth.status, { error: auth.error });
+          return;
+        }
+        const driverId = decodeURIComponent(adminPermDeleteMatch[1]);
+        const driver = db
+          .prepare("SELECT id, app_id, approval_status FROM drivers WHERE id = ?")
+          .get(driverId);
+        if (!driver) {
+          sendJson(res, 404, { error: "Driver application not found." });
+          return;
+        }
+        if (driver.approval_status !== "rejected") {
+          sendJson(res, 409, {
+            error: "Only rejected applications can be permanently deleted.",
+          });
+          return;
+        }
+
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(driverId);
+          db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(driverId);
+          db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(driverId);
+          db.prepare(
+            "DELETE FROM drivers WHERE id = ? AND approval_status = 'rejected'"
+          ).run(driverId);
+          db.exec("COMMIT");
+        } catch (delErr) {
+          try {
+            db.exec("ROLLBACK");
+          } catch {
+            // ignore rollback error
+          }
+          throw delErr;
+        }
+
+        sendJson(res, 200, {
+          ok: true,
+          deletedId: driver.id,
+          appId: driver.app_id,
+          message: "Application deleted successfully.",
         });
         return;
       }

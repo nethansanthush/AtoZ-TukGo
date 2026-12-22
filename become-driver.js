@@ -209,55 +209,96 @@
     fileInput.addEventListener("change", syncUploadCardTexts);
   });
 
-  // Password Visibility Toggle
-  function syncPasswordToggleLabels() {
-    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
-      const input = document.getElementById(btn.dataset.togglePw);
-      const isVisible = input && input.type !== "password";
-      btn.textContent = isVisible ? t("reg.hide") : t("reg.show");
+  let isSubmitting = false;
+  let submittedAppId = "";
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("File read failed"));
+      reader.readAsDataURL(file);
     });
   }
 
-  document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const input = document.getElementById(btn.dataset.togglePw);
-      if (!input) return;
-      const isHidden = input.type === "password";
-      input.type = isHidden ? "text" : "password";
-      syncPasswordToggleLabels();
+  async function readCompressedImageFile(fileInput) {
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    if (!file) return null;
+    const rawDataUrl = await readFileAsDataUrl(file);
+    if (!rawDataUrl) return null;
+
+    if (typeof Image === "undefined") {
+      return rawDataUrl;
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 360;
+          const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round((img.width || maxDim) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || maxDim) * scale));
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+            return;
+          }
+        } catch {
+          // Fall back to original Data URL
+        }
+        resolve(rawDataUrl);
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
     });
-  });
+  }
+
+  function renderSubmittedAppId() {
+    const box = document.getElementById("submittedAppIdBox");
+    if (!box) return;
+    if (submittedAppId) {
+      box.textContent = `${t("reg.appIdPrefix")} ${submittedAppId}`;
+      box.style.display = "inline-block";
+    } else {
+      box.textContent = "";
+      box.style.display = "none";
+    }
+  }
 
   if (i18n) {
     i18n.onChange(() => {
       translateProvinceOptions();
       populateDistrictsForProvince(true);
       syncUploadCardTexts();
-      syncPasswordToggleLabels();
+      renderSubmittedAppId();
       const label = document.getElementById("wizardStepLabel");
       if (label) label.textContent = t(STEP_TITLE_KEYS[currentStep] || "reg.step1Label");
+      const submitBtn = document.getElementById("submitRegBtn");
+      if (submitBtn) {
+        submitBtn.textContent = isSubmitting ? t("reg.submittingBtn") : t("reg.submitBtn");
+      }
     });
   }
 
-  // Submit Registration -> Registration Submitted View
+  // Submit Registration -> Real Backend POST /api/drivers/register
   const form = document.getElementById("driverRegForm");
   if (form) {
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const pw = document.getElementById("accountPassword");
-      const confirmPw = document.getElementById("accountConfirmPassword");
-      const terms = document.getElementById("termsAgreeCheck");
+      if (isSubmitting) return;
 
-      if (pw && !pw.checkValidity()) {
-        pw.reportValidity();
-        return;
+      const terms = document.getElementById("termsAgreeCheck");
+      const submitErr = document.getElementById("regSubmitError");
+      const submitBtn = document.getElementById("submitRegBtn");
+
+      if (submitErr) {
+        submitErr.textContent = "";
+        submitErr.style.display = "none";
       }
-      if (confirmPw && pw && confirmPw.value !== pw.value) {
-        confirmPw.setCustomValidity(t("reg.errPasswordMismatch"));
-        confirmPw.reportValidity();
-        confirmPw.setCustomValidity("");
-        return;
-      }
+
       if (terms && !terms.checked) {
         terms.setCustomValidity(t("reg.errAgreeTerms"));
         terms.reportValidity();
@@ -265,9 +306,65 @@
         return;
       }
 
-      if (wizardView) wizardView.style.display = "none";
-      if (successView) successView.style.display = "block";
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const payload = {
+        fullName: document.getElementById("fullName")?.value?.trim() || "",
+        nic: document.getElementById("nicNumber")?.value?.trim() || "",
+        phone: document.getElementById("phoneNumber")?.value?.trim() || "",
+        whatsapp: document.getElementById("whatsappNumber")?.value?.trim() || "",
+        email: document.getElementById("emailOptional")?.value?.trim() || "",
+        vehicleReg: document.getElementById("vehicleReg")?.value?.trim() || "",
+        vehicleType: document.getElementById("vehicleType")?.value || "Tuk / Three-Wheeler",
+        vehicleModel: document.getElementById("vehicleModel")?.value?.trim() || "",
+        vehicleColour: document.getElementById("vehicleColour")?.value?.trim() || "",
+        province: provinceSelect?.value || "",
+        district: districtSelect?.value || "",
+        cityTown: cityTownSelect?.value?.trim() || "",
+        nearbyAreas: Boolean(document.getElementById("nearbyAreasCheck")?.checked),
+        agreeTerms: Boolean(terms?.checked),
+      };
+
+      isSubmitting = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = t("reg.submittingBtn");
+      }
+
+      try {
+        const [driverPhotoDataUrl, vehiclePhotoDataUrl] = await Promise.all([
+          readCompressedImageFile(document.getElementById("driverPhotoInput")),
+          readCompressedImageFile(document.getElementById("vehiclePhotoInput")),
+        ]);
+        if (driverPhotoDataUrl) payload.driverPhoto = driverPhotoDataUrl;
+        if (vehiclePhotoDataUrl) payload.vehiclePhoto = vehiclePhotoDataUrl;
+
+        const res = await fetch("/api/drivers/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok || !data.applicationId) {
+          throw new Error(data.error || t("reg.submitFailed"));
+        }
+
+        submittedAppId = data.applicationId;
+        renderSubmittedAppId();
+        if (wizardView) wizardView.style.display = "none";
+        if (successView) successView.style.display = "block";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (err) {
+        if (submitErr) {
+          submitErr.textContent = err.message || t("reg.submitFailed");
+          submitErr.style.display = "block";
+        }
+      } finally {
+        isSubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = t("reg.submitBtn");
+        }
+      }
     });
   }
 })();

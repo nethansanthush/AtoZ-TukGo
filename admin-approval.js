@@ -122,9 +122,12 @@
   const approvalSuccessState = document.getElementById("approvalSuccessState");
   const approveDriverBtn = document.getElementById("approveDriverBtn");
   const rejectDriverBtn = document.getElementById("rejectDriverBtn");
+  const reviewPermDeleteBtn = document.getElementById("reviewPermDeleteBtn");
   const requestInfoBtn = document.getElementById("requestInfoBtn");
   const backToApplicationsBtn = document.getElementById("backToApplicationsBtn");
   const secondaryActionFeedback = document.getElementById("secondaryActionFeedback");
+  const appDeleteBanner = document.getElementById("appDeleteBanner");
+  let appDeleteNotice = { type: "", text: "" };
 
   const attentionTabs = document.getElementById("attentionTabs");
   const attentionList = document.getElementById("attentionList");
@@ -587,6 +590,80 @@
     });
   }
 
+  function renderAppDeleteBanner() {
+    if (!appDeleteBanner) return;
+    if (!appDeleteNotice.type) {
+      appDeleteBanner.hidden = true;
+      appDeleteBanner.textContent = "";
+      return;
+    }
+    appDeleteBanner.hidden = false;
+    if (appDeleteNotice.type === "success") {
+      appDeleteBanner.textContent = t("admin.deletePermSuccess");
+      appDeleteBanner.style.background = "#F0FDF4";
+      appDeleteBanner.style.border = "1px solid #86EFAC";
+      appDeleteBanner.style.color = "#166534";
+    } else {
+      appDeleteBanner.textContent = appDeleteNotice.text || t("admin.deletePermFailed");
+      appDeleteBanner.style.background = "#FEF2F2";
+      appDeleteBanner.style.border = "1px solid #FCA5A5";
+      appDeleteBanner.style.color = "#991B1B";
+    }
+  }
+
+  function openPermDeleteModal(driverId) {
+    const driver = driversCache.find((d) => d.id === driverId);
+    if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+    if (driver.approvalStatus !== "rejected" || driver.blocked) {
+      appDeleteNotice = { type: "error", text: t("admin.deleteOnlyRejected") };
+      renderAppDeleteBanner();
+      return;
+    }
+
+    activeModalKind = "action";
+    modalTitle.textContent = t("admin.deletePermModalTitle");
+    modalBody.innerHTML = `
+      <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.appId || driver.id)})</p>
+      <p><strong>${escapeHtml(t("admin.areYouSure"))}</strong> ${escapeHtml(t("admin.deletePermQuestion"))}</p>
+      <p class="modal-warning-text">${escapeHtml(t("admin.cannotUndo"))}</p>
+      <p id="permDeleteModalError" style="display:none;margin:10px 0 0;color:#b91c1c;font-weight:700;font-size:0.875rem;"></p>
+    `;
+    modalActions.innerHTML = `
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-danger-solid" id="confirmPermDeleteBtn">${escapeHtml(t("admin.deleteWord"))}</button>
+    `;
+    modal.classList.add("is-open");
+
+    document.getElementById("cancelModalBtn")?.addEventListener("click", () => closeModal(true));
+    document.getElementById("confirmPermDeleteBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("confirmPermDeleteBtn");
+      const errEl = document.getElementById("permDeleteModalError");
+      if (btn) btn.disabled = true;
+      if (errEl) errEl.style.display = "none";
+
+      try {
+        await adminApi(`/api/admin/drivers/${encodeURIComponent(driver.id)}/permanent`, {
+          method: "DELETE",
+        });
+        if (selectedApplicantId === driver.id) selectedApplicantId = "";
+        if (selectedDriverId === driver.id) selectedDriverId = "";
+        closeModal(true);
+        appDeleteNotice = { type: "success", text: "" };
+        renderAppDeleteBanner();
+        await loadAllDriversFromApi();
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        const msg = err.message || t("admin.deletePermFailed");
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.style.display = "block";
+        }
+        appDeleteNotice = { type: "error", text: msg };
+        renderAppDeleteBanner();
+      }
+    });
+  }
+
   function openResetPinModal(driverId) {
     const driver = driversCache.find((d) => d.id === driverId);
     if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
@@ -768,6 +845,11 @@
                       ? `<button type="button" class="btn btn-danger-outline btn-sm" data-quick-reject="${escapeHtml(driver.id)}">${escapeHtml(t("admin.quickRejectBtn"))}</button>`
                       : ""
                   }
+                  ${
+                    driver.approvalStatus === "rejected" && !driver.blocked
+                      ? `<button type="button" class="btn btn-danger-outline btn-sm" data-perm-delete="${escapeHtml(driver.id)}">${escapeHtml(t("admin.deletePermBtn"))}</button>`
+                      : ""
+                  }
                 </div>
               </div>
             </article>
@@ -799,18 +881,24 @@
           rejectDriverById(btn.dataset.quickReject);
         });
       });
+
+      applicationsList.querySelectorAll("[data-perm-delete]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedApplicantId = btn.dataset.permDelete;
+          openPermDeleteModal(btn.dataset.permDelete);
+        });
+      });
     }
 
     syncApplicantReviewPanel();
   }
 
   function syncApplicantReviewPanel() {
+    const filteredInTab = driversCache.filter((d) => d.approvalStatus === activeAppTab);
     const driver =
-      driversCache.find((d) => d.id === selectedApplicantId) ||
-      driversCache.find((d) => d.approvalStatus === activeAppTab) ||
-      driversCache[0];
-
-    if (!driver) return;
+      filteredInTab.find((d) => d.id === selectedApplicantId) ||
+      filteredInTab[0] ||
+      null;
 
     const revPhoto = document.getElementById("revPhoto");
     const revName = document.getElementById("revName");
@@ -824,6 +912,32 @@
     const revModel = document.getElementById("revModel");
     const revArea = document.getElementById("revArea");
     const revStatusBadge = document.getElementById("revStatusBadge");
+
+    if (!driver) {
+      if (revPhoto) revPhoto.src = "assets/driver-nimal.jpg";
+      if (revName) revName.textContent = t("admin.selectApplicant");
+      if (revAppId) revAppId.textContent = "ID: —";
+      if (revFullName) revFullName.textContent = "—";
+      if (revPhone) revPhone.textContent = "—";
+      if (revWhatsapp) revWhatsapp.textContent = "—";
+      if (revNic) revNic.textContent = "—";
+      if (revVehicle) revVehicle.textContent = "—";
+      if (revReg) revReg.textContent = "—";
+      if (revModel) revModel.textContent = "—";
+      if (revArea) revArea.textContent = "—";
+      if (revStatusBadge) {
+        revStatusBadge.className = "status-pill status-pill-pending";
+        revStatusBadge.textContent = t("admin.revPendingBadge");
+      }
+      if (approveDriverBtn) approveDriverBtn.disabled = true;
+      if (rejectDriverBtn) rejectDriverBtn.disabled = true;
+      if (reviewPermDeleteBtn) {
+        reviewPermDeleteBtn.hidden = true;
+        reviewPermDeleteBtn.style.display = "none";
+      }
+      if (secondaryActionFeedback) secondaryActionFeedback.hidden = true;
+      return;
+    }
 
     if (revPhoto) revPhoto.src = driver.photoUrl || "assets/driver-nimal.jpg";
     if (revName) revName.textContent = driver.name;
@@ -856,6 +970,11 @@
     }
     if (rejectDriverBtn) {
       rejectDriverBtn.disabled = driver.approvalStatus === "rejected";
+    }
+    if (reviewPermDeleteBtn) {
+      const showPermDelete = driver.approvalStatus === "rejected" && !driver.blocked;
+      reviewPermDeleteBtn.hidden = !showPermDelete;
+      reviewPermDeleteBtn.style.display = showPermDelete ? "" : "none";
     }
     if (secondaryActionFeedback) {
       secondaryActionFeedback.hidden = true;
@@ -1018,6 +1137,8 @@
   appStatusTabs?.querySelectorAll(".admin-subtab-btn").forEach((tab) => {
     tab.addEventListener("click", () => {
       activeAppTab = tab.dataset.appTab || "pending";
+      appDeleteNotice = { type: "", text: "" };
+      renderAppDeleteBanner();
       appStatusTabs.querySelectorAll(".admin-subtab-btn").forEach((t) => {
         t.classList.toggle("is-active", t === tab);
       });
@@ -1061,6 +1182,11 @@
         secondaryActionFeedback.hidden = false;
       }
     }
+  });
+
+  reviewPermDeleteBtn?.addEventListener("click", () => {
+    if (!selectedApplicantId) return;
+    openPermDeleteModal(selectedApplicantId);
   });
 
   requestInfoBtn?.addEventListener("click", () => {
@@ -1120,6 +1246,7 @@
         if (pwInp) pwInp.placeholder = t("admin.passwordPh");
         if (btn) btn.textContent = t("admin.signInBtn");
       }
+      renderAppDeleteBanner();
       renderAllViews();
     });
   }

@@ -144,7 +144,7 @@
               <div class="wizard-step-tab is-active" data-tab-step="1" data-i18n="reg.tab1">1. Personal</div>
               <div class="wizard-step-tab" data-tab-step="2" data-i18n="reg.tab2">2. Vehicle</div>
               <div class="wizard-step-tab" data-tab-step="3" data-i18n="reg.tab3">3. Docs &amp; Area</div>
-              <div class="wizard-step-tab" data-tab-step="4" data-i18n="reg.tab4">4. Account</div>
+              <div class="wizard-step-tab" data-tab-step="4" data-i18n="reg.tab4">4. Confirm</div>
             </div>
           </div>
 
@@ -292,10 +292,10 @@
               </div>
             </div>
 
-            <!-- STEP 4: PASSWORD / ACCOUNT SETUP -->
+            <!-- STEP 4: CONFIRM & SUBMIT APPLICATION (PIN LOGIN COMPATIBLE) -->
             <div class="wizard-pane" data-pane="4">
-              <h2 data-i18n="reg.step4Title">Create Driver Account</h2>
-              <p class="wizard-pane-sub" data-i18n="reg.step4Sub">Set your driver password to check your approval status and go Available once approved.</p>
+              <h2 data-i18n="reg.step4Title">Confirm &amp; Submit Application</h2>
+              <p class="wizard-pane-sub" data-i18n="reg.step4Sub">Verify your contact number and accept the terms. After Admin approval, you will sign in using your Driver ID / NIC and set your 6-digit PIN.</p>
 
               <div class="form-grid">
                 <div class="form-field">
@@ -303,31 +303,25 @@
                   <input class="form-input" id="accountPhone" type="tel" data-i18n-placeholder="reg.phoneFromStep1Ph" placeholder="Phone number from Step 1" readonly style="background:var(--surface-muted);" />
                 </div>
 
-                <div class="form-field">
-                  <label for="accountPassword" data-i18n="reg.password">Password</label>
-                  <div class="password-wrap">
-                    <input class="form-input" id="accountPassword" type="password" data-i18n-placeholder="reg.passwordPh" placeholder="Create a password" required />
-                    <button type="button" class="password-toggle-btn" data-toggle-pw="accountPassword" data-i18n="reg.show">Show</button>
-                  </div>
-                </div>
-
-                <div class="form-field">
-                  <label for="accountConfirmPassword" data-i18n="reg.confirmPassword">Confirm Password</label>
-                  <div class="password-wrap">
-                    <input class="form-input" id="accountConfirmPassword" type="password" data-i18n-placeholder="reg.confirmPasswordPh" placeholder="Re-enter password" required />
-                    <button type="button" class="password-toggle-btn" data-toggle-pw="accountConfirmPassword" data-i18n="reg.show">Show</button>
-                  </div>
+                <div style="padding:14px 16px;border-radius:var(--radius-md);background:var(--surface-muted);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);" data-i18n-html="reg.pinAuthNoteHtml">
+                  <strong>🔐 Login Security:</strong> Your account uses <strong>Driver ID / NIC + a 6-digit PIN</strong>. Once Admin approves your application, you will set your private 6-digit PIN before going Available.
                 </div>
 
                 <label class="checkbox-row">
                   <input type="checkbox" id="termsAgreeCheck" checked />
                   <span data-i18n="reg.agreeTerms">I agree to the AtoZ TukGo Terms &amp; Conditions.</span>
                 </label>
+
+                <p
+                  id="regSubmitError"
+                  role="alert"
+                  style="display:none;margin:0;padding:12px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
+                ></p>
               </div>
 
               <div class="wizard-footer-actions">
                 <button type="button" class="btn btn-outline btn-lg" data-prev-step="3" data-i18n="reg.backArrow">← Back</button>
-                <button type="submit" class="btn btn-primary btn-lg" data-i18n="reg.submitBtn">Submit Registration</button>
+                <button type="submit" class="btn btn-primary btn-lg" id="submitRegBtn" data-i18n="reg.submitBtn">Submit Registration</button>
               </div>
             </div>
           </form>
