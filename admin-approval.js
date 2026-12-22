@@ -118,6 +118,7 @@
   const appTabApprovedCount = document.getElementById("appTabApprovedCount");
   const appTabRejectedCount = document.getElementById("appTabRejectedCount");
 
+  const reviewEmptyState = document.getElementById("reviewEmptyState");
   const reviewDetailsState = document.getElementById("reviewDetailsState");
   const approvalSuccessState = document.getElementById("approvalSuccessState");
   const approveDriverBtn = document.getElementById("approveDriverBtn");
@@ -421,6 +422,7 @@
       if (approvedTitle && res.driver) {
         approvedTitle.textContent = t("admin.approvedNamedTitle", { name: res.driver.name });
       }
+      if (reviewEmptyState) reviewEmptyState.hidden = true;
       reviewDetailsState.hidden = true;
       approvalSuccessState.hidden = false;
     }
@@ -913,7 +915,13 @@
     const revArea = document.getElementById("revArea");
     const revStatusBadge = document.getElementById("revStatusBadge");
 
+    const showingSuccess = Boolean(approvalSuccessState && !approvalSuccessState.hidden);
+
     if (!driver) {
+      if (!showingSuccess) {
+        if (reviewDetailsState) reviewDetailsState.hidden = true;
+        if (reviewEmptyState) reviewEmptyState.hidden = false;
+      }
       if (revPhoto) revPhoto.src = "assets/driver-nimal.jpg";
       if (revName) revName.textContent = t("admin.selectApplicant");
       if (revAppId) revAppId.textContent = "ID: —";
@@ -937,6 +945,11 @@
       }
       if (secondaryActionFeedback) secondaryActionFeedback.hidden = true;
       return;
+    }
+
+    if (!showingSuccess) {
+      if (reviewEmptyState) reviewEmptyState.hidden = true;
+      if (reviewDetailsState) reviewDetailsState.hidden = false;
     }
 
     if (revPhoto) revPhoto.src = driver.photoUrl || "assets/driver-nimal.jpg";
