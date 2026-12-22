@@ -281,7 +281,9 @@ function openDatabase(dbPath) {
   ensureColumn(db, "drivers", "pin_updated_at", "INTEGER");
 
   ensureAdminAccount(db);
-  seedIfEmpty(db);
+  if (process.env.ATOZ_SEED_DEMO === "1") {
+    seedIfEmpty(db);
+  }
   return db;
 }
 

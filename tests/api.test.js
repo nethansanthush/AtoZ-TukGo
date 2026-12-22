@@ -28,6 +28,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
   let nimalToken;
   let sunilToken;
   let adminToken;
+  let prevSeedDemoEnv;
 
   const testConfig = {
     ...baseConfig,
@@ -45,6 +46,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
   const sunilPin = "739104";
 
   before(async () => {
+    prevSeedDemoEnv = process.env.ATOZ_SEED_DEMO;
+    process.env.ATOZ_SEED_DEMO = "1";
     db = openDatabase(":memory:");
     db.prepare("UPDATE admins SET password_hash = ? WHERE lower(email) = ?").run(
       hashPassword(testAdminPassword),
@@ -132,6 +135,11 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
   });
 
   after(async () => {
+    if (prevSeedDemoEnv === undefined) {
+      delete process.env.ATOZ_SEED_DEMO;
+    } else {
+      process.env.ATOZ_SEED_DEMO = prevSeedDemoEnv;
+    }
     await new Promise((resolve) => server.close(resolve));
     db.close();
   });
@@ -925,6 +933,35 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     // 6. All existing seed drivers remain intact
     for (const seedId of ["nimal", "sunil", "kasun", "amal", "kavinda", "saman"]) {
       assert.ok(adminListAfter.data.drivers.some((d) => d.id === seedId));
+    }
+  });
+
+  it("18. Demo driver seeding only runs when ATOZ_SEED_DEMO === '1' and admin auth still works when drivers = 0", () => {
+    const savedSeed = process.env.ATOZ_SEED_DEMO;
+    try {
+      delete process.env.ATOZ_SEED_DEMO;
+      const emptyDb = openDatabase(":memory:");
+      const zeroCount = emptyDb.prepare("SELECT COUNT(*) AS count FROM drivers").get().count;
+      const adminCount = emptyDb.prepare("SELECT COUNT(*) AS count FROM admins").get().count;
+      assert.equal(zeroCount, 0);
+      assert.equal(adminCount, 1);
+      emptyDb.close();
+
+      process.env.ATOZ_SEED_DEMO = "0";
+      const offDb = openDatabase(":memory:");
+      assert.equal(offDb.prepare("SELECT COUNT(*) AS count FROM drivers").get().count, 0);
+      offDb.close();
+
+      process.env.ATOZ_SEED_DEMO = "1";
+      const seededDb = openDatabase(":memory:");
+      assert.equal(seededDb.prepare("SELECT COUNT(*) AS count FROM drivers").get().count, 6);
+      seededDb.close();
+    } finally {
+      if (savedSeed === undefined) {
+        delete process.env.ATOZ_SEED_DEMO;
+      } else {
+        process.env.ATOZ_SEED_DEMO = savedSeed;
+      }
     }
   });
 });
