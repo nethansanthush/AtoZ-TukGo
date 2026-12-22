@@ -667,7 +667,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
       vehicleColour: "Green",
       province: "Southern Province",
       district: "Galle District",
-      cityTown: "Galle",
+      dsDivision: "Galle Four Gravets",
+      town: "China Garden",
       nearbyAreas: true,
       agreeTerms: true,
       driverPhoto: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -693,6 +694,18 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     });
     assert.equal(mismatchedDistrict.status, 400);
 
+    const mismatchedDsDivision = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, dsDivision: "Negombo" },
+    });
+    assert.equal(mismatchedDsDivision.status, 400);
+
+    const mismatchedTown = await jsonFetch(baseUrl, "/api/drivers/register", {
+      method: "POST",
+      body: { ...validPayload, town: "Bambalapitiya" },
+    });
+    assert.equal(mismatchedTown.status, 400);
+
     // Invalid photo payload (non-image script/SVG rejected)
     const badPhoto = await jsonFetch(baseUrl, "/api/drivers/register", {
       method: "POST",
@@ -713,6 +726,10 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.equal(created.data.driver.availabilityStatus, "offline");
     assert.equal(created.data.driver.blocked, false);
     assert.equal(created.data.driver.hasPin, false);
+    assert.equal(created.data.driver.province, "Southern Province");
+    assert.equal(created.data.driver.district, "Galle District");
+    assert.equal(created.data.driver.dsDivision, "Galle Four Gravets");
+    assert.equal(created.data.driver.town, "China Garden");
 
     // Duplicate NIC, phone, or vehicle registration rejected (409)
     const dupNic = await jsonFetch(baseUrl, "/api/drivers/register", {
@@ -751,7 +768,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         vehicleColour: "Blue",
         province: "Central Province",
         district: "Kandy District",
-        cityTown: "Kandy",
+        dsDivision: "Kandy Four Gravets & Gangawata Korale",
+        town: "Ampitiya North",
         nearbyAreas: true,
         agreeTerms: true,
       },
@@ -780,7 +798,11 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.ok(found);
     assert.equal(found.approvalStatus, "pending");
     assert.equal(found.availabilityStatus, "offline");
-    assert.equal(found.area, "Kandy, Kandy");
+    assert.equal(found.area, "Ampitiya North, Kandy");
+    assert.equal(found.province, "Central Province");
+    assert.equal(found.district, "Kandy District");
+    assert.equal(found.dsDivision, "Kandy Four Gravets & Gangawata Korale");
+    assert.equal(found.town, "Ampitiya North");
 
     // Admin approves -> remains OFFLINE and still requires 6-digit PIN setup before login
     const approved = await jsonFetch(baseUrl, `/api/admin/drivers/${newDriverId}/approve`, {
@@ -840,7 +862,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         vehicleColour: "Black",
         province: "Western Province",
         district: "Gampaha District",
-        cityTown: "Negombo",
+        dsDivision: "Negombo",
+        town: "Dalupotha",
         nearbyAreas: true,
         agreeTerms: true,
       },
@@ -980,7 +1003,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
           vehicleColour: "Green",
           province: "Western Province",
           district: "Colombo District",
-          cityTown: "Colombo 05",
+          dsDivision: "Thimbirigasyaya",
+          town: "Bambalapitiya",
           nearbyAreas: true,
           agreeTerms: true,
         },
@@ -1149,7 +1173,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         vehicleColour: "Green",
         province: "Western Province",
         district: "Colombo District",
-        cityTown: "Colombo 04",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
         nearbyAreas: true,
         agreeTerms: true,
       },
@@ -1297,5 +1322,365 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
 
     // Cleanup test driver
     db.prepare("DELETE FROM drivers WHERE id = ?").run(driverId);
+  });
+
+  it("21. Structured location hierarchy preserves NULL on existing drivers and allows explicit Admin assignment only", async () => {
+    // Existing seeded driver keeps NULL structured fields without auto-guessing from area
+    const adminDriversBefore = await jsonFetch(baseUrl, "/api/admin/drivers", { token: adminToken });
+    assert.equal(adminDriversBefore.status, 200);
+    const nimal = adminDriversBefore.data.drivers.find((d) => d.id === "nimal");
+    assert.ok(nimal);
+    assert.equal(nimal.area, "Colombo 07");
+    assert.equal(nimal.province, null);
+    assert.equal(nimal.district, null);
+    assert.equal(nimal.dsDivision, null);
+    assert.equal(nimal.town, null);
+
+    // Existing NULL structured location driver can still log in and publish GPS normally
+    const loginRes = await jsonFetch(baseUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "198812345678", pin: nimalPin },
+    });
+    assert.equal(loginRes.status, 200);
+    const driverToken = loginRes.data.token;
+    assert.equal(loginRes.data.driver.province, null);
+
+    // Unauthenticated & Driver-role requests to Admin location assignment are rejected (401 / 403)
+    const unauthAssign = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/location", {
+      method: "POST",
+      body: {
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+      },
+    });
+    assert.equal(unauthAssign.status, 401);
+
+    const driverAssign = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/location", {
+      method: "POST",
+      token: driverToken,
+      body: {
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+      },
+    });
+    assert.equal(driverAssign.status, 403);
+
+    // Invalid hierarchy is rejected (400)
+    const invalidLoc = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/location", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Negombo",
+        town: "Dalupotha",
+      },
+    });
+    assert.equal(invalidLoc.status, 400);
+
+    // Valid Admin assignment updates ONLY the 4 structured fields, preserving area and status
+    const validAssign = await jsonFetch(baseUrl, "/api/admin/drivers/nimal/location", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+      },
+    });
+    assert.equal(validAssign.status, 200);
+    assert.equal(validAssign.data.ok, true);
+    assert.equal(validAssign.data.driver.province, "Western Province");
+    assert.equal(validAssign.data.driver.district, "Colombo District");
+    assert.equal(validAssign.data.driver.dsDivision, "Thimbirigasyaya");
+    assert.equal(validAssign.data.driver.town, "Bambalapitiya");
+    assert.equal(validAssign.data.driver.area, "Colombo 07");
+    assert.equal(validAssign.data.driver.approvalStatus, nimal.approvalStatus);
+    assert.equal(validAssign.data.driver.blocked, nimal.blocked);
+
+    // Restore NULL on nimal for cleanliness
+    db.prepare(
+      "UPDATE drivers SET province = NULL, district = NULL, ds_division = NULL, town = NULL WHERE id = 'nimal'"
+    ).run();
+  });
+
+  it("22. First-time PIN setup & Forgot PIN edge cases: expiry, attempt exhaustion, ID-switch lockout, purpose separation, rejected/pending/blocked, and admin_reset preservation", async () => {
+    const http = require("node:http");
+    const isoDb = openDatabase(":memory:");
+    isoDb.prepare("UPDATE admins SET password_hash = ? WHERE lower(email) = ?").run(
+      hashPassword(testAdminPassword),
+      testAdminEmail
+    );
+    const sent = [];
+    const isoApp = createApp({
+      db: isoDb,
+      config: {
+        ...testConfig,
+        DRIVER_ID_MAX_ATTEMPTS: 5,
+        PIN_CHALLENGE_TTL_MS: 5000,
+        PIN_CHALLENGE_MAX_ATTEMPTS: 3,
+      },
+      sendOtp: async (payload) => {
+        sent.push(payload);
+      },
+    });
+    const isoServer = http.createServer(isoApp);
+    await new Promise((resolve) => isoServer.listen(0, "127.0.0.1", resolve));
+    const isoUrl = `http://127.0.0.1:${isoServer.address().port}`;
+
+    const isoAdminLogin = await jsonFetch(isoUrl, "/api/auth/admin/login", {
+      method: "POST",
+      body: { email: testAdminEmail, password: testAdminPassword },
+    });
+    assert.equal(isoAdminLogin.status, 200);
+    const isoAdminToken = isoAdminLogin.data.token;
+
+    // 1. Rejected driver rejected on login, challenge, and pin setup
+    await jsonFetch(isoUrl, "/api/admin/drivers/kasun/reject", {
+      method: "POST",
+      token: isoAdminToken,
+    });
+    const rejLogin = await jsonFetch(isoUrl, "/api/auth/driver/login", {
+      method: "POST",
+      body: { idNumber: "ATG-000112", pin: "123456" },
+    });
+    assert.equal(rejLogin.status, 403);
+    assert.equal(rejLogin.data.code, "DRIVER_REJECTED");
+
+    const rejChal = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000112" },
+    });
+    assert.equal(rejChal.status, 403);
+    assert.equal(rejChal.data.code, "DRIVER_REJECTED");
+
+    const rejSetup = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: { idNumber: "ATG-000112", verificationCode: "123456", pin: "654321", confirmPin: "654321" },
+    });
+    assert.equal(rejSetup.status, 403);
+    assert.equal(rejSetup.data.code, "DRIVER_REJECTED");
+
+    // 2. Invalid Driver ID/NIC rejected on login, challenge, and pin setup
+    assert.equal(
+      (
+        await jsonFetch(isoUrl, "/api/auth/driver/login", {
+          method: "POST",
+          body: { idNumber: "UNKNOWN-ID", pin: "123456" },
+        })
+      ).status,
+      401
+    );
+    assert.equal(
+      (
+        await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+          method: "POST",
+          body: { idNumber: "UNKNOWN-ID" },
+        })
+      ).status,
+      401
+    );
+    assert.equal(
+      (
+        await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+          method: "POST",
+          body: { idNumber: "UNKNOWN-ID", verificationCode: "123456", pin: "654321", confirmPin: "654321" },
+        })
+      ).status,
+      401
+    );
+
+    // 3. Purpose separation: driver without PIN cannot call Forgot PIN (purpose=reset)
+    const resetBeforeSetup = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", purpose: "reset" },
+    });
+    assert.equal(resetBeforeSetup.status, 400);
+
+    // 4. Expired challenge is rejected even with valid code
+    const setupChal1 = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", purpose: "setup" },
+    });
+    assert.equal(setupChal1.status, 200);
+    const expiredCode = sent[0].code;
+    isoDb
+      .prepare("UPDATE driver_pin_challenges SET expires_at = ? WHERE driver_id = 'nimal' AND used_at IS NULL")
+      .run(Date.now() - 1000);
+    const expiredAttempt = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000124",
+        verificationCode: expiredCode,
+        pin: "445566",
+        confirmPin: "445566",
+        purpose: "setup",
+      },
+    });
+    assert.equal(expiredAttempt.status, 401);
+
+    // 5. Challenge attempt exhaustion + identifier switching lockout (App ID <-> NIC shares lockout)
+    const setupChal2 = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", purpose: "setup" },
+    });
+    assert.equal(setupChal2.status, 200);
+    const freshCode = sent[1].code;
+    // 3 bad guesses exhaust challenge (max attempts = 3 in this isolated server)
+    for (let i = 0; i < 3; i += 1) {
+      const bad = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+        method: "POST",
+        body: {
+          idNumber: i % 2 === 0 ? "ATG-000124" : "198812345678",
+          verificationCode: "000001",
+          pin: "445566",
+          confirmPin: "445566",
+          purpose: "setup",
+        },
+      });
+      assert.equal(bad.status, 401);
+    }
+    // Even knowing the real code after 3 bad attempts is now rejected (exhausted)
+    const afterExhaust = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000124",
+        verificationCode: freshCode,
+        pin: "445566",
+        confirmPin: "445566",
+        purpose: "setup",
+      },
+    });
+    assert.equal(afterExhaust.status, 401);
+
+    // Switching to NIC on the 5th cumulative failure triggers 429 lockout
+    const lockedByIdSwitch = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "198812345678",
+        verificationCode: freshCode,
+        pin: "445566",
+        confirmPin: "445566",
+        purpose: "setup",
+      },
+    });
+    assert.equal(lockedByIdSwitch.status, 429);
+
+    // 6. Complete setup & Forgot PIN end-to-end on Sunil (ATG-000119)
+    const sunilChal = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000119", purpose: "setup" },
+    });
+    assert.equal(sunilChal.status, 200);
+    const sunilSetup = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000119",
+        verificationCode: sent[2].code,
+        pin: "112233",
+        confirmPin: "112233",
+        purpose: "setup",
+      },
+    });
+    assert.equal(sunilSetup.status, 200);
+
+    // Now Sunil has a PIN -> purpose='setup' MUST be rejected (400)
+    const dupSetupChal = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000119", purpose: "setup" },
+    });
+    assert.equal(dupSetupChal.status, 400);
+
+    // Sunil uses Forgot PIN (purpose='reset') -> receives reset OTP -> resets PIN to 998877
+    const forgotChal = await jsonFetch(isoUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000119", purpose: "reset" },
+    });
+    assert.equal(forgotChal.status, 200);
+    const resetPinRes = await jsonFetch(isoUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000119",
+        verificationCode: sent[3].code,
+        pin: "998877",
+        confirmPin: "998877",
+        purpose: "reset",
+      },
+    });
+    assert.equal(resetPinRes.status, 200);
+    assert.ok(resetPinRes.data.token);
+
+    // Old PIN rejected, new PIN logs in
+    assert.equal(
+      (
+        await jsonFetch(isoUrl, "/api/auth/driver/login", {
+          method: "POST",
+          body: { idNumber: "ATG-000119", pin: "112233" },
+        })
+      ).status,
+      401
+    );
+    assert.equal(
+      (
+        await jsonFetch(isoUrl, "/api/auth/driver/login", {
+          method: "POST",
+          body: { idNumber: "ATG-000119", pin: "998877" },
+        })
+      ).status,
+      200
+    );
+
+    await new Promise((resolve) => isoServer.close(resolve));
+    isoDb.close();
+
+    // 7. Without SMS webhook, requesting /pin/challenge must NOT clobber an active Admin reset-pin code
+    const noSmsDb = openDatabase(":memory:");
+    noSmsDb.prepare("UPDATE admins SET password_hash = ? WHERE lower(email) = ?").run(
+      hashPassword(testAdminPassword),
+      testAdminEmail
+    );
+    const noSmsServer = http.createServer(createApp({ db: noSmsDb, config: testConfig }));
+    await new Promise((resolve) => noSmsServer.listen(0, "127.0.0.1", resolve));
+    const noSmsUrl = `http://127.0.0.1:${noSmsServer.address().port}`;
+    const noSmsAdmin = await jsonFetch(noSmsUrl, "/api/auth/admin/login", {
+      method: "POST",
+      body: { email: testAdminEmail, password: testAdminPassword },
+    });
+    const adminCodeRes = await jsonFetch(noSmsUrl, "/api/admin/drivers/nimal/reset-pin", {
+      method: "POST",
+      token: noSmsAdmin.data.token,
+    });
+    assert.equal(adminCodeRes.status, 200);
+    const adminCode = adminCodeRes.data.resetChallenge.verificationCode;
+
+    // Driver clicks Request Code -> returns selfVerifyAllowed:false AND keeps adminCode active
+    const chalNoSms = await jsonFetch(noSmsUrl, "/api/auth/driver/pin/challenge", {
+      method: "POST",
+      body: { idNumber: "ATG-000124", purpose: "setup" },
+    });
+    assert.equal(chalNoSms.status, 200);
+    assert.equal(chalNoSms.data.selfVerifyAllowed, false);
+
+    // Admin code still works for PIN setup
+    const setupWithAdminCode = await jsonFetch(noSmsUrl, "/api/auth/driver/pin/setup", {
+      method: "POST",
+      body: {
+        idNumber: "ATG-000124",
+        verificationCode: adminCode,
+        pin: "776655",
+        confirmPin: "776655",
+        purpose: "setup",
+      },
+    });
+    assert.equal(setupWithAdminCode.status, 200);
+    assert.ok(setupWithAdminCode.data.token);
+
+    await new Promise((resolve) => noSmsServer.close(resolve));
+    noSmsDb.close();
   });
 });

@@ -661,8 +661,9 @@
     }
 
     try {
+      const purpose = currentPinMode === "reset" ? "reset" : "setup";
       const payload = useOtp
-        ? { idNumber, verificationCode, pin, confirmPin }
+        ? { idNumber, verificationCode, pin, confirmPin, purpose }
         : {
             idNumber,
             verificationMethod: "registered_details",
@@ -671,6 +672,7 @@
             vehicleReg,
             pin,
             confirmPin,
+            purpose,
           };
 
       const resp = await apiRequest("/api/auth/driver/pin/setup", {
@@ -696,6 +698,9 @@
         showLoginGate("", resp.message || t("dash.pinSetSuccess"));
       }
     } catch (err) {
+      if (err.data && err.data.code === "OTP_REQUIRED" && currentVerifyMethod !== "otp") {
+        applyVerifyMethodUI("otp");
+      }
       if (pinSetupError) {
         pinSetupError.textContent = err.message || t("dash.errPinSave");
         pinSetupError.style.display = "block";

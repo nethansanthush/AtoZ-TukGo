@@ -17,6 +17,7 @@ const {
   maskPhoneNumber,
 } = require("./auth");
 const { validateCoordinates, haversineMeters } = require("./geo");
+const { validateLocationHierarchy } = require("../sl-locations");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -32,24 +33,6 @@ const MIME_TYPES = {
 
 const BLOCKED_STATIC_PREFIXES = ["/server/", "/data/", "/tests/", "/docs/", "/.git/"];
 const BLOCKED_STATIC_FILES = new Set(["/package.json", "/package-lock.json", "/proto-state.js.bak"]);
-
-const SRI_LANKA_PROVINCE_DISTRICTS = {
-  "Western Province": ["Colombo District", "Gampaha District", "Kalutara District"],
-  "Central Province": ["Kandy District", "Matale District", "Nuwara Eliya District"],
-  "Southern Province": ["Galle District", "Matara District", "Hambantota District"],
-  "Northern Province": [
-    "Jaffna District",
-    "Kilinochchi District",
-    "Mannar District",
-    "Mullaitivu District",
-    "Vavuniya District",
-  ],
-  "Eastern Province": ["Batticaloa District", "Ampara District", "Trincomalee District"],
-  "North Western Province": ["Kurunegala District", "Puttalam District"],
-  "North Central Province": ["Anuradhapura District", "Polonnaruwa District"],
-  "Uva Province": ["Badulla District", "Monaragala District"],
-  "Sabaragamuwa Province": ["Ratnapura District", "Kegalle District"],
-};
 
 const MAX_PHOTO_DECODED_BYTES = 350 * 1024;
 const ALLOWED_IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i;
@@ -179,6 +162,10 @@ function toDriverSelfDto(row) {
     model: row.model,
     colour: row.colour,
     area: row.area,
+    province: row.province || null,
+    district: row.district || null,
+    dsDivision: row.ds_division || null,
+    town: row.town || null,
     rating: row.rating,
     photoUrl: row.photo_url,
     approvalStatus: row.approval_status,
@@ -361,15 +348,23 @@ function createApp({ db, config, sendOtp = null }) {
     }
   }
 
-  function clearAuthFailures(ip, normId) {
+  function clearAuthFailures(ip, ...keys) {
     driverIpFailures.delete(ip);
-    if (normId) driverIdFailures.delete(normId);
+    for (const k of keys) {
+      if (k) driverIdFailures.delete(k);
+    }
   }
 
   function createStoredPinChallenge(driverId, purpose, now) {
-    db.prepare(
-      "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
-    ).run(now, driverId);
+    if (purpose === "admin_reset") {
+      db.prepare(
+        "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
+      ).run(now, driverId);
+    } else {
+      db.prepare(
+        "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL AND purpose != 'admin_reset'"
+      ).run(now, driverId);
+    }
     const code = String(crypto.randomInt(100000, 1000000));
     const challengeId = `pch_${crypto.randomUUID().slice(0, 10)}`;
     const codeHash = hashPassword(code);
@@ -517,6 +512,16 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
+        const driverLockKey = `drv:${driver.id}`;
+        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        if (driverLockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many failed PIN attempts for this account. Please wait and try again.",
+            retryAfterSeconds: driverLockState.retryAfterSeconds,
+          });
+          return;
+        }
+
         if (driver.approval_status === "pending") {
           sendJson(res, 403, {
             error: "Your driver application is still pending Admin approval.",
@@ -540,6 +545,7 @@ function createApp({ db, config, sendOtp = null }) {
 
         if (driver.blocked) {
           recordAuthFailure(clientIp, normId, now);
+          recordAuthFailure(clientIp, driverLockKey, now);
           sendJson(res, 403, {
             error: "Your Driver Account is Blocked. Please contact Admin.",
             code: "DRIVER_BLOCKED",
@@ -561,11 +567,12 @@ function createApp({ db, config, sendOtp = null }) {
 
         if (!verifyPassword(body.pin, driver.pin_hash)) {
           recordAuthFailure(clientIp, normId, now);
+          recordAuthFailure(clientIp, driverLockKey, now);
           sendJson(res, 401, { error: "Invalid Driver ID/NIC or PIN." });
           return;
         }
 
-        clearAuthFailures(clientIp, normId);
+        clearAuthFailures(clientIp, normId, driverLockKey);
 
         // Approved + Unblocked driver always starts OFFLINE after login
         db.prepare(
@@ -638,6 +645,11 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
+        if (driver.approval_status !== "approved") {
+          sendJson(res, 403, { error: "Driver account is not eligible for PIN verification." });
+          return;
+        }
+
         if (driver.blocked) {
           sendJson(res, 403, {
             error: "Your Driver Account is Blocked. Please contact Admin.",
@@ -646,8 +658,44 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
+        const driverLockKey = `drv:${driver.id}`;
+        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        if (driverLockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many verification attempts. Please wait and try again.",
+            retryAfterSeconds: driverLockState.retryAfterSeconds,
+          });
+          return;
+        }
+
         const purpose = body.purpose === "reset" ? "reset" : "setup";
+        const pendingAdminReset = hasPendingAdminResetChallenge(driver.id, now);
+        if (purpose === "setup" && driver.pin_hash) {
+          sendJson(res, 400, {
+            error: "A 6-digit PIN is already set for this account. Please use Forgot PIN.",
+          });
+          return;
+        }
+        if (purpose === "reset" && !driver.pin_hash && !pendingAdminReset) {
+          sendJson(res, 400, {
+            error: "No PIN is set yet for this account. Please use Set Your 6-Digit PIN.",
+          });
+          return;
+        }
+
         const maskedPhone = maskPhoneNumber(driver.phone);
+        if (!isSmsOtpConfigured() && pendingAdminReset) {
+          sendJson(res, 200, {
+            ok: true,
+            maskedPhone,
+            smsDelivered: false,
+            selfVerifyAllowed: false,
+            expiresInSeconds: Math.round(pinChallengeTtlMs / 1000),
+            message: `An Admin verification code is already active for phone ${maskedPhone}. Enter that 6-digit code below.`,
+          });
+          return;
+        }
+
         const { code } = createStoredPinChallenge(driver.id, purpose, now);
         const smsDelivered = await dispatchPinChallengeOtp({
           driver,
@@ -659,7 +707,7 @@ function createApp({ db, config, sendOtp = null }) {
         const selfVerifyAllowed =
           !driver.pin_hash &&
           !isSmsOtpConfigured() &&
-          !hasPendingAdminResetChallenge(driver.id, now);
+          !pendingAdminReset;
 
         sendJson(res, 200, {
           ok: true,
@@ -670,7 +718,7 @@ function createApp({ db, config, sendOtp = null }) {
           message: smsDelivered
             ? `OTP sent to ${maskedPhone}`
             : selfVerifyAllowed
-              ? `SMS is not configured. Verify your registered phone (${maskedPhone}), NIC, and vehicle number below, or obtain a 6-digit code from Admin.`
+              ? `SMS is not configured. Verify using your registered details (phone ${maskedPhone}, NIC, and vehicle number), or obtain a 6-digit code from Admin.`
               : `Verification needed for phone ${maskedPhone}. Contact AtoZ TukGo Admin to obtain your single-use setup/reset code.`,
         });
         return;
@@ -756,10 +804,37 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
+        const driverLockKey = `drv:${driver.id}`;
+        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        if (driverLockState.locked) {
+          sendJson(res, 429, {
+            error: "Too many failed attempts for this account. Please wait and try again.",
+            retryAfterSeconds: driverLockState.retryAfterSeconds,
+          });
+          return;
+        }
+
+        const reqPurpose =
+          body.purpose === "reset" ? "reset" : body.purpose === "setup" ? "setup" : "";
+        if (reqPurpose === "setup" && driver.pin_hash) {
+          sendJson(res, 400, {
+            error: "A 6-digit PIN is already set for this account. Please use Forgot PIN.",
+            code: "OTP_REQUIRED",
+          });
+          return;
+        }
+        if (reqPurpose === "reset" && !driver.pin_hash && !hasPendingAdminResetChallenge(driver.id, now)) {
+          sendJson(res, 400, {
+            error: "No PIN is set yet for this account. Please complete First-Time PIN Setup.",
+          });
+          return;
+        }
+
         const canUseOwnershipFallback =
           !driver.pin_hash &&
           !isSmsOtpConfigured() &&
-          !hasPendingAdminResetChallenge(driver.id, now);
+          !hasPendingAdminResetChallenge(driver.id, now) &&
+          reqPurpose !== "reset";
 
         if (rawCode) {
           const codeCheck = validateSixDigitPin(rawCode);
@@ -768,13 +843,14 @@ function createApp({ db, config, sendOtp = null }) {
             return;
           }
 
+          const allowedPurposes = driver.pin_hash ? ["reset", "admin_reset"] : ["setup", "admin_reset"];
           const challenge = db
             .prepare(
               `SELECT * FROM driver_pin_challenges
-               WHERE driver_id = ? AND used_at IS NULL
+               WHERE driver_id = ? AND used_at IS NULL AND purpose IN (?, ?)
                ORDER BY created_at DESC LIMIT 1`
             )
-            .get(driver.id);
+            .get(driver.id, allowedPurposes[0], allowedPurposes[1]);
 
           if (
             !challenge ||
@@ -783,15 +859,19 @@ function createApp({ db, config, sendOtp = null }) {
           ) {
             verifyPassword(rawCode, dummyHash);
             recordAuthFailure(clientIp, normId, now);
+            recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, { error: "Invalid or expired verification code." });
             return;
           }
 
           if (!verifyPassword(rawCode, challenge.code_hash)) {
-            db.prepare("UPDATE driver_pin_challenges SET attempts = attempts + 1 WHERE id = ?").run(
-              challenge.id
-            );
+            const nextAttempts = Number(challenge.attempts || 0) + 1;
+            const exhaustTs = nextAttempts >= pinChallengeMaxAttempts ? now : null;
+            db.prepare(
+              "UPDATE driver_pin_challenges SET attempts = ?, used_at = COALESCE(?, used_at) WHERE id = ?"
+            ).run(nextAttempts, exhaustTs, challenge.id);
             recordAuthFailure(clientIp, normId, now);
+            recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, { error: "Invalid or expired verification code." });
             return;
           }
@@ -825,13 +905,17 @@ function createApp({ db, config, sendOtp = null }) {
           if (!detailsMatch) {
             verifyPassword("000000", dummyHash);
             recordAuthFailure(clientIp, normId, now);
+            recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, {
               error: "Verification details did not match this driver account.",
             });
             return;
           }
         } else {
-          sendJson(res, 400, { error: "Verification code must be 6 digits." });
+          sendJson(res, 400, {
+            error: "Verification code must be 6 digits.",
+            code: "OTP_REQUIRED",
+          });
           return;
         }
 
@@ -839,8 +923,11 @@ function createApp({ db, config, sendOtp = null }) {
         db.prepare(
           "UPDATE drivers SET pin_hash = ?, pin_updated_at = ?, availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
         ).run(newPinHash, now, now, driver.id);
+        db.prepare(
+          "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
+        ).run(now, driver.id);
 
-        clearAuthFailures(clientIp, normId);
+        clearAuthFailures(clientIp, normId, driverLockKey);
 
         const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
         const token = signToken(
@@ -1248,8 +1335,19 @@ function createApp({ db, config, sendOtp = null }) {
           typeof body.vehicleColour === "string" ? body.vehicleColour.trim().replace(/\s+/g, " ") : "";
         const province = typeof body.province === "string" ? body.province.trim() : "";
         const district = typeof body.district === "string" ? body.district.trim() : "";
-        const cityTown =
-          typeof body.cityTown === "string" ? body.cityTown.trim().replace(/\s+/g, " ") : "";
+        const dsDivision =
+          typeof body.dsDivision === "string"
+            ? body.dsDivision.trim()
+            : typeof body.ds_division === "string"
+              ? body.ds_division.trim()
+              : "";
+        const townInput =
+          typeof body.town === "string"
+            ? body.town
+            : typeof body.cityTown === "string"
+              ? body.cityTown
+              : "";
+        const town = townInput.trim().replace(/\s+/g, " ");
 
         if (fullName.length < 2 || fullName.length > 120) {
           sendJson(res, 400, { error: "Full Name is required (2–120 characters)." });
@@ -1289,19 +1387,17 @@ function createApp({ db, config, sendOtp = null }) {
           sendJson(res, 400, { error: "Vehicle Colour is required." });
           return;
         }
-        const validDistricts = SRI_LANKA_PROVINCE_DISTRICTS[province];
-        if (!Array.isArray(validDistricts)) {
-          sendJson(res, 400, { error: "Please select a valid Sri Lankan Province." });
+        const locCheck = validateLocationHierarchy({
+          province,
+          district,
+          dsDivision,
+          town,
+        });
+        if (!locCheck.valid) {
+          sendJson(res, 400, { error: locCheck.error });
           return;
         }
-        if (!validDistricts.includes(district)) {
-          sendJson(res, 400, { error: "Selected District does not belong to the chosen Province." });
-          return;
-        }
-        if (cityTown.length < 2 || cityTown.length > 80) {
-          sendJson(res, 400, { error: "City / Town is required." });
-          return;
-        }
+        const loc = locCheck.normalized;
         if (body.agreeTerms !== true) {
           sendJson(res, 400, { error: "You must agree to the AtoZ TukGo Terms & Conditions." });
           return;
@@ -1348,8 +1444,8 @@ function createApp({ db, config, sendOtp = null }) {
         const serviceName = `${firstName} Tuk Service`;
         const normalizedNicStored = normNic;
         const normalizedRegStored = vehicleRegRaw.toUpperCase();
-        const districtShort = district.replace(/\s+District$/i, "");
-        const areaDisplay = `${cityTown}, ${districtShort}`;
+        const districtShort = loc.district.replace(/\s+District$/i, "");
+        const areaDisplay = `${loc.town}, ${districtShort}`;
         const photoUrl = driverPhotoCheck.dataUrl || "assets/driver-nimal.jpg";
         const placeholderHash = hashPassword(crypto.randomBytes(24).toString("hex"));
 
@@ -1360,14 +1456,14 @@ function createApp({ db, config, sendOtp = null }) {
           INSERT INTO drivers (
             id, app_id, first_name, name, service_name, phone, whatsapp, nic, password_hash,
             pin_hash, pin_updated_at,
-            vehicle_type, reg_no, model, colour, area, rating, photo_url,
+            vehicle_type, reg_no, model, colour, area, province, district, ds_division, town, rating, photo_url,
             approval_status, availability_status, blocked, block_reason, blocked_date,
             payment_status, due_date, latest_latitude, latest_longitude, latest_accuracy,
             latest_location_at, created_at, updated_at
           ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?, ?,
             NULL, NULL,
-            ?, ?, ?, ?, ?, 4.8, ?,
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.8, ?,
             'pending', 'offline', 0, '', '',
             'paid', '25 December 2026', NULL, NULL, NULL,
             NULL, ?, ?
@@ -1387,6 +1483,10 @@ function createApp({ db, config, sendOtp = null }) {
           vehicleModel,
           vehicleColour,
           areaDisplay,
+          loc.province,
+          loc.district,
+          loc.dsDivision,
+          loc.town,
           photoUrl,
           now,
           now
@@ -1613,6 +1713,65 @@ function createApp({ db, config, sendOtp = null }) {
           deletedId: driver.id,
           appId: driver.app_id,
           message: "Approved driver permanently deleted.",
+        });
+        return;
+      }
+
+      const adminLocationMatch = pathname.match(/^\/api\/admin\/drivers\/([^/]+)\/location$/);
+      if (method === "POST" && adminLocationMatch) {
+        const auth = authenticate(req, "admin");
+        if (!auth.ok) {
+          sendJson(res, auth.status, { error: auth.error });
+          return;
+        }
+        const driverId = decodeURIComponent(adminLocationMatch[1]);
+        const driver = db.prepare("SELECT id FROM drivers WHERE id = ?").get(driverId);
+        if (!driver) {
+          sendJson(res, 404, { error: "Driver not found." });
+          return;
+        }
+
+        const body = await readJsonBody(req);
+        const province = typeof body.province === "string" ? body.province.trim() : "";
+        const district = typeof body.district === "string" ? body.district.trim() : "";
+        const dsDivision =
+          typeof body.dsDivision === "string"
+            ? body.dsDivision.trim()
+            : typeof body.ds_division === "string"
+              ? body.ds_division.trim()
+              : "";
+        const town = typeof body.town === "string" ? body.town.trim() : "";
+
+        const locCheck = validateLocationHierarchy({
+          province,
+          district,
+          dsDivision,
+          town,
+        });
+        if (!locCheck.valid) {
+          sendJson(res, 400, { error: locCheck.error });
+          return;
+        }
+        const loc = locCheck.normalized;
+
+        const now = Date.now();
+        db.prepare(
+          `UPDATE drivers
+             SET province = ?, district = ?, ds_division = ?, town = ?, updated_at = ?
+           WHERE id = ?`
+        ).run(
+          loc.province,
+          loc.district,
+          loc.dsDivision,
+          loc.town,
+          now,
+          driverId
+        );
+
+        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+        sendJson(res, 200, {
+          ok: true,
+          driver: toAdminDriverDto(updated, now, config.gpsMaxAgeMs),
         });
         return;
       }
