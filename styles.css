@@ -1957,3 +1957,71 @@ button {
   gap: 10px;
   margin-top: 18px;
 }
+
+
+/* =========================================================
+   REAL LEAFLET + OPENSTREETMAP SUPPORT ON HOMEPAGE FIND TUK
+   ========================================================= */
+.map-canvas-wrap .leaflet-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background-color: #E2ECE9;
+  font-family: inherit;
+}
+
+.map-canvas-wrap .map-top-overlays {
+  z-index: 450;
+  left: 54px;
+}
+
+.map-recenter-btn {
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: 0.8125rem;
+  box-shadow: var(--shadow-md);
+}
+
+.atoz-leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.atoz-leaflet-popup .leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  padding: 2px;
+  box-shadow: var(--shadow-lg);
+}
+
+.atoz-leaflet-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  font-family: inherit;
+  min-width: 190px;
+}
+
+.tuk-popup-card strong {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 800;
+  color: var(--black);
+  margin-bottom: 4px;
+}
+
+.tuk-popup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--slate-600);
+  margin-bottom: 10px;
+}
+
+.tuk-popup-card .btn {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 0.84375rem;
+  color: var(--white);
+}

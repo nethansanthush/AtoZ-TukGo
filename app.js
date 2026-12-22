@@ -6,103 +6,47 @@
 (() => {
   "use strict";
 
-  const DRIVERS = {
-    nimal: {
-      id: "nimal",
-      shortName: "Nimal",
-      name: "Nimal Tuk Service",
-      distance: "300 m away",
-      rating: "4.8",
-      vehicle: "Bajaj RE • Verified",
-      phoneSample: "+94 77 412 •••1",
-      areas: {
-        colombo: "Colombo 07",
-        kandy: "Kandy Town",
-        galle: "Galle Fort",
-        negombo: "Negombo Beach",
-      },
-    },
-    sunil: {
-      id: "sunil",
-      shortName: "Sunil",
-      name: "Sunil Tuk Service",
-      distance: "550 m away",
-      rating: "4.7",
-      vehicle: "Piaggio Ape • Verified",
-      phoneSample: "+94 71 835 •••4",
-      areas: {
-        colombo: "Colombo 03",
-        kandy: "Peradeniya Rd",
-        galle: "Unawatuna Jct",
-        negombo: "Lewis Place",
-      },
-    },
-    kasun: {
-      id: "kasun",
-      shortName: "Kasun",
-      name: "Kasun Tuk Service",
-      distance: "900 m away",
-      rating: "4.9",
-      vehicle: "Bajaj RE 4S • Verified",
-      phoneSample: "+94 76 290 •••9",
-      areas: {
-        colombo: "Colombo 05",
-        kandy: "Kandy Lake",
-        galle: "Karapitiya Rd",
-        negombo: "Kochchikade",
-      },
-    },
-  };
+  const SRI_LANKA_CENTER = [7.8731, 80.7718];
+  const SRI_LANKA_OVERVIEW_ZOOM = 7;
+  const CUSTOMER_FOCUS_ZOOM = 15;
+  const POLL_INTERVAL_MS = 10000;
 
-  const CITIES = {
-    colombo: {
-      label: "Colombo 07 • Active",
-      dotX: 24,
-      dotY: 108,
-      park: "Viharamahadevi Park",
-      lake: "Beira Lake",
-      roadWest: "Galle Road (A2)",
-      roadMain: "Dharmapala Mawatha",
-      roadNorth: "Sir James Peiris Mw",
-      roadSouth: "Ananda Coomaraswamy Mw",
-    },
-    kandy: {
-      label: "Kandy City • Active",
-      dotX: 54,
-      dotY: 95,
-      park: "Udawattakele Reserve",
-      lake: "Kandy Lake",
-      roadWest: "Peradeniya Road (A1)",
-      roadMain: "Dalada Veediya",
-      roadNorth: "Sangaraja Mawatha",
-      roadSouth: "William Gopallawa Mw",
-    },
-    galle: {
-      label: "Galle Fort • Active",
-      dotX: 40,
-      dotY: 145,
-      park: "Galle Fort Ramparts",
-      lake: "Galle Harbour",
-      roadWest: "Matara Road (A2)",
-      roadMain: "Wakwella Road",
-      roadNorth: "Church Street",
-      roadSouth: "Lighthouse Street",
-    },
-    negombo: {
-      label: "Negombo • Active",
-      dotX: 23,
-      dotY: 94,
-      park: "Negombo Beach Park",
-      lake: "Negombo Lagoon",
-      roadWest: "Lewis Place",
-      roadMain: "Colombo Road (A3)",
-      roadNorth: "Porutota Road",
-      roadSouth: "Main Street",
-    },
-  };
+  let homeHasCoords = false;
+  let homeCustomerLat = null;
+  let homeCustomerLng = null;
+  let homeRadiusMeters = 5000;
+  let homeDrivers = [];
+  let selectedDriverId = null;
+  let homePollTimer = null;
+  let homeLeafletMap = null;
+  let homeCustomerMarker = null;
+  const homeDriverMarkers = new Map();
 
-  let activeCity = "colombo";
-  let selectedDriverId = "nimal";
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatDistance(meters) {
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return "Distance unavailable";
+    if (meters < 1000) return `${Math.round(meters)} m away`;
+    return `${(meters / 1000).toFixed(1)} km away`;
+  }
+
+  function formatShortDist(meters) {
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return "";
+    if (meters < 1000) return `${Math.round(meters)}m`;
+    return `${(meters / 1000).toFixed(1)} km`;
+  }
+
+  function toTelHref(phone) {
+    const clean = String(phone || "").replace(/[^\d+]/g, "");
+    return `tel:${clean}`;
+  }
 
   /* ------------------------------------------------------------------------
      Mobile Navigation Drawer
@@ -130,245 +74,374 @@
   }
 
   /* ------------------------------------------------------------------------
-     Driver Selection Sync (Map Pins <-> Driver Cards)
+     Real Interactive Sri Lanka OpenStreetMap (#find-tuk on Homepage)
      ------------------------------------------------------------------------ */
-  function selectDriver(driverId) {
-    selectedDriverId = driverId;
-    document.querySelectorAll("[data-driver-pin]").forEach((pin) => {
-      pin.classList.toggle("is-selected", pin.dataset.driverPin === driverId);
+  function ensureHomeLeafletMap() {
+    if (homeLeafletMap) return homeLeafletMap;
+    const container = document.getElementById("homeSriLankaLeafletMap");
+    if (!container || typeof window.L === "undefined") return null;
+
+    homeLeafletMap = window.L.map(container, {
+      center: SRI_LANKA_CENTER,
+      zoom: SRI_LANKA_OVERVIEW_ZOOM,
+      minZoom: 6,
+      maxZoom: 19,
+      zoomControl: true,
     });
-    document.querySelectorAll("[data-driver-card]").forEach((card) => {
-      card.classList.toggle("is-selected", card.dataset.driverCard === driverId);
+
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(homeLeafletMap);
+
+    return homeLeafletMap;
+  }
+
+  function buildHomeCustomerIcon() {
+    return window.L.divIcon({
+      className: "atoz-leaflet-div-icon",
+      html: `
+        <div class="pin-customer">
+          <div class="pin-customer-pulse"><div class="pin-customer-dot"></div></div>
+          <div class="pin-customer-label">📍 YOU</div>
+        </div>
+      `,
+      iconSize: [64, 68],
+      iconAnchor: [32, 22],
     });
   }
 
-  document.querySelectorAll("[data-driver-pin]").forEach((pin) => {
-    pin.addEventListener("click", () => {
-      selectDriver(pin.dataset.driverPin);
+  function buildHomeDriverIcon(driver, isSelected) {
+    const label = `${escapeHtml(driver.name)} • ${formatShortDist(driver.distanceMeters)}`;
+    return window.L.divIcon({
+      className: "atoz-leaflet-div-icon",
+      html: `
+        <button type="button" class="pin-tuk-btn${isSelected ? " is-selected" : ""}">
+          🛺 <span class="tabular">${label}</span>
+        </button>
+      `,
+      iconSize: [148, 36],
+      iconAnchor: [74, 18],
     });
-  });
-
-  document.querySelectorAll("[data-driver-card]").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.target.closest("[data-call-driver]")) return;
-      selectDriver(card.dataset.driverCard);
-    });
-  });
-
-  /* ------------------------------------------------------------------------
-     Sri Lanka City Switcher & Street / Island Map View Toggle
-     ------------------------------------------------------------------------ */
-  const streetMapLayer = document.getElementById("streetMapLayer");
-  const islandMapLayer = document.getElementById("islandMapLayer");
-  const mapPinsLayer = document.getElementById("mapPinsLayer");
-  const streetViewBtn = document.getElementById("streetViewBtn");
-  const islandViewBtn = document.getElementById("islandViewBtn");
-
-  const sriLankaMapSvg = document.getElementById("sriLankaMapSvg");
-
-  function setMapView(mode) {
-    const isIsland = mode === "island";
-    if (streetMapLayer) streetMapLayer.style.display = isIsland ? "none" : "block";
-    if (islandMapLayer) islandMapLayer.style.display = isIsland ? "block" : "none";
-    if (mapPinsLayer) mapPinsLayer.style.display = isIsland ? "none" : "block";
-    if (sriLankaMapSvg) {
-      sriLankaMapSvg.setAttribute(
-        "preserveAspectRatio",
-        isIsland ? "xMidYMid meet" : "xMidYMid slice"
-      );
-    }
-    if (streetViewBtn) streetViewBtn.classList.toggle("is-active", !isIsland);
-    if (islandViewBtn) islandViewBtn.classList.toggle("is-active", isIsland);
   }
 
-  if (streetViewBtn) streetViewBtn.addEventListener("click", () => setMapView("street"));
-  if (islandViewBtn) islandViewBtn.addEventListener("click", () => setMapView("island"));
+  function buildHomeDriverPopup(driver) {
+    const wrap = document.createElement("div");
+    wrap.className = "tuk-popup-card";
+    const statusText = driver.status === "coming" ? "🟢 Coming to You" : "🟢 Available";
 
-  function applyCity(cityKey) {
-    const city = CITIES[cityKey];
-    if (!city) return;
-    activeCity = cityKey;
+    wrap.innerHTML = `
+      <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
+      <div class="tuk-popup-meta">
+        <span>${statusText}</span>
+        <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
+        <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
+      </div>
+    `;
 
-    document.querySelectorAll(".city-tab").forEach((tab) => {
-      tab.classList.toggle("is-active", tab.dataset.city === cityKey);
-    });
+    const callLink = document.createElement("a");
+    callLink.href = toTelHref(driver.phone);
+    callLink.className = "btn btn-primary btn-sm";
+    callLink.textContent = "📞 CALL DRIVER";
+    callLink.addEventListener("click", (e) => openRealCallModal(e, driver));
+    wrap.appendChild(callLink);
+    return wrap;
+  }
 
-    const activeCityLabel = document.getElementById("activeCityLabel");
-    const insetCityDot = document.getElementById("insetCityDot");
-    if (activeCityLabel) activeCityLabel.textContent = city.label;
-    if (insetCityDot) {
-      insetCityDot.setAttribute("cx", String(city.dotX));
-      insetCityDot.setAttribute("cy", String(city.dotY));
+  function syncHomeMapMarkers() {
+    const map = ensureHomeLeafletMap();
+    if (!map) return;
+
+    if (!homeHasCoords || homeCustomerLat === null || homeCustomerLng === null) {
+      if (homeCustomerMarker) {
+        homeCustomerMarker.remove();
+        homeCustomerMarker = null;
+      }
+    } else if (homeCustomerMarker) {
+      homeCustomerMarker.setLatLng([homeCustomerLat, homeCustomerLng]);
+    } else {
+      homeCustomerMarker = window.L.marker([homeCustomerLat, homeCustomerLng], {
+        icon: buildHomeCustomerIcon(),
+        zIndexOffset: 500,
+      }).addTo(map);
     }
 
-    const textUpdates = {
-      landmarkPark: city.park,
-      landmarkLake: city.lake,
-      roadWestLabel: city.roadWest,
-      roadMainLabel: city.roadMain,
-      roadNorthLabel: city.roadNorth,
-      roadSouthLabel: city.roadSouth,
-    };
-    Object.entries(textUpdates).forEach(([id, value]) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = value;
-    });
+    const activeIds = new Set(homeDrivers.map((d) => d.id));
+    for (const [id, marker] of homeDriverMarkers.entries()) {
+      if (!activeIds.has(id)) {
+        marker.remove();
+        homeDriverMarkers.delete(id);
+      }
+    }
 
-    // Update driver card area names to match selected Sri Lankan city
-    document.querySelectorAll("[data-driver-card]").forEach((card) => {
-      const id = card.dataset.driverCard;
-      const driver = DRIVERS[id];
-      const areaEl = card.querySelector("[data-vehicle-area]");
-      if (driver && areaEl) {
-        areaEl.textContent = `${driver.areas[cityKey]} • ${driver.vehicle}`;
+    homeDrivers.forEach((driver) => {
+      const isSelected = driver.id === selectedDriverId;
+      const latLng = [driver.latitude, driver.longitude];
+      const existing = homeDriverMarkers.get(driver.id);
+
+      if (existing) {
+        existing.setLatLng(latLng);
+        existing.setIcon(buildHomeDriverIcon(driver, isSelected));
+        if (existing.getPopup()) {
+          existing.setPopupContent(buildHomeDriverPopup(driver));
+        }
+      } else {
+        const marker = window.L.marker(latLng, {
+          icon: buildHomeDriverIcon(driver, isSelected),
+        })
+          .bindPopup(buildHomeDriverPopup(driver), {
+            className: "atoz-leaflet-popup",
+            offset: [0, -10],
+          })
+          .addTo(map);
+
+        marker.on("click", () => selectHomeDriver(driver.id, false));
+        homeDriverMarkers.set(driver.id, marker);
       }
     });
   }
 
-  document.querySelectorAll(".city-tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      applyCity(tab.dataset.city);
-      setMapView("street");
-    });
-  });
+  function renderHomeDrivers(errorMsg = "") {
+    syncHomeMapMarkers();
 
-  document.querySelectorAll("[data-select-city]").forEach((pin) => {
-    pin.addEventListener("click", () => {
-      applyCity(pin.dataset.selectCity);
-      setMapView("street");
-    });
-  });
+    const panel = document.getElementById("nearbyDriversPanel");
+    if (!panel) return;
+    panel.querySelectorAll(".driver-card, .empty-nearby-card").forEach((el) => el.remove());
 
-  // Location Allow Toggle Preview
-  const simulateLocationBtn = document.getElementById("simulateLocationBtn");
-  if (simulateLocationBtn) {
-    let locationActive = true;
-    simulateLocationBtn.addEventListener("click", () => {
-      locationActive = !locationActive;
-      simulateLocationBtn.textContent = locationActive
-        ? "📍 Location Allowed"
-        : "📍 Allow Location (Tap)";
-      if (mapPinsLayer) {
-        mapPinsLayer.style.opacity = locationActive ? "1" : "0.35";
-      }
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-     Road-Following Approach Animation ("Driver Coming to You")
-     ------------------------------------------------------------------------ */
-  const roadPath = document.getElementById("approachRoadPath");
-  const movingMarker = document.getElementById("movingTukMarker");
-  const toggleApproachSimBtn = document.getElementById("toggleApproachSimBtn");
-  const approachDistancePill = document.getElementById("approachDistancePill");
-  const approachEtaPill = document.getElementById("approachEtaPill");
-  const conceptDistance = document.getElementById("conceptDistance");
-  const conceptEta = document.getElementById("conceptEta");
-
-  let simRunning = false;
-  let simRafId = null;
-  let simProgress = 0; // 0 = start (450m, ~2 min), 1 = arrived
-
-  function updateApproachPosition(progress) {
-    if (!roadPath || !movingMarker) return;
-    const totalLen = roadPath.getTotalLength();
-    const point = roadPath.getPointAtLength(progress * totalLen);
-
-    // Convert SVG viewBox (640x360) coordinates to percentage positions
-    const leftPct = (point.x / 640) * 100;
-    const topPct = (point.y / 360) * 100;
-    movingMarker.style.left = `${leftPct.toFixed(2)}%`;
-    movingMarker.style.top = `${topPct.toFixed(2)}%`;
-
-    const remainingMeters = Math.max(20, Math.round(450 * (1 - progress)));
-    const distText = progress >= 0.96 ? "Arriving now" : `${remainingMeters} m away`;
-    const etaText = progress >= 0.96 ? "Here" : remainingMeters > 240 ? "~2 min" : "~1 min";
-
-    if (approachDistancePill) approachDistancePill.textContent = distText;
-    if (approachEtaPill) approachEtaPill.textContent = etaText;
-    if (conceptDistance) conceptDistance.textContent = distText;
-    if (conceptEta) conceptEta.textContent = etaText;
-  }
-
-  function stepAnimation() {
-    if (!simRunning) return;
-    simProgress += 0.0035;
-    if (simProgress >= 1) {
-      simProgress = 1;
-      updateApproachPosition(simProgress);
-      simRunning = false;
-      if (toggleApproachSimBtn) toggleApproachSimBtn.textContent = "↻ Replay Approach";
+    if (homeDrivers.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "driver-card empty-nearby-card";
+      empty.innerHTML = `
+        <h4 style="margin:0 0 8px;font-size:1.0625rem;font-weight:800;">No nearby Tuk drivers available right now.</h4>
+        <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9rem;">
+          ${escapeHtml(
+            errorMsg ||
+              (homeHasCoords
+                ? "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."
+                : "Allow location permission above to search for real nearby Tuk drivers.")
+          )}
+        </p>
+        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard →</a>
+      `;
+      panel.appendChild(empty);
       return;
     }
-    updateApproachPosition(simProgress);
-    simRafId = requestAnimationFrame(stepAnimation);
+
+    homeDrivers.forEach((driver) => {
+      const card = document.createElement("article");
+      card.className = `driver-card${driver.id === selectedDriverId ? " is-selected" : ""}`;
+      card.dataset.homeDriverCard = driver.id;
+      const statusLabel = driver.status === "coming" ? "🟢 COMING TO YOU" : "🟢 Available";
+
+      card.innerHTML = `
+        <div class="driver-card-top">
+          <div class="driver-identity">
+            <div class="driver-icon-box">🛺</div>
+            <div>
+              <h4 class="driver-name">${escapeHtml(driver.serviceName || driver.name)}</h4>
+              <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
+            </div>
+          </div>
+          <span class="status-pill">${statusLabel}</span>
+        </div>
+        <div class="driver-metrics">
+          <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
+          <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
+        </div>
+        <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-home-call="${escapeHtml(driver.id)}">
+          📞 CALL DRIVER
+        </a>
+      `;
+
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("[data-home-call]")) return;
+        selectHomeDriver(driver.id, true);
+      });
+      card.querySelector("[data-home-call]")?.addEventListener("click", (e) => {
+        openRealCallModal(e, driver);
+      });
+
+      panel.appendChild(card);
+    });
   }
 
-  function startApproachSimulation(resetFirst = true) {
-    if (resetFirst || simProgress >= 1) {
-      simProgress = 0;
-      updateApproachPosition(0);
-    }
-    simRunning = true;
-    if (toggleApproachSimBtn) toggleApproachSimBtn.textContent = "⏸ Pause Simulation";
-    if (simRafId) cancelAnimationFrame(simRafId);
-    simRafId = requestAnimationFrame(stepAnimation);
-  }
-
-  if (toggleApproachSimBtn) {
-    toggleApproachSimBtn.addEventListener("click", () => {
-      if (simRunning) {
-        simRunning = false;
-        if (simRafId) cancelAnimationFrame(simRafId);
-        toggleApproachSimBtn.textContent = "▶ Resume Approach";
-      } else {
-        startApproachSimulation(simProgress >= 1);
+  function selectHomeDriver(driverId, panAndOpen = false) {
+    selectedDriverId = driverId;
+    document.querySelectorAll("[data-home-driver-card]").forEach((card) => {
+      card.classList.toggle("is-selected", card.dataset.homeDriverCard === driverId);
+    });
+    homeDrivers.forEach((d) => {
+      const marker = homeDriverMarkers.get(d.id);
+      if (!marker) return;
+      marker.setIcon(buildHomeDriverIcon(d, d.id === driverId));
+      if (d.id === driverId && panAndOpen) {
+        homeLeafletMap?.panTo([d.latitude, d.longitude], { animate: true });
+        marker.openPopup();
       }
     });
   }
 
-  // Initialize marker cleanly at start of road path (450 m away / ~2 min)
-  updateApproachPosition(0);
-
-  /* ------------------------------------------------------------------------
-     8-Step User Flow Stepper
-     ------------------------------------------------------------------------ */
-  const flowCards = Array.from(document.querySelectorAll("[data-flow-step]"));
-  const playFlowBtn = document.getElementById("playFlowBtn");
-  let flowTimer = null;
-
-  function highlightFlowStep(stepNum) {
-    flowCards.forEach((card) => {
-      card.classList.toggle("is-active", Number(card.dataset.flowStep) === stepNum);
-    });
+  async function fetchHomeNearbyDrivers() {
+    if (!homeHasCoords || homeCustomerLat === null || homeCustomerLng === null) {
+      homeDrivers = [];
+      renderHomeDrivers();
+      return;
+    }
+    try {
+      const url = `/api/drivers/nearby?lat=${encodeURIComponent(homeCustomerLat)}&lng=${encodeURIComponent(homeCustomerLng)}&radius=${encodeURIComponent(homeRadiusMeters)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load nearby drivers.");
+      homeDrivers = Array.isArray(data.drivers) ? data.drivers : [];
+      if (!homeDrivers.some((d) => d.id === selectedDriverId)) {
+        selectedDriverId = homeDrivers[0]?.id || null;
+      }
+      const label = document.getElementById("homeActiveAreaLabel");
+      if (label) {
+        label.textContent = `GPS Active • ${homeDrivers.length} nearby driver${homeDrivers.length === 1 ? "" : "s"}`;
+      }
+      renderHomeDrivers();
+    } catch (err) {
+      homeDrivers = [];
+      renderHomeDrivers(err.message);
+    }
   }
 
-  flowCards.forEach((card) => {
-    card.addEventListener("click", () => {
-      if (flowTimer) clearInterval(flowTimer);
-      highlightFlowStep(Number(card.dataset.flowStep));
+  function startHomePolling() {
+    if (homePollTimer) clearInterval(homePollTimer);
+    if (homeHasCoords) {
+      homePollTimer = setInterval(fetchHomeNearbyDrivers, POLL_INTERVAL_MS);
+    }
+  }
+
+  const homeNearMeViewBtn = document.getElementById("homeNearMeViewBtn");
+  const homeIslandViewBtn = document.getElementById("homeIslandViewBtn");
+  const homeAllowLocationBtn = document.getElementById("homeAllowLocationBtn");
+  const homeRecenterMapBtn = document.getElementById("homeRecenterMapBtn");
+  const homeMapGeoNote = document.getElementById("homeMapGeoNote");
+
+  function setHomeViewMode(mode) {
+    const isIsland = mode === "island";
+    homeNearMeViewBtn?.classList.toggle("is-active", !isIsland);
+    homeIslandViewBtn?.classList.toggle("is-active", isIsland);
+  }
+
+  homeNearMeViewBtn?.addEventListener("click", () => {
+    const map = ensureHomeLeafletMap();
+    if (!map) return;
+    if (homeHasCoords) {
+      map.setView([homeCustomerLat, homeCustomerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+      setHomeViewMode("near");
+    } else {
+      homeAllowLocationBtn?.click();
+    }
+  });
+
+  homeIslandViewBtn?.addEventListener("click", () => {
+    const map = ensureHomeLeafletMap();
+    if (!map) return;
+    map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate: true });
+    setHomeViewMode("island");
+  });
+
+  homeRecenterMapBtn?.addEventListener("click", () => {
+    const map = ensureHomeLeafletMap();
+    if (!map) return;
+    if (homeHasCoords) {
+      map.setView([homeCustomerLat, homeCustomerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+      setHomeViewMode("near");
+    } else {
+      map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate: true });
+      setHomeViewMode("island");
+    }
+  });
+
+  document.querySelectorAll("[data-home-radius]").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      homeRadiusMeters = Number(pill.dataset.homeRadius) || 5000;
+      document.querySelectorAll("[data-home-radius]").forEach((p) => {
+        p.classList.toggle("is-active", p === pill);
+      });
+      fetchHomeNearbyDrivers();
     });
   });
 
-  if (playFlowBtn) {
-    playFlowBtn.addEventListener("click", () => {
-      if (flowTimer) clearInterval(flowTimer);
-      let current = 1;
-      highlightFlowStep(current);
-      flowTimer = setInterval(() => {
-        current += 1;
-        if (current > flowCards.length) {
-          clearInterval(flowTimer);
-          flowTimer = null;
-          return;
+  homeAllowLocationBtn?.addEventListener("click", () => {
+    if (!("geolocation" in navigator)) {
+      if (homeMapGeoNote) homeMapGeoNote.textContent = "Browser GPS is not supported on this device.";
+      return;
+    }
+    homeAllowLocationBtn.disabled = true;
+    homeAllowLocationBtn.textContent = "📍 Requesting GPS...";
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        homeAllowLocationBtn.disabled = false;
+        homeAllowLocationBtn.textContent = "📍 Location Active";
+        homeHasCoords = true;
+        homeCustomerLat = pos.coords.latitude;
+        homeCustomerLng = pos.coords.longitude;
+        if (homeMapGeoNote) {
+          homeMapGeoNote.textContent = `Live GPS: ${homeCustomerLat.toFixed(4)}, ${homeCustomerLng.toFixed(4)}`;
         }
-        highlightFlowStep(current);
-      }, 900);
+        const map = ensureHomeLeafletMap();
+        if (map) {
+          map.invalidateSize();
+          map.setView([homeCustomerLat, homeCustomerLng], CUSTOMER_FOCUS_ZOOM, { animate: true });
+        }
+        setHomeViewMode("near");
+        await fetchHomeNearbyDrivers();
+        startHomePolling();
+      },
+      () => {
+        homeAllowLocationBtn.disabled = false;
+        homeAllowLocationBtn.textContent = "📍 Allow Location";
+        if (homeMapGeoNote) {
+          homeMapGeoNote.textContent = "Location permission denied. Allow GPS to view nearby drivers.";
+        }
+        renderHomeDrivers();
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    );
+  });
+
+  // Boot homepage real Sri Lanka map immediately with zero fake customer or driver data
+  ensureHomeLeafletMap();
+  renderHomeDrivers();
+
+  function openRealCallModal(e, driver) {
+    if (e) e.preventDefault();
+    selectHomeDriver(driver.id, false);
+    openModal({
+      title: `Call ${driver.serviceName || driver.name}`,
+      bodyHtml: `
+        <p>AtoZ TukGo uses <strong>direct phone call only</strong> (no WhatsApp chat or ride commission).</p>
+        <div class="modal-call-box">
+          <strong>📞 ${escapeHtml(driver.phone)}</strong>
+          <span>${escapeHtml(driver.area)} • ${escapeHtml(formatDistance(driver.distanceMeters))} • ⭐ ${escapeHtml(driver.rating)}</span>
+        </div>
+      `,
+      actions: [
+        {
+          label: `📞 Dial ${driver.phone} Now`,
+          className: "btn btn-primary btn-block",
+          href: toTelHref(driver.phone),
+        },
+        {
+          label: "Close",
+          className: "btn btn-outline btn-block",
+          onClick: closeModal,
+        },
+      ],
     });
   }
 
+  window.addEventListener("beforeunload", () => {
+    if (homePollTimer) clearInterval(homePollTimer);
+  });
+
   /* ------------------------------------------------------------------------
-     Prototype Modal (Phone Call Simulation & Info Previews)
+     Modal (Direct Phone Call & Legal Info)
      ------------------------------------------------------------------------ */
   const modalBackdrop = document.getElementById("prototypeModal");
   const modalTitle = document.getElementById("modalTitle");
@@ -388,14 +461,16 @@
     modalActions.innerHTML = "";
 
     actions.forEach((act) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = act.className || "btn btn-primary btn-block";
-      btn.textContent = act.label;
-      btn.addEventListener("click", () => {
-        if (act.onClick) act.onClick();
-      });
-      modalActions.appendChild(btn);
+      const el = document.createElement(act.href ? "a" : "button");
+      if (act.href) {
+        el.href = act.href;
+      } else {
+        el.type = "button";
+      }
+      el.className = act.className || "btn btn-primary btn-block";
+      el.textContent = act.label;
+      if (act.onClick) el.addEventListener("click", act.onClick);
+      modalActions.appendChild(el);
     });
 
     modalBackdrop.classList.add("is-open");
@@ -415,94 +490,17 @@
     }
   });
 
-  function setDriverComingToYou(driver) {
-    // Reset other drivers to Available
-    Object.keys(DRIVERS).forEach((id) => {
-      const pill = document.querySelector(`[data-driver-status="${id}"]`);
-      if (!pill) return;
-      if (id === driver.id) {
-        pill.textContent = "🟢 COMING TO YOU";
-        pill.classList.add("coming");
-      } else {
-        pill.textContent = "🟢 Available";
-        pill.classList.remove("coming");
-      }
-    });
-
-    const heading = document.getElementById("approachHeading");
-    const conceptName = document.getElementById("conceptDriverName");
-    const movingLabel = document.getElementById("movingTukLabel");
-    const approachCallBtn = document.getElementById("approachCallBtn");
-
-    if (heading) heading.textContent = `${driver.shortName} is coming to you`;
-    if (conceptName) conceptName.textContent = driver.shortName;
-    if (movingLabel) movingLabel.textContent = driver.shortName;
-    if (approachCallBtn) approachCallBtn.dataset.callDriver = driver.id;
-
-    highlightFlowStep(7);
-    closeModal();
-
-    const approachSection = document.getElementById("live-approach");
-    if (approachSection) {
-      approachSection.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    setTimeout(() => {
-      highlightFlowStep(8);
-      startApproachSimulation(true);
-    }, 550);
-  }
-
-  // Call Driver Triggers (Phone Call ONLY)
-  document.querySelectorAll("[data-call-driver]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const driver = DRIVERS[btn.dataset.callDriver] || DRIVERS.nimal;
-      selectDriver(driver.id);
-      highlightFlowStep(5);
-
-      openModal({
-        title: `Calling ${driver.name}`,
-        bodyHtml: `
-          <p>In AtoZ TukGo, customers and drivers communicate via <strong>direct phone call only</strong> (no WhatsApp chat or ride commission).</p>
-          <div class="modal-call-box">
-            <strong>📞 ${driver.phoneSample}</strong>
-            <span>${driver.areas[activeCity]} • ${driver.distance} • ⭐ ${driver.rating}</span>
-          </div>
-          <p style="margin:0;font-size:0.85rem;color:var(--slate-500);">
-            <strong>Visual Prototype Note:</strong> Tap below to simulate the driver accepting your call and switching status to <strong>🟢 COMING TO YOU</strong>.
-          </p>
-        `,
-        actions: [
-          {
-            label: "✓ Simulate Driver Accepts Call → See Approach",
-            className: "btn btn-primary btn-block",
-            onClick: () => setDriverComingToYou(driver),
-          },
-          {
-            label: "Close Preview",
-            className: "btn btn-outline btn-block",
-            onClick: closeModal,
-          },
-        ],
-      });
-    });
-  });
-
-  // Other Prototype Modals (Registration, Legal)
-  const PREVIEW_MODALS = {
-    "driver-register": {
-      title: "Register as a Driver (Design Preview)",
-      bodyHtml:
-        "<p><strong>Drive with AtoZ TukGo</strong> — zero per-ride commission.</p><p style='margin:0;'>Driver onboarding, vehicle verification, and admin approval will be built in the next development phase after you approve this homepage design.</p>",
-    },
+  // Legal Modals
+  const LEGAL_MODALS = {
     privacy: {
-      title: "Privacy Policy (Preview)",
+      title: "Privacy Policy",
       bodyHtml:
         "<p>AtoZ TukGo is committed to strict privacy protection for Sri Lankan drivers and passengers.</p><p style='margin:0;'>Private verification details such as <strong>NIC numbers</strong> and home addresses are never exposed publicly on the platform.</p>",
     },
     terms: {
-      title: "Terms & Conditions (Preview)",
+      title: "Terms & Conditions",
       bodyHtml:
-        "<p>AtoZ TukGo connects passengers with nearby approved Tuk drivers via direct phone call.</p><p style='margin:0;'>Full Sri Lankan service terms and safety guidelines will accompany the production launch.</p>",
+        "<p>AtoZ TukGo connects passengers with nearby approved Tuk drivers via direct phone call.</p><p style='margin:0;'>Full Sri Lankan service terms and safety guidelines apply across the platform.</p>",
     },
   };
 
@@ -511,7 +509,7 @@
       e.preventDefault();
       setDrawerOpen(false);
       const key = trigger.dataset.modal;
-      const cfg = PREVIEW_MODALS[key];
+      const cfg = LEGAL_MODALS[key];
       if (!cfg) return;
 
       openModal({

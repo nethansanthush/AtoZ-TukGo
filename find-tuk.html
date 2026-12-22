@@ -76,7 +76,7 @@
         <a href="index.html" class="back-home-link">← Back to Homepage</a>
         <span class="step-indicator-pill">
           <span class="accent-dot"></span>
-          <span>Nearby Tuk Finder • Visual Prototype</span>
+          <span>Nearby Tuk Finder • Live Sri Lanka Map</span>
         </span>
       </div>
 
@@ -98,59 +98,6 @@
               <button type="button" class="btn btn-primary btn-lg btn-block" id="allowLocationBtn">
                 📍 Allow Location
               </button>
-              <button type="button" class="btn btn-outline btn-lg btn-block" id="chooseManualBtn" aria-expanded="false" aria-controls="manualPickerPanel">
-                Choose Location Manually
-              </button>
-            </div>
-
-            <!-- Manual Sri Lankan Location Picker -->
-            <div class="manual-picker-panel" id="manualPickerPanel">
-              <h3>Choose Your Area in Sri Lanka</h3>
-              <p>Select a Sri Lankan city or town to search for nearby live drivers:</p>
-              <div class="manual-area-grid">
-                <button type="button" class="manual-area-btn" data-manual-city="colombo">
-                  <div>
-                    <strong>Colombo 07</strong>
-                    <span>Viharamahadevi Park / Town Hall</span>
-                  </div>
-                  <span>→</span>
-                </button>
-                <button type="button" class="manual-area-btn" data-manual-city="colombo3">
-                  <div>
-                    <strong>Colombo 03</strong>
-                    <span>Kollupitiya / Galle Road</span>
-                  </div>
-                  <span>→</span>
-                </button>
-                <button type="button" class="manual-area-btn" data-manual-city="kandy">
-                  <div>
-                    <strong>Kandy</strong>
-                    <span>Kandy Lake / Dalada Veediya</span>
-                  </div>
-                  <span>→</span>
-                </button>
-                <button type="button" class="manual-area-btn" data-manual-city="galle">
-                  <div>
-                    <strong>Galle</strong>
-                    <span>Galle Fort / Matara Road</span>
-                  </div>
-                  <span>→</span>
-                </button>
-                <button type="button" class="manual-area-btn" data-manual-city="negombo">
-                  <div>
-                    <strong>Negombo</strong>
-                    <span>Lewis Place / Beach Park</span>
-                  </div>
-                  <span>→</span>
-                </button>
-                <button type="button" class="manual-area-btn" data-manual-city="matara">
-                  <div>
-                    <strong>Matara</strong>
-                    <span>Matara Town / Beach Road</span>
-                  </div>
-                  <span>→</span>
-                </button>
-              </div>
             </div>
 
             <div class="gate-trust-strip">
@@ -172,19 +119,19 @@
       <!-- =================================================================
            STAGE 2: LARGE SRI LANKA MAP + NEARBY TUK DRIVERS
            ================================================================= -->
-      <section class="finder-workspace" id="finderWorkspace" aria-label="Nearby Tuk Drivers on Sri Lanka Map">
+      <section class="finder-workspace is-active" id="finderWorkspace" aria-label="Nearby Tuk Drivers on Sri Lanka Map">
         <!-- Active Location Bar -->
         <div class="active-location-bar">
           <div class="location-status-group">
             <div class="location-pin-badge">📍</div>
             <div>
-              <strong id="activeAreaHeading">Colombo 07, Sri Lanka</strong>
-              <span id="activeAreaStatus">🟢 Location allowed (sample) • 4 available Tuk drivers nearby</span>
+              <strong id="activeAreaHeading">Sri Lanka Map</strong>
+              <span id="activeAreaStatus">Allow location access to discover nearby available Tuk drivers.</span>
             </div>
           </div>
           <div class="location-controls">
             <button type="button" class="btn btn-outline btn-sm" id="changeLocationBtn">
-              Change Location
+              📍 Use GPS Location
             </button>
           </div>
         </div>
@@ -192,14 +139,14 @@
         <!-- Distance Filters & Map Mode Toggle -->
         <div class="filter-bar">
           <div class="distance-pills" role="group" aria-label="Distance Filter">
-            <button type="button" class="distance-pill is-active" data-max-meters="2000">All Nearby (4)</button>
-            <button type="button" class="distance-pill" data-max-meters="600">Within 600m (2)</button>
-            <button type="button" class="distance-pill" data-max-meters="1000">Within 1 km (3)</button>
+            <button type="button" class="distance-pill is-active" data-max-meters="5000">Within 5 km</button>
+            <button type="button" class="distance-pill" data-max-meters="1000">Within 1 km</button>
+            <button type="button" class="distance-pill" data-max-meters="2500">Within 2.5 km</button>
           </div>
 
           <div class="map-view-toggle" role="group" aria-label="Sri Lanka Map View">
-            <button type="button" class="view-btn is-active" id="finderStreetBtn">Near Me</button>
-            <button type="button" class="view-btn" id="finderIslandBtn">All Sri Lanka</button>
+            <button type="button" class="view-btn" id="finderStreetBtn">Near Me</button>
+            <button type="button" class="view-btn is-active" id="finderIslandBtn">All Sri Lanka</button>
           </div>
         </div>
 
@@ -256,17 +203,6 @@
           </div>
         </div>
 
-        <!-- Driver Coming To You Banner (Shown when driver accepts call simulation) -->
-        <div class="finder-approach-banner" id="finderApproachBanner">
-          <div>
-            <h4 id="approachBannerTitle">Nimal is coming to you</h4>
-            <p id="approachBannerStatus">🟢 COMING TO YOU • 300 m away • ~2 min</p>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <a href="index.html#live-approach" class="btn btn-yellow btn-sm">View Full Approach Preview →</a>
-            <button type="button" class="btn btn-white-outline btn-sm" id="approachBannerCallBtn" data-finder-call="nimal">📞 Call Driver</button>
-          </div>
-        </div>
       </section>
     </div>
   </main>
@@ -314,7 +250,7 @@
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 AtoZ TukGo. Visual UI/UX Prototype.</span>
+        <span>© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
         <span>Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
@@ -323,7 +259,7 @@
   <!-- Mobile Sticky Bottom Quick-Bar -->
   <div class="mobile-sticky-bar" aria-label="Quick Mobile Actions">
     <a href="index.html" class="btn btn-outline">← Home</a>
-    <button type="button" class="btn btn-primary" id="mobileStickyCallBtn" data-finder-call="nimal">📞 Call Nearest Tuk</button>
+    <button type="button" class="btn btn-primary" id="mobileStickyCallBtn" style="display:none;">📞 Call Driver</button>
   </div>
 
   <!-- Prototype Modal -->

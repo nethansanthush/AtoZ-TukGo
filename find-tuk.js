@@ -15,15 +15,6 @@
   const CUSTOMER_FOCUS_ZOOM = 15;
   const POLL_INTERVAL_MS = 10000;
 
-  const MANUAL_CITIES = {
-    colombo: { heading: "Colombo 07, Sri Lanka", label: "Colombo 07 • Live", lat: 6.9147, lng: 79.8612 },
-    colombo3: { heading: "Colombo 03 (Kollupitiya), Sri Lanka", label: "Colombo 03 • Live", lat: 6.9061, lng: 79.852 },
-    kandy: { heading: "Kandy City, Sri Lanka", label: "Kandy • Live", lat: 7.2906, lng: 80.6337 },
-    galle: { heading: "Galle Fort, Sri Lanka", label: "Galle • Live", lat: 6.0329, lng: 80.2168 },
-    negombo: { heading: "Negombo, Sri Lanka", label: "Negombo • Live", lat: 7.2008, lng: 79.8737 },
-    matara: { heading: "Matara Town, Sri Lanka", label: "Matara • Live", lat: 5.9549, lng: 80.555 },
-  };
-
   let hasSearchCoordinates = false;
   let customerLat = null;
   let customerLng = null;
@@ -258,8 +249,6 @@
   const locatingOverlay = document.getElementById("locatingOverlay");
   const finderWorkspace = document.getElementById("finderWorkspace");
   const allowLocationBtn = document.getElementById("allowLocationBtn");
-  const chooseManualBtn = document.getElementById("chooseManualBtn");
-  const manualPickerPanel = document.getElementById("manualPickerPanel");
   const changeLocationBtn = document.getElementById("changeLocationBtn");
   const recenterMapBtn = document.getElementById("recenterMapBtn");
   const finderStreetBtn = document.getElementById("finderStreetBtn");
@@ -331,98 +320,72 @@
     startPolling();
   }
 
-  if (allowLocationBtn) {
-    allowLocationBtn.addEventListener("click", () => {
-      if (!("geolocation" in navigator)) {
-        showGateNotice(
-          "Browser GPS is not supported. Showing Sri Lanka map below — please choose an area manually."
-        );
-        manualPickerPanel?.classList.add("is-open");
-        enterFinderWorkspace({
-          heading: "Sri Lanka Overview",
+  function requestRealCustomerLocation() {
+    if (!("geolocation" in navigator)) {
+      showGateNotice(
+        "Browser GPS is not supported on this device. Please allow location services on a supported browser."
+      );
+      return;
+    }
+
+    if (allowLocationBtn) {
+      allowLocationBtn.disabled = true;
+      allowLocationBtn.textContent = "📍 Requesting GPS...";
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        if (allowLocationBtn) {
+          allowLocationBtn.disabled = false;
+          allowLocationBtn.textContent = "📍 Allow Location";
+        }
+        const { latitude, longitude, accuracy } = pos.coords;
+        await enterFinderWorkspace({
+          heading: `Your GPS Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
+          insetLabel: "Device GPS • Live",
+          lat: latitude,
+          lng: longitude,
+          labelPrefix: `🟢 Device GPS (±${Math.round(accuracy || 0)}m)`,
+          zoom: CUSTOMER_FOCUS_ZOOM,
+          keepGateVisible: false,
+        });
+      },
+      async (err) => {
+        if (allowLocationBtn) {
+          allowLocationBtn.disabled = false;
+          allowLocationBtn.textContent = "📍 Allow Location";
+        }
+        const msg =
+          err.code === 1
+            ? "Location permission denied. Allow GPS access in your browser to discover nearby Tuk drivers."
+            : "Device GPS unavailable right now. Please enable GPS and try again.";
+        showGateNotice(msg);
+
+        await enterFinderWorkspace({
+          heading: "Sri Lanka Map",
           insetLabel: "All Sri Lanka • OpenStreetMap",
           lat: null,
           lng: null,
-          labelPrefix: "📍 Allow location or choose a Sri Lankan city",
+          labelPrefix: "📍 Allow location access to discover nearby available Tuk drivers.",
           zoom: SRI_LANKA_OVERVIEW_ZOOM,
           keepGateVisible: true,
         });
-        return;
-      }
-
-      allowLocationBtn.disabled = true;
-      allowLocationBtn.textContent = "📍 Requesting GPS...";
-
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          allowLocationBtn.disabled = false;
-          allowLocationBtn.textContent = "📍 Allow Location";
-          const { latitude, longitude, accuracy } = pos.coords;
-          await enterFinderWorkspace({
-            heading: `Your GPS Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
-            insetLabel: "Device GPS • Live",
-            lat: latitude,
-            lng: longitude,
-            labelPrefix: `🟢 Device GPS (±${Math.round(accuracy || 0)}m)`,
-            zoom: CUSTOMER_FOCUS_ZOOM,
-            keepGateVisible: false,
-          });
-        },
-        async (err) => {
-          allowLocationBtn.disabled = false;
-          allowLocationBtn.textContent = "📍 Allow Location";
-          const msg =
-            err.code === 1
-              ? "Location permission denied. Allow GPS in your browser or choose a Sri Lankan location manually below."
-              : "Device GPS unavailable right now. Please choose a Sri Lankan location manually below.";
-          showGateNotice(msg);
-          manualPickerPanel?.classList.add("is-open");
-          chooseManualBtn?.setAttribute("aria-expanded", "true");
-
-          await enterFinderWorkspace({
-            heading: "Sri Lanka Overview",
-            insetLabel: "All Sri Lanka • OpenStreetMap",
-            lat: null,
-            lng: null,
-            labelPrefix: "📍 Location permission needed — choose an area to search nearby Tuks",
-            zoom: SRI_LANKA_OVERVIEW_ZOOM,
-            keepGateVisible: true,
-          });
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
-      );
-    });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    );
   }
 
-  if (chooseManualBtn && manualPickerPanel) {
-    chooseManualBtn.addEventListener("click", () => {
-      const open = !manualPickerPanel.classList.contains("is-open");
-      manualPickerPanel.classList.toggle("is-open", open);
-      chooseManualBtn.setAttribute("aria-expanded", String(open));
-    });
+  if (allowLocationBtn) {
+    allowLocationBtn.addEventListener("click", requestRealCustomerLocation);
   }
-
-  document.querySelectorAll("[data-manual-city]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const city = MANUAL_CITIES[btn.dataset.manualCity] || MANUAL_CITIES.colombo;
-      enterFinderWorkspace({
-        heading: city.heading,
-        insetLabel: city.label,
-        lat: city.lat,
-        lng: city.lng,
-        labelPrefix: "📍 Manual Sri Lanka location",
-        zoom: CUSTOMER_FOCUS_ZOOM,
-        keepGateVisible: false,
-      });
-    });
-  });
 
   if (changeLocationBtn) {
     changeLocationBtn.addEventListener("click", () => {
-      stopPolling();
-      if (finderWorkspace) finderWorkspace.classList.remove("is-active");
-      if (locationGateWrap) locationGateWrap.style.display = "block";
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (locationGateWrap) {
+        locationGateWrap.style.display = "block";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      requestRealCustomerLocation();
     });
   }
 
@@ -500,7 +463,11 @@
     const filterBar = document.querySelector(".distance-pills");
     if (filterBar) {
       const pills = filterBar.querySelectorAll("[data-max-meters]");
-      if (pills[0]) pills[0].textContent = `Within 5 km (${nearbyDrivers.length})`;
+      if (pills[0]) {
+        pills[0].textContent = hasSearchCoordinates
+          ? `Within 5 km (${nearbyDrivers.length})`
+          : "Within 5 km";
+      }
     }
 
     updateCustomerMarkerOnMap();
@@ -514,16 +481,16 @@
         const empty = document.createElement("div");
         empty.className = "driver-card empty-nearby-card";
         empty.innerHTML = `
-          <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">No Live GPS Drivers Nearby</h3>
+          <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">No nearby Tuk drivers available right now.</h3>
           <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9375rem;">
             ${escapeHtml(
               errorMsg ||
                 (hasSearchCoordinates
                   ? "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."
-                  : "Allow location permission or choose a Sri Lankan city above to find nearby drivers.")
+                  : "Allow location permission above to search for real nearby Tuk drivers.")
             )}
           </p>
-          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Open Driver Dashboard to Turn On Live GPS →</a>
+          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard →</a>
         `;
         listEl.appendChild(empty);
       } else {
@@ -580,11 +547,15 @@
 
     if (!driver) {
       if (banner) banner.style.display = "none";
-      if (mobileStickyCallBtn) mobileStickyCallBtn.onclick = null;
+      if (mobileStickyCallBtn) {
+        mobileStickyCallBtn.style.display = "none";
+        mobileStickyCallBtn.onclick = null;
+      }
       return;
     }
 
     if (banner) banner.style.display = "flex";
+    if (mobileStickyCallBtn) mobileStickyCallBtn.style.display = "inline-flex";
 
     const bannerName = document.getElementById("bannerDriverName");
     const bannerMeta = document.getElementById("bannerDriverMeta");
@@ -722,6 +693,17 @@
       ],
     });
   }
+
+  // Boot immediately with real Sri Lanka OpenStreetMap view (zero fake location or fake drivers)
+  enterFinderWorkspace({
+    heading: "Sri Lanka Map",
+    insetLabel: "All Sri Lanka • OpenStreetMap",
+    lat: null,
+    lng: null,
+    labelPrefix: "Allow location access to discover nearby available Tuk drivers.",
+    zoom: SRI_LANKA_OVERVIEW_ZOOM,
+    keepGateVisible: true,
+  });
 
   window.addEventListener("beforeunload", stopPolling);
 })();

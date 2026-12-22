@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AtoZ TukGo — Driver Dashboard | Welcome, Nimal</title>
-  <meta name="description" content="AtoZ TukGo Driver Dashboard visual prototype. Control availability, location sharing, and incoming customer requests." />
+  <title>AtoZ TukGo — Driver Dashboard</title>
+  <meta name="description" content="AtoZ TukGo Driver Dashboard. Control availability, live GPS sharing, and driver profile." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -61,23 +61,14 @@
     </nav>
   </div>
 
-  <!-- =====================================================================
-       MAIN: STEP 4 — DRIVER DASHBOARD PROTOTYPE
-       ===================================================================== -->
   <main class="dash-main">
     <div class="container">
-      <!-- Prototype Navigation Context -->
+      <!-- Top Bar Navigation -->
       <div class="prototype-flow-bar">
         <a href="index.html" class="back-home-link">← Homepage</a>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <div class="flow-nav-pills" aria-label="Prototype Step Switcher">
-            <a href="find-tuk.html" class="flow-nav-pill">Customer Map</a>
-            <a href="become-driver.html" class="flow-nav-pill">Registration</a>
-            <a href="admin-approval.html" class="flow-nav-pill">Admin UI</a>
-            <a href="driver-dashboard.html" class="flow-nav-pill is-active">Driver Dashboard</a>
-          </div>
+          <a href="find-tuk.html" class="btn btn-outline btn-sm">Customer Map</a>
           <button type="button" class="btn btn-outline btn-sm" id="driverLogoutBtn" style="display:none;">Sign Out</button>
-          <button type="button" class="btn btn-danger-outline btn-sm" id="toggleBlockedPreviewBtn" style="display:none;">Preview Blocked State</button>
         </div>
       </div>
 
@@ -258,17 +249,17 @@
       <!-- 1. WELCOME HEADER CARD (Above the Fold) -->
       <section class="welcome-hero-card" id="dash-top" aria-label="Driver Welcome Header">
         <div class="welcome-driver-left">
-          <img src="assets/driver-nimal.jpg" alt="Nimal Perera" class="welcome-avatar" />
+          <img src="assets/driver-nimal.jpg" alt="Driver profile photo" id="welcomeAvatar" class="welcome-avatar" />
           <div>
-            <h1 id="welcomeGreeting">Welcome, Nimal 👋</h1>
+            <h1 id="welcomeGreeting">Welcome</h1>
             <div class="welcome-submeta">
-              <strong id="welcomeFullName">Nimal Perera</strong>
-              <span id="welcomeVehicleReg">🛺 Tuk • WP ABC-1234</span>
-              <span class="tabular" id="welcomeRating">⭐ 4.8 Rating</span>
+              <strong id="welcomeFullName">—</strong>
+              <span id="welcomeVehicleReg">🛺 —</span>
+              <span class="tabular" id="welcomeRating">⭐ —</span>
             </div>
           </div>
         </div>
-        <span class="dash-header-badge" id="welcomeApprovedBadge">Approved ✓ • Colombo 07</span>
+        <span class="dash-header-badge" id="welcomeApprovedBadge">Checking status...</span>
       </section>
 
       <div class="dash-grid">
@@ -292,6 +283,7 @@
             <button type="button" class="btn btn-primary btn-go-control" id="mainAvailabilityBtn">
               🟢 GO AVAILABLE
             </button>
+            <p id="availabilityFeedback" role="alert" style="display:none;margin:10px 0 0;font-size:0.875rem;font-weight:700;color:#991B1B;"></p>
 
             <!-- 7 & 8. Blocked Account Disabled Control (Shown ONLY when BLOCKED) -->
             <div id="blockedAccountBox" style="display:none;padding:16px;border-radius:var(--radius-md);background:#FEF2F2;border:2px solid #EF4444;margin-top:6px;">
@@ -323,56 +315,6 @@
                 <strong>APPROVED + AVAILABLE</strong>
                 <span>Driver IS visible to nearby customers.</span>
               </div>
-            </div>
-          </section>
-
-          <!-- 8 & 9. COMING TO YOU STATUS / CUSTOMER REQUEST PROTOTYPE -->
-          <section class="dash-card request-card" id="dashRequestCard" style="display:none;" aria-label="Incoming Customer Request">
-            <!-- Incoming Call / Customer Request State -->
-            <div id="requestIncomingState">
-              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-                <span class="eyebrow eyebrow-yellow" style="margin-bottom:0;">📞 Customer Request (Prototype)</span>
-                <span style="font-size:0.8125rem;font-weight:800;color:var(--slate-600);">Direct Phone Call</span>
-              </div>
-              <h2 style="margin:0 0 6px;font-size:1.3125rem;font-weight:800;">Customer nearby</h2>
-              <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.96875rem;font-weight:700;color:var(--black);">
-                <span>📍 Colombo 07</span>
-                <span class="tabular">Approx. distance: 300m</span>
-              </div>
-
-              <div class="request-actions-row">
-                <button type="button" class="btn btn-primary btn-lg" id="comingToYouBtn">
-                  🟢 COMING TO YOU
-                </button>
-                <button type="button" class="btn btn-danger-outline btn-lg" id="notAvailableBtn">
-                  🔴 NOT AVAILABLE
-                </button>
-              </div>
-              <p id="declinedFeedback" style="display:none;margin:12px 0 0;font-size:0.875rem;font-weight:700;color:#991B1B;"></p>
-            </div>
-
-            <!-- Active Coming To You State -->
-            <div id="comingActiveState" style="display:none;">
-              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-                <span class="big-status-badge is-coming">🟢 COMING TO YOU</span>
-                <span class="tabular" style="font-weight:800;color:var(--green-darker);">300m • ~2 min</span>
-              </div>
-              <h2 style="margin:0 0 4px;font-size:1.25rem;font-weight:800;">You are heading to the customer.</h2>
-              <p style="margin:0;color:var(--slate-600);font-size:0.90625rem;">
-                Visual sample route shown to customer (no real navigation yet):
-              </p>
-
-              <div class="route-visual-strip">
-                <div class="route-arrow-bar">
-                  <span>🛺 Driver (Nimal)</span>
-                  <span class="route-dashes">→ → →</span>
-                  <span>📍 Customer</span>
-                </div>
-              </div>
-
-              <button type="button" class="btn btn-primary btn-go-control" id="arrivedFinishedBtn">
-                ✅ ARRIVED / FINISHED
-              </button>
             </div>
           </section>
 
@@ -410,126 +352,57 @@
         </div>
 
         <!-- ===============================================================
-             RIGHT COLUMN: SAMPLE CUSTOMER VIEW ("WHAT CUSTOMERS SEE") + PROFILE
+             RIGHT COLUMN: DRIVER PROFILE
              =============================================================== -->
         <div class="dash-col">
-          <!-- 6. SAMPLE CUSTOMER VIEW -->
-          <section class="dash-card" aria-label="What Customers See Preview">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-              <h2 style="margin:0;font-size:1.1875rem;font-weight:800;">What customers see</h2>
-              <span style="font-size:0.75rem;font-weight:700;color:var(--slate-500);">Live Prototype Sync</span>
-            </div>
-
-            <div class="customer-preview-box">
-              <!-- Hidden State (When Driver is OFFLINE) -->
-              <div class="customer-hidden-state" id="customerHiddenView">
-                <strong>Not visible</strong>
-                <p>Your Tuk is currently hidden from customers.</p>
-              </div>
-
-              <!-- Visible State (When Driver is AVAILABLE or COMING TO YOU) -->
-              <div id="customerVisibleView" style="display:none;">
-                <div class="mini-map-preview">
-                  <svg width="100%" height="100%" viewBox="0 0 360 155" preserveAspectRatio="xMidYMid slice" aria-label="Miniature Sri Lanka Map Preview">
-                    <rect width="360" height="155" fill="#EEF4F1" />
-                    <path d="M0 0 L48 0 L55 155 L0 155 Z" fill="#CBE7F5" />
-                    <rect x="200" y="25" width="90" height="55" rx="12" fill="#D5F0DF" />
-                    <g fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round">
-                      <path d="M68 0 L68 155" />
-                      <path d="M48 78 L360 72" />
-                      <path d="M175 0 L175 155" />
-                    </g>
-                    <!-- Route line -->
-                    <path d="M105 48 L105 76 L245 76" fill="none" stroke="#0D9448" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round" />
-                    <!-- Driver Pin -->
-                    <g transform="translate(105, 48)">
-                      <rect x="-56" y="-16" width="112" height="28" rx="14" fill="#FFFFFF" stroke="#0D9448" stroke-width="2" />
-                      <text x="0" y="2" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="800">🛺 Nimal — 300m</text>
-                    </g>
-                    <!-- Customer Pin -->
-                    <g transform="translate(245, 76)">
-                      <circle r="16" fill="#0D9448" fill-opacity="0.18" />
-                      <circle r="7" fill="#0F172A" stroke="#FFFFFF" stroke-width="2" />
-                      <rect x="-28" y="12" width="56" height="20" rx="10" fill="#0F172A" />
-                      <text x="0" y="25" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="800">📍 YOU</text>
-                    </g>
-                  </svg>
-                </div>
-
-                <div class="customer-preview-card">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                    <div>
-                      <strong style="font-size:1rem;color:var(--black);display:block;">🛺 Nimal — 300m</strong>
-                      <span class="tabular" style="font-size:0.84375rem;font-weight:700;color:var(--slate-600);" id="customerCardStatusMeta">🟢 Available • ⭐ 4.8</span>
-                    </div>
-                    <span class="status-pill" id="customerCardBadge">🟢 Available</span>
-                  </div>
-                  <button type="button" class="btn btn-primary btn-sm btn-block" id="customerPreviewCallBtn">
-                    📞 CALL DRIVER
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 10. DRIVER PROFILE (NO NIC / PASSWORD EXPOSED) -->
+          <!-- DRIVER PROFILE (NO NIC / PIN EXPOSED) -->
           <section class="dash-card" id="dash-profile" aria-label="Driver Profile">
             <div class="review-profile-head" style="margin-bottom:12px;padding-bottom:12px;">
-              <img src="assets/driver-nimal.jpg" alt="Nimal Perera" class="driver-avatar-photo" />
+              <img src="assets/driver-nimal.jpg" alt="Driver profile photo" id="profileAvatar" class="driver-avatar-photo" />
               <div>
                 <span style="font-size:0.72rem;font-weight:800;color:var(--slate-500);text-transform:uppercase;">Driver Profile</span>
-                <h2 style="margin:2px 0 4px;font-size:1.25rem;" id="profileNameHeading">Nimal Perera</h2>
-                <span class="status-pill" id="profileApprovalBadge">Approved ✓</span>
+                <h2 style="margin:2px 0 4px;font-size:1.25rem;" id="profileNameHeading">—</h2>
+                <span class="status-pill" id="profileApprovalBadge">—</span>
               </div>
             </div>
 
             <div class="profile-kv-grid">
               <div class="profile-kv">
                 <span>Rating</span>
-                <strong class="tabular" id="profileRating">⭐ 4.8</strong>
+                <strong class="tabular" id="profileRating">⭐ —</strong>
               </div>
               <div class="profile-kv">
                 <span>Vehicle</span>
-                <strong>Tuk</strong>
+                <strong id="profileVehicleType">Tuk</strong>
               </div>
               <div class="profile-kv">
                 <span>Registration</span>
-                <strong class="tabular" id="profileReg">WP ABC-1234</strong>
+                <strong class="tabular" id="profileReg">—</strong>
               </div>
               <div class="profile-kv">
                 <span>Colour</span>
-                <strong id="profileColour">Green &amp; Black</strong>
+                <strong id="profileColour">—</strong>
               </div>
               <div class="profile-kv">
                 <span>Service Area</span>
-                <strong id="profileArea">Colombo 07</strong>
+                <strong id="profileArea">—</strong>
               </div>
               <div class="profile-kv">
-                <span>Status</span>
-                <strong id="profileStatusKv">Approved ✓</strong>
+                <span>Account Status</span>
+                <strong id="profileStatusKv">—</strong>
+              </div>
+              <div class="profile-kv" style="grid-column:1 / -1;">
+                <span>Payment Status</span>
+                <strong id="profilePaymentStatus">—</strong>
               </div>
             </div>
 
             <div style="padding:11px 13px;border-radius:var(--radius-sm);background:var(--surface-muted);border:1px solid var(--border);font-size:0.8125rem;font-weight:700;color:var(--slate-600);">
-              🔒 Privacy Protected: NIC, password, and private admin verification records are not shown publicly.
+              🔒 Privacy Protected: NIC, 6-digit PIN, and private admin verification records are not shown publicly.
             </div>
           </section>
         </div>
       </div>
-
-      <!-- 14. PROTOTYPE STATE FLOW TRACKER -->
-      <section class="state-flow-strip" aria-label="Prototype State Flow">
-        <h2 style="margin:0;font-size:1.125rem;font-weight:800;">Driver Availability Flow (Interactive State Tracker)</h2>
-        <div class="state-flow-nodes">
-          <div class="flow-node is-current" data-flow-node="offline">1. 🔴 OFFLINE</div>
-          <div class="flow-node" data-flow-node="go-available">2. Press 🟢 GO AVAILABLE</div>
-          <div class="flow-node" data-flow-node="available">3. 🟢 AVAILABLE (Visible)</div>
-          <div class="flow-node" data-flow-node="call">4. Customer 📞 CALL DRIVER</div>
-          <div class="flow-node" data-flow-node="coming">5. 🟢 COMING TO YOU (🛺 → 📍)</div>
-          <div class="flow-node" data-flow-node="finished">6. ✅ ARRIVED / FINISHED → 🟢 AVAILABLE</div>
-          <div class="flow-node" data-flow-node="back-offline">7. 🔴 GO OFFLINE (Hidden)</div>
-        </div>
-      </section>
       </div>
     </div>
   </main>
@@ -553,13 +426,12 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;border:none;">
-        <span>© 2026 AtoZ TukGo Driver Dashboard Prototype.</span>
+        <span>© 2026 AtoZ TukGo Driver Dashboard.</span>
         <span>Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
   </footer>
 
-  <script src="proto-state.js"></script>
   <script src="driver-dashboard.js"></script>
 </body>
 </html>

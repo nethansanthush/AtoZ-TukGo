@@ -46,8 +46,6 @@
   // Session & State
   let driverToken = sessionStorage.getItem(DRIVER_TOKEN_KEY) || null;
   let activeDriver = null;
-  let activeRequestId = null;
-  let completedOnce = false;
 
   // Real GPS Watcher State
   let gpsWatchId = null;
@@ -81,7 +79,6 @@
   const savePinBtn = document.getElementById("savePinBtn");
   const backToLoginBtn = document.getElementById("backToLoginBtn");
   const logoutBtn = document.getElementById("driverLogoutBtn");
-  const toggleBlockedBtn = document.getElementById("toggleBlockedPreviewBtn");
 
   // Dashboard Elements
   const availCard = document.getElementById("dash-availability");
@@ -89,19 +86,12 @@
   const availabilityHeadline = document.getElementById("availabilityHeadline");
   const availabilitySubtext = document.getElementById("availabilitySubtext");
   const mainBtn = document.getElementById("mainAvailabilityBtn");
+  const availabilityFeedback = document.getElementById("availabilityFeedback");
   const blockedAccountBox = document.getElementById("blockedAccountBox");
   const blockedReasonText = document.getElementById("blockedReasonText");
 
   const ruleOfflineTile = document.getElementById("ruleOfflineTile");
   const ruleAvailableTile = document.getElementById("ruleAvailableTile");
-
-  const dashRequestCard = document.getElementById("dashRequestCard");
-  const requestIncomingState = document.getElementById("requestIncomingState");
-  const comingActiveState = document.getElementById("comingActiveState");
-  const comingToYouBtn = document.getElementById("comingToYouBtn");
-  const notAvailableBtn = document.getElementById("notAvailableBtn");
-  const declinedFeedback = document.getElementById("declinedFeedback");
-  const arrivedFinishedBtn = document.getElementById("arrivedFinishedBtn");
 
   const locationStatusCard = document.getElementById("locationStatusCard");
   const locationStatusTitle = document.getElementById("locationStatusTitle");
@@ -113,12 +103,6 @@
 
   const todayCurrentStatus = document.getElementById("todayCurrentStatus");
   const todayAvailabilityText = document.getElementById("todayAvailabilityText");
-
-  const customerHiddenView = document.getElementById("customerHiddenView");
-  const customerVisibleView = document.getElementById("customerVisibleView");
-  const customerCardStatusMeta = document.getElementById("customerCardStatusMeta");
-  const customerCardBadge = document.getElementById("customerCardBadge");
-  const customerPreviewCallBtn = document.getElementById("customerPreviewCallBtn");
 
   function openPinSetupMode({ mode = "setup", idNumber = "", subtitle = "", challengeMsg = "" } = {}) {
     if (loginMainView) loginMainView.style.display = "none";
@@ -156,7 +140,6 @@
     if (pinSetupView) pinSetupView.style.display = "none";
     if (dashboardShell) dashboardShell.style.display = "none";
     if (logoutBtn) logoutBtn.style.display = "none";
-    if (toggleBlockedBtn) toggleBlockedBtn.style.display = "none";
 
     if (loginErrorEl) {
       loginErrorEl.textContent = message;
@@ -172,7 +155,6 @@
     if (loginGate) loginGate.style.display = "none";
     if (dashboardShell) dashboardShell.style.display = "block";
     if (logoutBtn) logoutBtn.style.display = "inline-flex";
-    if (toggleBlockedBtn) toggleBlockedBtn.style.display = "inline-flex";
     if (loginErrorEl) loginErrorEl.style.display = "none";
   }
 
@@ -194,12 +176,6 @@
     const data = await apiRequest("/api/drivers/me");
     activeDriver = data.driver;
     return activeDriver;
-  }
-
-  function highlightFlowNode(nodeKey) {
-    document.querySelectorAll("[data-flow-node]").forEach((el) => {
-      el.classList.toggle("is-current", el.dataset.flowNode === nodeKey);
-    });
   }
 
   /* ------------------------------------------------------------------------
@@ -309,9 +285,28 @@
 
     setTxt("profileNameHeading", driver.name);
     setTxt("profileRating", `⭐ ${driver.rating}`);
+    setTxt("profileVehicleType", driver.vehicleType || "Tuk");
     setTxt("profileReg", driver.regNo);
     setTxt("profileColour", driver.colour);
     setTxt("profileArea", driver.area);
+
+    const welcomeAvatar = document.getElementById("welcomeAvatar");
+    const profileAvatar = document.getElementById("profileAvatar");
+    if (driver.photoUrl) {
+      if (welcomeAvatar) welcomeAvatar.src = driver.photoUrl;
+      if (profileAvatar) profileAvatar.src = driver.photoUrl;
+    }
+
+    const paymentEl = document.getElementById("profilePaymentStatus");
+    if (paymentEl) {
+      if (driver.paymentStatus === "overdue") {
+        paymentEl.textContent = driver.dueDate ? `🔴 Overdue (Due ${driver.dueDate})` : "🔴 Overdue";
+      } else if (driver.paymentStatus === "due") {
+        paymentEl.textContent = driver.dueDate ? `⚠️ Payment Due (${driver.dueDate})` : "⚠️ Payment Due";
+      } else {
+        paymentEl.textContent = "🟢 Paid";
+      }
+    }
 
     const badge = document.getElementById("profileApprovalBadge");
     const statusKv = document.getElementById("profileStatusKv");
@@ -327,12 +322,6 @@
         badge.style.color = "";
         statusKv.textContent = "Approved ✓";
       }
-    }
-
-    if (toggleBlockedBtn) {
-      toggleBlockedBtn.textContent = driver.blocked
-        ? "Exit Blocked Preview"
-        : "Preview Blocked State";
     }
   }
 
@@ -408,13 +397,6 @@
     if (ruleOfflineTile) ruleOfflineTile.classList.toggle("is-active-rule", isOffline || isBlocked);
     if (ruleAvailableTile) ruleAvailableTile.classList.toggle("is-active-rule", isAvailable || isComing);
 
-    if (dashRequestCard) {
-      dashRequestCard.style.display = isBlocked || isOffline ? "none" : "block";
-      dashRequestCard.classList.toggle("is-coming-active", isComing);
-    }
-    if (requestIncomingState) requestIncomingState.style.display = isAvailable ? "block" : "none";
-    if (comingActiveState) comingActiveState.style.display = isComing ? "block" : "none";
-
     // Real GPS Location Card
     if (locationStatusCard && locationStatusTitle && locationStatusDesc) {
       const locOn = !isOffline && !isBlocked;
@@ -478,30 +460,6 @@
         todayCurrentStatus.textContent = "🟢 Coming to You";
         todayAvailabilityText.textContent = "Heading to customer";
       }
-    }
-
-    if (customerHiddenView && customerVisibleView) {
-      customerHiddenView.style.display = isOffline || isBlocked ? "block" : "none";
-      customerVisibleView.style.display = isOffline || isBlocked ? "none" : "block";
-    }
-    if (customerCardStatusMeta && customerCardBadge) {
-      if (isComing) {
-        customerCardStatusMeta.textContent = `🟢 Coming to You • ⭐ ${activeDriver.rating}`;
-        customerCardBadge.textContent = "🟢 COMING TO YOU";
-        customerCardBadge.classList.add("coming");
-      } else {
-        customerCardStatusMeta.textContent = `🟢 Available • ⭐ ${activeDriver.rating}`;
-        customerCardBadge.textContent = "🟢 Available";
-        customerCardBadge.classList.remove("coming");
-      }
-    }
-
-    if (isBlocked || isOffline) {
-      highlightFlowNode(completedOnce ? "back-offline" : "offline");
-    } else if (isAvailable) {
-      highlightFlowNode(completedOnce ? "finished" : "available");
-    } else {
-      highlightFlowNode("coming");
     }
   }
 
@@ -703,13 +661,14 @@
   }
 
   /* ------------------------------------------------------------------------
-     Availability, Request, and GPS Actions
+     Real Availability & GPS Actions
      ------------------------------------------------------------------------ */
   if (mainBtn) {
     mainBtn.addEventListener("click", async () => {
       if (!activeDriver || activeDriver.blocked) return;
       const goAvailable = activeDriver.availabilityStatus === "offline";
       mainBtn.disabled = true;
+      if (availabilityFeedback) availabilityFeedback.style.display = "none";
 
       try {
         const data = await apiRequest("/api/drivers/availability", {
@@ -730,102 +689,14 @@
           showLoginGate(err.message);
           return;
         }
-        if (declinedFeedback) {
-          declinedFeedback.style.display = "block";
-          declinedFeedback.textContent = err.message;
+        if (availabilityFeedback) {
+          availabilityFeedback.style.display = "block";
+          availabilityFeedback.textContent = err.message;
         }
         render();
       } finally {
         mainBtn.disabled = false;
       }
-    });
-  }
-
-  if (comingToYouBtn) {
-    comingToYouBtn.addEventListener("click", async () => {
-      if (!activeDriver) return;
-      try {
-        const created = await apiRequest("/api/driver-requests", {
-          method: "POST",
-          body: JSON.stringify({ driverId: activeDriver.id }),
-        });
-        activeRequestId = created.request.id;
-        const accepted = await apiRequest(`/api/driver-requests/${activeRequestId}/accept`, {
-          method: "POST",
-        });
-        activeDriver = accepted.driver;
-        render();
-      } catch (err) {
-        if (err.status === 401 || err.status === 403) {
-          showLoginGate(err.message);
-          return;
-        }
-        if (declinedFeedback) {
-          declinedFeedback.style.display = "block";
-          declinedFeedback.textContent = err.message;
-        }
-      }
-    });
-  }
-
-  if (notAvailableBtn && declinedFeedback) {
-    notAvailableBtn.addEventListener("click", () => {
-      declinedFeedback.style.display = "block";
-      declinedFeedback.textContent =
-        "Request marked Not Available. Tap 🔴 GO OFFLINE above if you are finished working.";
-    });
-  }
-
-  if (arrivedFinishedBtn) {
-    arrivedFinishedBtn.addEventListener("click", async () => {
-      completedOnce = true;
-      try {
-        if (activeRequestId) {
-          const resp = await apiRequest(`/api/driver-requests/${activeRequestId}/complete`, {
-            method: "POST",
-          });
-          activeDriver = resp.driver;
-          activeRequestId = null;
-        } else {
-          const resp = await apiRequest("/api/drivers/availability", {
-            method: "POST",
-            body: JSON.stringify({ available: true }),
-          });
-          activeDriver = resp.driver;
-        }
-        render();
-      } catch (err) {
-        if (err.status === 401 || err.status === 403) {
-          showLoginGate(err.message);
-          return;
-        }
-        if (declinedFeedback) {
-          declinedFeedback.style.display = "block";
-          declinedFeedback.textContent = err.message;
-        }
-      }
-    });
-  }
-
-  if (customerPreviewCallBtn) {
-    customerPreviewCallBtn.addEventListener("click", () => {
-      highlightFlowNode("call");
-      dashRequestCard?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-  }
-
-  if (toggleBlockedBtn) {
-    toggleBlockedBtn.addEventListener("click", () => {
-      if (!activeDriver) return;
-      activeDriver = {
-        ...activeDriver,
-        blocked: !activeDriver.blocked,
-        blockReason: !activeDriver.blocked ? "Payment overdue" : "",
-      };
-      if (activeDriver.blocked) {
-        stopGpsWatcher();
-      }
-      render();
     });
   }
 

@@ -54,7 +54,6 @@
       <a href="find-tuk.html" class="mobile-nav-link">Find a Tuk <span>→</span></a>
       <a href="index.html#how-it-works" class="mobile-nav-link">How It Works <span>→</span></a>
       <a href="become-driver.html" class="mobile-nav-link">Become a Driver <span>→</span></a>
-      <a href="admin-approval.html" class="mobile-nav-link">Admin Approval UI <span>→</span></a>
       <a href="driver-dashboard.html" class="mobile-nav-link">Driver Dashboard <span>→</span></a>
     </nav>
     <div class="mobile-drawer-actions">
@@ -65,14 +64,13 @@
 
   <main class="step3-main">
     <div class="container">
-      <!-- Prototype Flow Navigation Bar -->
+      <!-- Top Navigation Bar -->
       <div class="prototype-flow-bar">
         <a href="index.html" class="back-home-link">← Back to AtoZ TukGo</a>
-        <div class="flow-nav-pills" aria-label="Step 3 Prototype Views">
-          <a href="become-driver.html" class="flow-nav-pill is-active">1. Registration</a>
-          <a href="application-status.html" class="flow-nav-pill">2. App Status</a>
-          <a href="admin-approval.html" class="flow-nav-pill">3. Admin Approval</a>
-          <a href="driver-dashboard.html" class="flow-nav-pill">4. Driver Dashboard</a>
+        <div class="flow-nav-pills" aria-label="Driver Navigation">
+          <a href="become-driver.html" class="flow-nav-pill is-active">Registration</a>
+          <a href="application-status.html" class="flow-nav-pill">Application Status</a>
+          <a href="driver-dashboard.html" class="flow-nav-pill">Driver Login</a>
         </div>
       </div>
 
@@ -110,7 +108,7 @@
             <h3>Simple Approval &amp; Onboarding</h3>
             <div class="journey-mini-steps">
               <div class="journey-mini-step"><span>1</span><span>Enter personal &amp; Tuk details</span></div>
-              <div class="journey-mini-step"><span>2</span><span>Upload licence &amp; vehicle documents</span></div>
+              <div class="journey-mini-step"><span>2</span><span>Upload driver &amp; vehicle photos</span></div>
               <div class="journey-mini-step"><span>3</span><span>Submit → 🟡 Pending Admin Approval</span></div>
               <div class="journey-mini-step"><span>4</span><span>✅ Approved → Driver logs in (🔴 Offline)</span></div>
               <div class="journey-mini-step"><span>5</span><span>Tap 🟢 GO AVAILABLE → Appear on map</span></div>
@@ -149,25 +147,25 @@
               <div class="form-grid form-grid-2">
                 <div class="form-field">
                   <label for="fullName">Full Name</label>
-                  <input class="form-input" id="fullName" type="text" value="Nimal Perera" placeholder="e.g. Nimal Perera" required />
+                  <input class="form-input" id="fullName" type="text" placeholder="Enter full name" required />
                 </div>
                 <div class="form-field">
                   <label for="nicNumber">NIC / ID Number</label>
-                  <input class="form-input" id="nicNumber" type="text" value="198812345678" placeholder="e.g. 901234567V or 1990..." required />
+                  <input class="form-input" id="nicNumber" type="text" placeholder="e.g. 901234567V or 199012345678" required />
                   <span class="field-hint">🔒 Private — never visible to customers</span>
                 </div>
                 <div class="form-field">
                   <label for="phoneNumber">Phone Number</label>
-                  <input class="form-input" id="phoneNumber" type="tel" value="077 412 8821" placeholder="077 XXX XXXX" required />
+                  <input class="form-input" id="phoneNumber" type="tel" placeholder="07X XXX XXXX" required />
                 </div>
                 <div class="form-field">
                   <label for="whatsappNumber">WhatsApp Number</label>
-                  <input class="form-input" id="whatsappNumber" type="tel" value="077 412 8821" placeholder="077 XXX XXXX" required />
+                  <input class="form-input" id="whatsappNumber" type="tel" placeholder="07X XXX XXXX" required />
                   <span class="field-hint">For admin onboarding updates only</span>
                 </div>
                 <div class="form-field" style="grid-column:1 / -1;">
                   <label for="emailOptional">Email (Optional)</label>
-                  <input class="form-input" id="emailOptional" type="email" placeholder="nimal@example.lk (optional)" />
+                  <input class="form-input" id="emailOptional" type="email" placeholder="yourname@example.com (optional)" />
                 </div>
               </div>
 
@@ -185,7 +183,7 @@
               <div class="form-grid form-grid-2">
                 <div class="form-field">
                   <label for="vehicleReg">Vehicle Registration Number</label>
-                  <input class="form-input" id="vehicleReg" type="text" value="WP ABC-1234" placeholder="e.g. WP ABC-1234" required />
+                  <input class="form-input" id="vehicleReg" type="text" placeholder="e.g. WP ABC-1234" required />
                 </div>
                 <div class="form-field">
                   <label for="vehicleType">Vehicle Type</label>
@@ -195,11 +193,11 @@
                 </div>
                 <div class="form-field">
                   <label for="vehicleModel">Vehicle Model</label>
-                  <input class="form-input" id="vehicleModel" type="text" value="Bajaj RE 4S" placeholder="e.g. Bajaj RE / Piaggio Ape" required />
+                  <input class="form-input" id="vehicleModel" type="text" placeholder="e.g. Bajaj RE / Piaggio Ape" required />
                 </div>
                 <div class="form-field">
                   <label for="vehicleColour">Vehicle Colour</label>
-                  <input class="form-input" id="vehicleColour" type="text" value="Green &amp; Black" placeholder="e.g. Green, Red, Blue" required />
+                  <input class="form-input" id="vehicleColour" type="text" placeholder="e.g. Green, Red, Blue" required />
                 </div>
               </div>
 
@@ -209,43 +207,29 @@
               </div>
             </div>
 
-            <!-- STEP 3: VERIFICATION DOCUMENTS & SERVICE AREA -->
+            <!-- STEP 3: PHOTOS & OPERATING AREA -->
             <div class="wizard-pane" data-pane="3">
-              <h2>Step 3 — Verification Documents</h2>
-              <p class="wizard-pane-sub">Tap each card to preview document attachment (visual prototype — no files uploaded to a server).</p>
+              <h2>Step 3 — Driver &amp; Vehicle Photos</h2>
+              <p class="wizard-pane-sub">Select clear photos of yourself and your Tuk / Three-Wheeler for verification.</p>
 
               <div class="upload-cards-grid">
-                <button type="button" class="upload-card is-uploaded" data-upload-card>
+                <label class="upload-card" data-upload-card>
+                  <input type="file" id="driverPhotoInput" accept="image/*" hidden />
                   <div class="upload-card-icon">📷</div>
                   <div>
                     <strong>📷 Upload Driver Photo</strong>
-                    <span>✓ Sample attached: driver_nimal.jpg</span>
+                    <span>Tap to select driver photo</span>
                   </div>
-                </button>
+                </label>
 
-                <button type="button" class="upload-card is-uploaded" data-upload-card>
+                <label class="upload-card" data-upload-card>
+                  <input type="file" id="vehiclePhotoInput" accept="image/*" hidden />
                   <div class="upload-card-icon">📷</div>
                   <div>
                     <strong>📷 Upload Vehicle Photo</strong>
-                    <span>✓ Sample attached: tuk_front.jpg</span>
+                    <span>Tap to select vehicle photo</span>
                   </div>
-                </button>
-
-                <button type="button" class="upload-card" data-upload-card>
-                  <div class="upload-card-icon">📄</div>
-                  <div>
-                    <strong>📄 Upload Driving Licence</strong>
-                    <span>Tap to attach licence photo</span>
-                  </div>
-                </button>
-
-                <button type="button" class="upload-card" data-upload-card>
-                  <div class="upload-card-icon">📄</div>
-                  <div>
-                    <strong>📄 Upload Vehicle Registration</strong>
-                    <span>Tap to attach registration book</span>
-                  </div>
-                </button>
+                </label>
               </div>
 
               <!-- SERVICE AREA -->
@@ -253,30 +237,35 @@
                 <h3>Where do you usually operate?</h3>
                 <div class="form-grid form-grid-2">
                   <div class="form-field">
-                    <label for="provinceSelect">Province</label>
-                    <select class="form-select" id="provinceSelect">
-                      <option value="Western Province" selected>Western Province</option>
+                    <label for="provinceSelect">Province <span aria-hidden="true">*</span></label>
+                    <select class="form-select" id="provinceSelect" required>
+                      <option value="" selected>Select Province</option>
+                      <option value="Western Province">Western Province</option>
                       <option value="Central Province">Central Province</option>
                       <option value="Southern Province">Southern Province</option>
+                      <option value="Northern Province">Northern Province</option>
+                      <option value="Eastern Province">Eastern Province</option>
                       <option value="North Western Province">North Western Province</option>
+                      <option value="North Central Province">North Central Province</option>
+                      <option value="Uva Province">Uva Province</option>
+                      <option value="Sabaragamuwa Province">Sabaragamuwa Province</option>
                     </select>
                   </div>
                   <div class="form-field">
-                    <label for="districtSelect">District</label>
-                    <select class="form-select" id="districtSelect">
-                      <option value="Colombo District" selected>Colombo District</option>
-                      <option value="Gampaha District">Gampaha District</option>
-                      <option value="Kandy District">Kandy District</option>
-                      <option value="Galle District">Galle District</option>
+                    <label for="districtSelect">District <span aria-hidden="true">*</span></label>
+                    <select class="form-select" id="districtSelect" required disabled>
+                      <option value="" selected>Select District</option>
                     </select>
                   </div>
-                  <div class="form-field">
-                    <label for="cityTownSelect">City / Town</label>
-                    <input class="form-input" id="cityTownSelect" type="text" value="Colombo" />
-                  </div>
-                  <div class="form-field">
-                    <label for="mainServiceArea">Main service area</label>
-                    <input class="form-input" id="mainServiceArea" type="text" value="Colombo 07" />
+                  <div class="form-field" style="grid-column: 1 / -1;">
+                    <label for="cityTownSelect">City / Town <span aria-hidden="true">*</span></label>
+                    <input
+                      class="form-input"
+                      id="cityTownSelect"
+                      type="text"
+                      placeholder="Enter City / Town"
+                      required
+                    />
                   </div>
                 </div>
 
@@ -300,13 +289,13 @@
               <div class="form-grid">
                 <div class="form-field">
                   <label for="accountPhone">Phone Number</label>
-                  <input class="form-input" id="accountPhone" type="tel" value="077 412 8821" readonly style="background:var(--surface-muted);" />
+                  <input class="form-input" id="accountPhone" type="tel" placeholder="Phone number from Step 1" readonly style="background:var(--surface-muted);" />
                 </div>
 
                 <div class="form-field">
                   <label for="accountPassword">Password</label>
                   <div class="password-wrap">
-                    <input class="form-input" id="accountPassword" type="password" value="TukGo2026!" placeholder="Create a password" required />
+                    <input class="form-input" id="accountPassword" type="password" placeholder="Create a password" required />
                     <button type="button" class="password-toggle-btn" data-toggle-pw="accountPassword">Show</button>
                   </div>
                 </div>
@@ -314,7 +303,7 @@
                 <div class="form-field">
                   <label for="accountConfirmPassword">Confirm Password</label>
                   <div class="password-wrap">
-                    <input class="form-input" id="accountConfirmPassword" type="password" value="TukGo2026!" placeholder="Re-enter password" required />
+                    <input class="form-input" id="accountConfirmPassword" type="password" placeholder="Re-enter password" required />
                     <button type="button" class="password-toggle-btn" data-toggle-pw="accountConfirmPassword">Show</button>
                   </div>
                 </div>
@@ -352,10 +341,10 @@
         </div>
 
         <p style="margin:16px auto 8px;max-width:460px;color:var(--slate-600);font-weight:600;">
-          Our team will review your driver and vehicle information before approval.
+          Our team will review your driver and vehicle information before approval. Once approved, sign in using your Driver ID / NIC and set your 6-digit PIN.
         </p>
 
-        <div class="app-id-box tabular">Application ID: ATG-000124</div>
+        <div class="app-id-box tabular" id="submittedAppIdBox" style="display:none;"></div>
 
         <div style="display:flex;flex-direction:column;gap:12px;max-width:340px;margin:18px auto 0;">
           <a href="application-status.html" class="btn btn-primary btn-lg btn-block">View Application Status</a>
@@ -393,9 +382,8 @@
         </div>
 
         <div class="footer-col">
-          <h4>Prototype &amp; Legal</h4>
+          <h4>Company &amp; Legal</h4>
           <ul class="footer-links">
-            <li><a href="admin-approval.html">Admin Approval UI</a></li>
             <li><a href="index.html#about">About</a></li>
             <li><a href="index.html#contact">Contact</a></li>
           </ul>
@@ -403,7 +391,7 @@
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 AtoZ TukGo. Visual UI/UX Prototype.</span>
+        <span>© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
         <span>Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>

@@ -1,6 +1,5 @@
 /* ==========================================================================
-   AtoZ TukGo — Step 3: Become a Driver & Multi-Step Registration Script
-   (Visual prototype only — no real uploads, database, or auth)
+   AtoZ TukGo — Become a Driver Multi-Step Registration Script
    ========================================================================== */
 
 (() => {
@@ -38,7 +37,7 @@
   const STEP_TITLES = {
     1: "Step 1 of 4 — Personal Details",
     2: "Step 2 of 4 — Vehicle Details",
-    3: "Step 3 of 4 — Verification Documents & Service Area",
+    3: "Step 3 of 4 — Driver & Vehicle Photos & Operating Area",
     4: "Step 4 of 4 — Create Driver Account",
   };
 
@@ -70,7 +69,7 @@
     const phoneInput = document.getElementById("phoneNumber");
     const accountPhone = document.getElementById("accountPhone");
     if (phoneInput && accountPhone) {
-      accountPhone.value = phoneInput.value || "077 412 8821";
+      accountPhone.value = phoneInput.value.trim();
     }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -93,26 +92,97 @@
     });
   }
 
+  // Exact official mapping: all 9 Sri Lankan Provinces -> all 25 Districts
+  const SRI_LANKA_PROVINCE_DISTRICTS = {
+    "Western Province": ["Colombo District", "Gampaha District", "Kalutara District"],
+    "Central Province": ["Kandy District", "Matale District", "Nuwara Eliya District"],
+    "Southern Province": ["Galle District", "Matara District", "Hambantota District"],
+    "Northern Province": [
+      "Jaffna District",
+      "Kilinochchi District",
+      "Mannar District",
+      "Mullaitivu District",
+      "Vavuniya District",
+    ],
+    "Eastern Province": ["Batticaloa District", "Ampara District", "Trincomalee District"],
+    "North Western Province": ["Kurunegala District", "Puttalam District"],
+    "North Central Province": ["Anuradhapura District", "Polonnaruwa District"],
+    "Uva Province": ["Badulla District", "Monaragala District"],
+    "Sabaragamuwa Province": ["Ratnapura District", "Kegalle District"],
+  };
+
+  const provinceSelect = document.getElementById("provinceSelect");
+  const districtSelect = document.getElementById("districtSelect");
+  const cityTownSelect = document.getElementById("cityTownSelect");
+
+  function populateDistrictsForProvince() {
+    if (!provinceSelect || !districtSelect) return;
+    const province = provinceSelect.value;
+    const districts = SRI_LANKA_PROVINCE_DISTRICTS[province] || [];
+
+    districtSelect.innerHTML = "";
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select District";
+    placeholder.selected = true;
+    districtSelect.appendChild(placeholder);
+
+    districts.forEach((dist) => {
+      const opt = document.createElement("option");
+      opt.value = dist;
+      opt.textContent = dist;
+      districtSelect.appendChild(opt);
+    });
+
+    districtSelect.disabled = districts.length === 0;
+    districtSelect.value = "";
+  }
+
+  if (provinceSelect && districtSelect) {
+    populateDistrictsForProvince();
+    provinceSelect.addEventListener("change", populateDistrictsForProvince);
+  }
+
   document.querySelectorAll("[data-next-step]").forEach((btn) => {
-    btn.addEventListener("click", () => goToStep(Number(btn.dataset.nextStep)));
+    btn.addEventListener("click", () => {
+      const nextStep = Number(btn.dataset.nextStep);
+      const activePane = document.querySelector(`.wizard-pane[data-pane="${currentStep}"]`);
+      if (activePane) {
+        const fields = Array.from(activePane.querySelectorAll("input, select"));
+        for (const field of fields) {
+          if (field === cityTownSelect) {
+            field.value = field.value.trim();
+          }
+          if (!field.disabled && !field.checkValidity()) {
+            field.reportValidity();
+            return;
+          }
+        }
+      }
+      goToStep(nextStep);
+    });
   });
 
   document.querySelectorAll("[data-prev-step]").forEach((btn) => {
     btn.addEventListener("click", () => goToStep(Number(btn.dataset.prevStep)));
   });
 
-  // Visual Upload Card Toggle (Prototype Simulation Only)
+  // Real File Selection Feedback for Photo Cards
   document.querySelectorAll("[data-upload-card]").forEach((card) => {
+    const fileInput = card.querySelector('input[type="file"]');
     const labelSpan = card.querySelector("span");
     const defaultText = labelSpan ? labelSpan.textContent : "";
-    card.addEventListener("click", () => {
-      const uploaded = card.classList.toggle("is-uploaded");
-      if (labelSpan) {
-        labelSpan.textContent = uploaded
-          ? "✓ Sample document attached (tap to clear)"
-          : defaultText.startsWith("✓")
-            ? "Tap to attach sample document"
-            : defaultText;
+    if (!fileInput) return;
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (file) {
+        card.classList.add("is-uploaded");
+        if (labelSpan) labelSpan.textContent = `✓ Selected: ${file.name}`;
+      } else {
+        card.classList.remove("is-uploaded");
+        if (labelSpan) labelSpan.textContent = defaultText;
       }
     });
   });
@@ -133,6 +203,27 @@
   if (form) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
+      const pw = document.getElementById("accountPassword");
+      const confirmPw = document.getElementById("accountConfirmPassword");
+      const terms = document.getElementById("termsAgreeCheck");
+
+      if (pw && !pw.checkValidity()) {
+        pw.reportValidity();
+        return;
+      }
+      if (confirmPw && pw && confirmPw.value !== pw.value) {
+        confirmPw.setCustomValidity("Passwords do not match.");
+        confirmPw.reportValidity();
+        confirmPw.setCustomValidity("");
+        return;
+      }
+      if (terms && !terms.checked) {
+        terms.setCustomValidity("Please agree to the Terms & Conditions.");
+        terms.reportValidity();
+        terms.setCustomValidity("");
+        return;
+      }
+
       if (wizardView) wizardView.style.display = "none";
       if (successView) successView.style.display = "block";
       window.scrollTo({ top: 0, behavior: "smooth" });
