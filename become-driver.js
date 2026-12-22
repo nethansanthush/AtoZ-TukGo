@@ -5,6 +5,11 @@
 (() => {
   "use strict";
 
+  const i18n = window.AtoZI18n;
+  const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
+  const tProvince = (name) => (i18n ? i18n.tProvince(name) : name);
+  const tDistrict = (name) => (i18n ? i18n.tDistrict(name) : name);
+
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mobileDrawer = document.getElementById("mobileDrawer");
@@ -34,11 +39,11 @@
   const startRegBtn = document.getElementById("startRegBtn");
   const cancelWizardBtn = document.getElementById("cancelWizardBtn");
 
-  const STEP_TITLES = {
-    1: "Step 1 of 4 — Personal Details",
-    2: "Step 2 of 4 — Vehicle Details",
-    3: "Step 3 of 4 — Driver & Vehicle Photos & Operating Area",
-    4: "Step 4 of 4 — Create Driver Account",
+  const STEP_TITLE_KEYS = {
+    1: "reg.step1Label",
+    2: "reg.step2Label",
+    3: "reg.step3Label",
+    4: "reg.step4Label",
   };
 
   let currentStep = 1;
@@ -61,7 +66,7 @@
     const fill = document.getElementById("wizardProgressFill");
     const percentVal = stepNum * 25;
 
-    if (label) label.textContent = STEP_TITLES[stepNum] || "";
+    if (label) label.textContent = t(STEP_TITLE_KEYS[stepNum] || "reg.step1Label");
     if (pct) pct.textContent = `${percentVal}%`;
     if (fill) fill.style.width = `${percentVal}%`;
 
@@ -115,8 +120,20 @@
   const districtSelect = document.getElementById("districtSelect");
   const cityTownSelect = document.getElementById("cityTownSelect");
 
-  function populateDistrictsForProvince() {
+  function translateProvinceOptions() {
+    if (!provinceSelect) return;
+    Array.from(provinceSelect.options).forEach((opt) => {
+      if (!opt.value) {
+        opt.textContent = t("reg.selectProvince");
+      } else {
+        opt.textContent = tProvince(opt.value);
+      }
+    });
+  }
+
+  function populateDistrictsForProvince(preserveSelection = false) {
     if (!provinceSelect || !districtSelect) return;
+    const prevDistrict = preserveSelection ? districtSelect.value : "";
     const province = provinceSelect.value;
     const districts = SRI_LANKA_PROVINCE_DISTRICTS[province] || [];
 
@@ -124,24 +141,25 @@
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "Select District";
-    placeholder.selected = true;
+    placeholder.textContent = t("reg.selectDistrict");
     districtSelect.appendChild(placeholder);
 
     districts.forEach((dist) => {
       const opt = document.createElement("option");
       opt.value = dist;
-      opt.textContent = dist;
+      opt.textContent = tDistrict(dist);
       districtSelect.appendChild(opt);
     });
 
     districtSelect.disabled = districts.length === 0;
-    districtSelect.value = "";
+    districtSelect.value =
+      preserveSelection && districts.includes(prevDistrict) ? prevDistrict : "";
   }
 
   if (provinceSelect && districtSelect) {
-    populateDistrictsForProvince();
-    provinceSelect.addEventListener("change", populateDistrictsForProvince);
+    translateProvinceOptions();
+    populateDistrictsForProvince(false);
+    provinceSelect.addEventListener("change", () => populateDistrictsForProvince(false));
   }
 
   document.querySelectorAll("[data-next-step]").forEach((btn) => {
@@ -169,34 +187,57 @@
   });
 
   // Real File Selection Feedback for Photo Cards
-  document.querySelectorAll("[data-upload-card]").forEach((card) => {
-    const fileInput = card.querySelector('input[type="file"]');
-    const labelSpan = card.querySelector("span");
-    const defaultText = labelSpan ? labelSpan.textContent : "";
-    if (!fileInput) return;
-
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files && fileInput.files[0];
+  function syncUploadCardTexts() {
+    document.querySelectorAll("[data-upload-card]").forEach((card) => {
+      const fileInput = card.querySelector('input[type="file"]');
+      const labelSpan = card.querySelector("span");
+      const defaultKey = card.getAttribute("data-default-key") || "";
+      const file = fileInput && fileInput.files && fileInput.files[0];
       if (file) {
         card.classList.add("is-uploaded");
-        if (labelSpan) labelSpan.textContent = `✓ Selected: ${file.name}`;
+        if (labelSpan) labelSpan.textContent = t("reg.selectedFile", { name: file.name });
       } else {
         card.classList.remove("is-uploaded");
-        if (labelSpan) labelSpan.textContent = defaultText;
+        if (labelSpan && defaultKey) labelSpan.textContent = t(defaultKey);
       }
     });
+  }
+
+  document.querySelectorAll("[data-upload-card]").forEach((card) => {
+    const fileInput = card.querySelector('input[type="file"]');
+    if (!fileInput) return;
+    fileInput.addEventListener("change", syncUploadCardTexts);
   });
 
   // Password Visibility Toggle
+  function syncPasswordToggleLabels() {
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      const isVisible = input && input.type !== "password";
+      btn.textContent = isVisible ? t("reg.hide") : t("reg.show");
+    });
+  }
+
   document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const input = document.getElementById(btn.dataset.togglePw);
       if (!input) return;
       const isHidden = input.type === "password";
       input.type = isHidden ? "text" : "password";
-      btn.textContent = isHidden ? "Hide" : "Show";
+      syncPasswordToggleLabels();
     });
   });
+
+  if (i18n) {
+    i18n.onChange(() => {
+      translateProvinceOptions();
+      populateDistrictsForProvince(true);
+      syncUploadCardTexts();
+      syncPasswordToggleLabels();
+      const label = document.getElementById("wizardStepLabel");
+      if (label) label.textContent = t(STEP_TITLE_KEYS[currentStep] || "reg.step1Label");
+    });
+  }
 
   // Submit Registration -> Registration Submitted View
   const form = document.getElementById("driverRegForm");
@@ -212,13 +253,13 @@
         return;
       }
       if (confirmPw && pw && confirmPw.value !== pw.value) {
-        confirmPw.setCustomValidity("Passwords do not match.");
+        confirmPw.setCustomValidity(t("reg.errPasswordMismatch"));
         confirmPw.reportValidity();
         confirmPw.setCustomValidity("");
         return;
       }
       if (terms && !terms.checked) {
-        terms.setCustomValidity("Please agree to the Terms & Conditions.");
+        terms.setCustomValidity(t("reg.errAgreeTerms"));
         terms.reportValidity();
         terms.setCustomValidity("");
         return;

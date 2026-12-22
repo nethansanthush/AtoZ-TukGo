@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Find a Tuk Near You — AtoZ TukGo | Sri Lanka Nearby Tuk Finder</title>
-  <meta name="description" content="Allow location or choose a Sri Lankan city to discover nearby available Tuk drivers and call them directly." />
+  <title data-i18n="meta.findTitle">Find a Tuk Near You — AtoZ TukGo | Sri Lanka Nearby Tuk Finder</title>
+  <meta name="description" data-i18n-content="meta.findDesc" content="Allow location or choose a Sri Lankan city to discover nearby available Tuk drivers and call them directly." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -23,25 +23,29 @@
         <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
         <div class="brand-text">
           <span class="brand-name">AtoZ <span>TukGo</span></span>
-          <span class="brand-sub">Sri Lanka Mobility</span>
+          <span class="brand-sub" data-i18n="brand.sub">Sri Lanka Mobility</span>
         </div>
       </a>
 
       <nav class="desktop-nav" aria-label="Primary Navigation">
-        <a href="index.html#home">Home</a>
-        <a href="find-tuk.html" style="color:var(--green-primary);">Find a Tuk</a>
-        <a href="index.html#how-it-works">How It Works</a>
-        <a href="index.html#become-driver">Become a Driver</a>
-        <a href="index.html#about">About</a>
-        <a href="index.html#contact">Contact</a>
+        <a href="index.html#home" data-i18n="nav.home">Home</a>
+        <a href="find-tuk.html" style="color:var(--green-primary);" data-i18n="nav.findTuk">Find a Tuk</a>
+        <a href="index.html#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
+        <a href="index.html#become-driver" data-i18n="nav.becomeDriver">Become a Driver</a>
+        <a href="index.html#about" data-i18n="nav.about">About</a>
+        <a href="index.html#contact" data-i18n="nav.contact">Contact</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-outline btn-sm" data-modal="driver-login">Driver Login</button>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm">Find a Tuk</a>
+        <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+          <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-modal="driver-login" data-i18n="nav.driverLogin">Driver Login</button>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.findTuk">Find a Tuk</a>
       </div>
 
-      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" data-i18n-aria="nav.openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
@@ -53,17 +57,23 @@
 
   <!-- Mobile Navigation Drawer -->
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer-lang-bar">
+      <div class="lang-switch" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+        <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+      </div>
+    </div>
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
-      <a href="index.html#home" class="mobile-nav-link">Home <span>→</span></a>
-      <a href="find-tuk.html" class="mobile-nav-link">Find a Tuk <span>→</span></a>
-      <a href="index.html#how-it-works" class="mobile-nav-link">How It Works <span>→</span></a>
-      <a href="index.html#become-driver" class="mobile-nav-link">Become a Driver <span>→</span></a>
-      <a href="index.html#about" class="mobile-nav-link">About <span>→</span></a>
-      <a href="index.html#contact" class="mobile-nav-link">Contact <span>→</span></a>
+      <a href="index.html#home" class="mobile-nav-link"><span data-i18n="nav.home">Home</span> <span>→</span></a>
+      <a href="find-tuk.html" class="mobile-nav-link"><span data-i18n="nav.findTuk">Find a Tuk</span> <span>→</span></a>
+      <a href="index.html#how-it-works" class="mobile-nav-link"><span data-i18n="nav.howItWorks">How It Works</span> <span>→</span></a>
+      <a href="index.html#become-driver" class="mobile-nav-link"><span data-i18n="nav.becomeDriver">Become a Driver</span> <span>→</span></a>
+      <a href="index.html#about" class="mobile-nav-link"><span data-i18n="nav.about">About</span> <span>→</span></a>
+      <a href="index.html#contact" class="mobile-nav-link"><span data-i18n="nav.contact">Contact</span> <span>→</span></a>
     </nav>
     <div class="mobile-drawer-actions">
-      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">📍 Find Tuk Near Me</a>
-      <button type="button" class="btn btn-outline btn-lg btn-block" data-modal="driver-login">Driver Login</button>
+      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link" data-i18n="nav.findNearMe">📍 Find Tuk Near Me</a>
+      <button type="button" class="btn btn-outline btn-lg btn-block" data-modal="driver-login" data-i18n="nav.driverLogin">Driver Login</button>
     </div>
   </div>
 
@@ -73,10 +83,10 @@
   <main class="finder-page-main">
     <div class="container">
       <div class="finder-breadcrumb">
-        <a href="index.html" class="back-home-link">← Back to Homepage</a>
+        <a href="index.html" class="back-home-link" data-i18n="find.backHome">← Back to Homepage</a>
         <span class="step-indicator-pill">
           <span class="accent-dot"></span>
-          <span>Nearby Tuk Finder • Live Sri Lanka Map</span>
+          <span data-i18n="find.stepPill">Nearby Tuk Finder • Live Sri Lanka Map</span>
         </span>
       </div>
 
@@ -87,31 +97,31 @@
         <div class="location-gate-card" id="locationGateCard">
           <div id="gateDefaultContent">
             <div class="gate-icon-ring" aria-hidden="true">📍</div>
-            <span class="gate-kicker">🇱🇰 Sri Lanka Tuk Discovery</span>
-            <h1 class="gate-title" id="allowLocationTitle">Allow Location</h1>
-            <p class="gate-lead">Find Tuk drivers near your current location</p>
-            <p class="gate-desc">
+            <span class="gate-kicker" data-i18n="find.kicker">🇱🇰 Sri Lanka Tuk Discovery</span>
+            <h1 class="gate-title" id="allowLocationTitle" data-i18n="find.gateTitle">Allow Location</h1>
+            <p class="gate-lead" data-i18n="find.gateLead">Find Tuk drivers near your current location</p>
+            <p class="gate-desc" data-i18n="find.gateDesc">
               Allow location access to discover available Tuk drivers near you.
             </p>
 
             <div class="gate-actions">
-              <button type="button" class="btn btn-primary btn-lg btn-block" id="allowLocationBtn">
+              <button type="button" class="btn btn-primary btn-lg btn-block" id="allowLocationBtn" data-i18n="map.allowLocation">
                 📍 Allow Location
               </button>
             </div>
 
             <div class="gate-trust-strip">
-              <span>📞 Direct Phone Call Only</span>
-              <span>💯 0% Ride Commission</span>
-              <span>🔒 Privacy Protected</span>
+              <span data-i18n="find.trustCall">📞 Direct Phone Call Only</span>
+              <span data-i18n="find.trustZero">💯 0% Ride Commission</span>
+              <span data-i18n="find.trustPrivacy">🔒 Privacy Protected</span>
             </div>
           </div>
 
           <!-- Locating State -->
           <div class="locating-overlay" id="locatingOverlay" aria-live="polite">
             <div class="locating-spinner" aria-hidden="true"></div>
-            <h2 style="margin:0 0 8px;font-size:1.35rem;font-weight:800;">Finding Nearby Tuks in Sri Lanka...</h2>
-            <p style="margin:0;color:var(--slate-600);">Checking live available drivers near your location</p>
+            <h2 style="margin:0 0 8px;font-size:1.35rem;font-weight:800;" data-i18n="find.locatingTitle">Finding Nearby Tuks in Sri Lanka...</h2>
+            <p style="margin:0;color:var(--slate-600);" data-i18n="find.locatingDesc">Checking live available drivers near your location</p>
           </div>
         </div>
       </section>
@@ -125,12 +135,12 @@
           <div class="location-status-group">
             <div class="location-pin-badge">📍</div>
             <div>
-              <strong id="activeAreaHeading">Sri Lanka Map</strong>
-              <span id="activeAreaStatus">Allow location access to discover nearby available Tuk drivers.</span>
+              <strong id="activeAreaHeading" data-i18n="find.sriLankaMap">Sri Lanka Map</strong>
+              <span id="activeAreaStatus" data-i18n="find.defaultAreaStatus">Allow location access to discover nearby available Tuk drivers.</span>
             </div>
           </div>
           <div class="location-controls">
-            <button type="button" class="btn btn-outline btn-sm" id="changeLocationBtn">
+            <button type="button" class="btn btn-outline btn-sm" id="changeLocationBtn" data-i18n="find.useGpsBtn">
               📍 Use GPS Location
             </button>
           </div>
@@ -139,14 +149,14 @@
         <!-- Distance Filters & Map Mode Toggle -->
         <div class="filter-bar">
           <div class="distance-pills" role="group" aria-label="Distance Filter">
-            <button type="button" class="distance-pill is-active" data-max-meters="5000">Within 5 km</button>
-            <button type="button" class="distance-pill" data-max-meters="1000">Within 1 km</button>
-            <button type="button" class="distance-pill" data-max-meters="2500">Within 2.5 km</button>
+            <button type="button" class="distance-pill is-active" data-max-meters="5000" data-i18n="map.within5km">Within 5 km</button>
+            <button type="button" class="distance-pill" data-max-meters="1000" data-i18n="map.within1km">Within 1 km</button>
+            <button type="button" class="distance-pill" data-max-meters="2500" data-i18n="map.within2_5km">Within 2.5 km</button>
           </div>
 
           <div class="map-view-toggle" role="group" aria-label="Sri Lanka Map View">
-            <button type="button" class="view-btn" id="finderStreetBtn">Near Me</button>
-            <button type="button" class="view-btn is-active" id="finderIslandBtn">All Sri Lanka</button>
+            <button type="button" class="view-btn" id="finderStreetBtn" data-i18n="map.nearMe">Near Me</button>
+            <button type="button" class="view-btn is-active" id="finderIslandBtn" data-i18n="map.allSriLanka">All Sri Lanka</button>
           </div>
         </div>
 
@@ -158,11 +168,11 @@
               <div class="map-top-overlays">
                 <div class="sl-inset-card">
                   <div>
-                    <strong>Sri Lanka Road Map</strong>
-                    <span id="finderInsetLabel">OpenStreetMap • Live</span>
+                    <strong data-i18n="map.roadMap">Sri Lanka Road Map</strong>
+                    <span id="finderInsetLabel" data-i18n="find.insetLive">OpenStreetMap • Live</span>
                   </div>
                 </div>
-                <button type="button" class="btn btn-dark btn-sm map-recenter-btn" id="recenterMapBtn">
+                <button type="button" class="btn btn-dark btn-sm map-recenter-btn" id="recenterMapBtn" data-i18n="map.recenter">
                   📍 Re-center
                 </button>
               </div>
@@ -175,30 +185,30 @@
               <div class="map-selected-info">
                 <div class="tuk-avatar" style="width:40px;height:40px;font-size:1.25rem;">🛺</div>
                 <div>
-                  <strong id="bannerDriverName">Select a Driver</strong>
-                  <span id="bannerDriverMeta">Tap a 🛺 marker on the map</span>
+                  <strong id="bannerDriverName" data-i18n="find.bannerSelectDriver">Select a Driver</strong>
+                  <span id="bannerDriverMeta" data-i18n="find.bannerTapMarker">Tap a 🛺 marker on the map</span>
                 </div>
               </div>
-              <a href="#" class="btn btn-primary btn-sm" id="bannerCallBtn">
+              <a href="#" class="btn btn-primary btn-sm" id="bannerCallBtn" data-i18n="map.callDriverBtn">
                 📞 CALL DRIVER
               </a>
             </div>
 
             <div class="map-legend-bar">
               <div class="legend-items">
-                <span class="legend-item">📍 <strong>YOU</strong></span>
-                <span class="legend-item">🛺 Available Tuk</span>
-                <span class="legend-item">📞 Phone Call Direct</span>
+                <span class="legend-item" data-i18n-html="map.legendYouShortHtml">📍 <strong>YOU</strong></span>
+                <span class="legend-item" data-i18n="map.legendAvailTuk">🛺 Available Tuk</span>
+                <span class="legend-item" data-i18n="map.legendPhoneDirect">📞 Phone Call Direct</span>
               </div>
-              <span style="color:var(--slate-500);font-weight:600;">Tap any 🛺 marker for details</span>
+              <span style="color:var(--slate-500);font-weight:600;" data-i18n="find.tapMarkerHint">Tap any 🛺 marker for details</span>
             </div>
           </div>
 
           <!-- Nearby Tuk Drivers Panel (Populated exclusively from GET /api/drivers/nearby) -->
           <div class="finder-drivers-list" id="finderDriversList">
             <div class="drivers-panel-header">
-              <h2 style="margin:0;font-size:1.3125rem;font-weight:800;">Nearby Tuk Drivers</h2>
-              <span class="call-only-badge">📞 Phone Call Only</span>
+              <h2 style="margin:0;font-size:1.3125rem;font-weight:800;" data-i18n="map.nearbyDriversHeading">Nearby Tuk Drivers</h2>
+              <span class="call-only-badge" data-i18n="map.phoneCallOnly">📞 Phone Call Only</span>
             </div>
           </div>
         </div>
@@ -218,48 +228,48 @@
             <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img footer-logo-img" />
             <div class="brand-text">
               <span class="brand-name" style="color:#FFFFFF;">AtoZ <span>TukGo</span></span>
-              <span class="brand-sub" style="color:#94A3B8;">Sri Lanka Mobility</span>
+              <span class="brand-sub" style="color:#94A3B8;" data-i18n="brand.sub">Sri Lanka Mobility</span>
             </div>
           </a>
-          <p class="footer-tagline">Find Nearby. Go Your Way.</p>
-          <p class="footer-desc">
+          <p class="footer-tagline" data-i18n="brand.tagline">Find Nearby. Go Your Way.</p>
+          <p class="footer-desc" data-i18n="footer.desc">
             Connecting Sri Lankan passengers and nearby approved Tuk drivers through direct phone calls and clear approach maps.
           </p>
         </div>
 
         <div class="footer-col">
-          <h4>Platform</h4>
+          <h4 data-i18n="footer.platform">Platform</h4>
           <ul class="footer-links">
-            <li><a href="index.html#home">Home</a></li>
-            <li><a href="find-tuk.html">Find a Tuk</a></li>
-            <li><a href="index.html#how-it-works">How It Works</a></li>
-            <li><a href="index.html#become-driver">Become a Driver</a></li>
-            <li><a href="#driver-login" data-modal="driver-login">Driver Login</a></li>
+            <li><a href="index.html#home" data-i18n="nav.home">Home</a></li>
+            <li><a href="find-tuk.html" data-i18n="nav.findTuk">Find a Tuk</a></li>
+            <li><a href="index.html#how-it-works" data-i18n="nav.howItWorks">How It Works</a></li>
+            <li><a href="index.html#become-driver" data-i18n="nav.becomeDriver">Become a Driver</a></li>
+            <li><a href="#driver-login" data-modal="driver-login" data-i18n="nav.driverLogin">Driver Login</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>Company &amp; Legal</h4>
+          <h4 data-i18n="footer.companyLegal">Company &amp; Legal</h4>
           <ul class="footer-links">
-            <li><a href="index.html#about">About</a></li>
-            <li><a href="index.html#contact">Contact</a></li>
-            <li><a href="#privacy" data-modal="privacy">Privacy Policy</a></li>
-            <li><a href="#terms" data-modal="terms">Terms &amp; Conditions</a></li>
+            <li><a href="index.html#about" data-i18n="nav.about">About</a></li>
+            <li><a href="index.html#contact" data-i18n="nav.contact">Contact</a></li>
+            <li><a href="#privacy" data-modal="privacy" data-i18n="footer.privacy">Privacy Policy</a></li>
+            <li><a href="#terms" data-modal="terms" data-i18n="footer.terms">Terms &amp; Conditions</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
-        <span>Part of the AtoZ Company Family • Sri Lanka</span>
+        <span data-i18n="footer.copyright">© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
+        <span data-i18n="footer.family">Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
   </footer>
 
   <!-- Mobile Sticky Bottom Quick-Bar -->
   <div class="mobile-sticky-bar" aria-label="Quick Mobile Actions">
-    <a href="index.html" class="btn btn-outline">← Home</a>
-    <button type="button" class="btn btn-primary" id="mobileStickyCallBtn" style="display:none;">📞 Call Driver</button>
+    <a href="index.html" class="btn btn-outline" data-i18n="find.mobileHome">← Home</a>
+    <button type="button" class="btn btn-primary" id="mobileStickyCallBtn" style="display:none;" data-i18n="find.mobileCallDriver">📞 Call Driver</button>
   </div>
 
   <!-- Prototype Modal -->
@@ -267,7 +277,7 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <h3 id="modalTitle">Preview</h3>
-        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">✕</button>
+        <button type="button" class="modal-close" id="modalCloseBtn" data-i18n-aria="nav.close" aria-label="Close modal">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-actions" id="modalActions"></div>
@@ -275,6 +285,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="atoz-i18n.js"></script>
   <script src="find-tuk.js"></script>
 </body>
 </html>

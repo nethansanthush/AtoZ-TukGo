@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AtoZ TukGo — Find Nearby. Go Your Way. | Sri Lanka Tuk Discovery</title>
-  <meta name="description" content="Find nearby available Tuk drivers across Sri Lanka and call them directly. Zero ride commission. See your driver's approach on the map." />
+  <title data-i18n="meta.homeTitle">AtoZ TukGo — Find Nearby. Go Your Way. | Sri Lanka Tuk Discovery</title>
+  <meta name="description" data-i18n-content="meta.homeDesc" content="Find nearby available Tuk drivers across Sri Lanka and call them directly. Zero ride commission. See your driver's approach on the map." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -22,47 +22,54 @@
         <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
         <div class="brand-text">
           <span class="brand-name">AtoZ <span>TukGo</span></span>
-          <span class="brand-sub">Sri Lanka Mobility</span>
+          <span class="brand-sub" data-i18n="brand.sub">Sri Lanka Mobility</span>
         </div>
       </a>
 
       <nav class="desktop-nav" aria-label="Primary Navigation">
-        <a href="#home">Home</a>
-        <a href="#find-tuk">Find a Tuk</a>
-        <a href="#how-it-works">How It Works</a>
-        <a href="#become-driver">Become a Driver</a>
-        <a href="#about">About</a>
-        <a href="#contact">Contact</a>
+        <a href="#home" data-i18n="nav.home">Home</a>
+        <a href="#find-tuk" data-i18n="nav.findTuk">Find a Tuk</a>
+        <a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
+        <a href="#become-driver" data-i18n="nav.becomeDriver">Become a Driver</a>
+        <a href="#about" data-i18n="nav.about">About</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
       </nav>
 
-      <div class="header-actions">
-        <a href="/driver-dashboard.html" class="btn btn-outline btn-sm">Driver Login</a>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm">Find a Tuk</a>
-      </div>
+      <div class="header-right header-right--with-lang">
+        <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+          <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        </div>
 
-      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-      </button>
+        <div class="header-actions">
+          <a href="/driver-dashboard.html" class="btn btn-outline btn-sm" data-i18n="nav.driverLogin">Driver Login</a>
+          <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.findTuk">Find a Tuk</a>
+        </div>
+
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" data-i18n-aria="nav.openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- Mobile Navigation Drawer -->
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
-      <a href="#home" class="mobile-nav-link">Home <span>→</span></a>
-      <a href="#find-tuk" class="mobile-nav-link">Find a Tuk <span>→</span></a>
-      <a href="#how-it-works" class="mobile-nav-link">How It Works <span>→</span></a>
-      <a href="#become-driver" class="mobile-nav-link">Become a Driver <span>→</span></a>
-      <a href="#about" class="mobile-nav-link">About <span>→</span></a>
-      <a href="#contact" class="mobile-nav-link">Contact <span>→</span></a>
+      <a href="#home" class="mobile-nav-link"><span data-i18n="nav.home">Home</span> <span>→</span></a>
+      <a href="#find-tuk" class="mobile-nav-link"><span data-i18n="nav.findTuk">Find a Tuk</span> <span>→</span></a>
+      <a href="#how-it-works" class="mobile-nav-link"><span data-i18n="nav.howItWorks">How It Works</span> <span>→</span></a>
+      <a href="#become-driver" class="mobile-nav-link"><span data-i18n="nav.becomeDriver">Become a Driver</span> <span>→</span></a>
+      <a href="#about" class="mobile-nav-link"><span data-i18n="nav.about">About</span> <span>→</span></a>
+      <a href="#contact" class="mobile-nav-link"><span data-i18n="nav.contact">Contact</span> <span>→</span></a>
     </nav>
     <div class="mobile-drawer-actions">
-      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">📍 Find Tuk Near Me</a>
-      <a href="/driver-dashboard.html" class="btn btn-outline btn-lg btn-block">Driver Login</a>
+      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link" data-i18n="nav.findNearMe">📍 Find Tuk Near Me</a>
+      <a href="/driver-dashboard.html" class="btn btn-outline btn-lg btn-block" data-i18n="nav.driverLogin">Driver Login</a>
     </div>
   </div>
 
@@ -76,35 +83,35 @@
           <div class="hero-content">
             <div class="hero-pill">
               <span class="dot-accent"></span>
-              <span>Sri Lanka • Phone Call Direct • 0% Commission</span>
+              <span data-i18n="home.heroPill">Sri Lanka • Phone Call Direct • 0% Commission</span>
             </div>
 
-            <h1 class="hero-title">
+            <h1 class="hero-title" data-i18n-html="home.heroTitleHtml">
               Find a <span class="highlight">Tuk</span> Near You
             </h1>
 
-            <p class="hero-subtitle">
+            <p class="hero-subtitle" data-i18n="home.heroSubtitle">
               Discover nearby available Tuk drivers and call them directly.
             </p>
 
             <div class="hero-ctas">
-              <a href="find-tuk.html" class="btn btn-primary btn-lg" id="heroFindTukBtn">
+              <a href="find-tuk.html" class="btn btn-primary btn-lg" id="heroFindTukBtn" data-i18n="nav.findNearMe">
                 📍 Find Tuk Near Me
               </a>
-              <a href="become-driver.html" class="btn btn-outline btn-lg">
+              <a href="become-driver.html" class="btn btn-outline btn-lg" data-i18n="nav.becomeDriver">
                 Become a Driver
               </a>
             </div>
 
             <div class="hero-trust-row">
               <span class="hero-trust-item">
-                <span class="check-badge">✓</span> Direct 📞 Phone Call Only
+                <span class="check-badge">✓</span> <span data-i18n="home.trustCall">Direct 📞 Phone Call Only</span>
               </span>
               <span class="hero-trust-item">
-                <span class="check-badge">✓</span> Live Driver Approach Map
+                <span class="check-badge">✓</span> <span data-i18n="home.trustMap">Live Driver Approach Map</span>
               </span>
               <span class="hero-trust-item">
-                <span class="check-badge">✓</span> Approved Sri Lankan Drivers
+                <span class="check-badge">✓</span> <span data-i18n="home.trustApproved">Approved Sri Lankan Drivers</span>
               </span>
             </div>
           </div>
@@ -113,7 +120,7 @@
             <div class="hero-photo-frame">
               <img src="assets/hero-tuk.jpg" alt="Modern green and black Sri Lankan Tuk-Tuk parked on a sunlit palm-lined avenue in Colombo" />
               <div class="hero-overlay-top" style="justify-content:flex-end;">
-                <span class="hero-badge-glass" style="background:#0F172A;color:#FACC15;">
+                <span class="hero-badge-glass" style="background:#0F172A;color:#FACC15;" data-i18n="brand.tagline">
                   Find Nearby. Go Your Way.
                 </span>
               </div>
@@ -123,14 +130,14 @@
 
         <!-- 6-Step Visual Story Strip -->
         <div class="story-strip" aria-label="AtoZ TukGo Experience Overview">
-          <div class="story-strip-label">How AtoZ TukGo works in seconds</div>
+          <div class="story-strip-label" data-i18n="home.storyLabel">How AtoZ TukGo works in seconds</div>
           <div class="story-steps-grid">
-            <div class="story-chip"><span class="story-chip-icon">📍</span><span>Find a Tuk near you</span></div>
-            <div class="story-chip"><span class="story-chip-icon">🛺</span><span>See nearby available Tuk drivers</span></div>
-            <div class="story-chip"><span class="story-chip-icon">📞</span><span>Call the driver</span></div>
-            <div class="story-chip"><span class="story-chip-icon">🛺</span><span>Driver comes to you</span></div>
-            <div class="story-chip"><span class="story-chip-icon">🗺️</span><span>See the driver's approach on the map</span></div>
-            <div class="story-chip"><span class="story-chip-icon">🚕</span><span>Start your journey</span></div>
+            <div class="story-chip"><span class="story-chip-icon">📍</span><span data-i18n="home.story1">Find a Tuk near you</span></div>
+            <div class="story-chip"><span class="story-chip-icon">🛺</span><span data-i18n="home.story2">See nearby available Tuk drivers</span></div>
+            <div class="story-chip"><span class="story-chip-icon">📞</span><span data-i18n="home.story3">Call the driver</span></div>
+            <div class="story-chip"><span class="story-chip-icon">🛺</span><span data-i18n="home.story4">Driver comes to you</span></div>
+            <div class="story-chip"><span class="story-chip-icon">🗺️</span><span data-i18n="home.story5">See the driver's approach on the map</span></div>
+            <div class="story-chip"><span class="story-chip-icon">🚕</span><span data-i18n="home.story6">Start your journey</span></div>
           </div>
         </div>
       </div>
@@ -142,9 +149,9 @@
     <section class="section section-muted" id="find-tuk">
       <div class="container">
         <div class="section-header">
-          <span class="eyebrow">🇱🇰 Sri Lanka Live Map</span>
-          <h2 class="section-title">Nearby Tuk Drivers on the Sri Lanka Map</h2>
-          <p class="section-subtitle">
+          <span class="eyebrow" data-i18n="home.mapEyebrow">🇱🇰 Sri Lanka Live Map</span>
+          <h2 class="section-title" data-i18n="home.mapTitle">Nearby Tuk Drivers on the Sri Lanka Map</h2>
+          <p class="section-subtitle" data-i18n="home.mapSubtitle">
             Allow location to discover nearby available Tuk drivers across Sri Lanka and call your preferred driver directly by phone.
           </p>
         </div>
@@ -152,17 +159,17 @@
         <!-- Map Controls & Radius Filters -->
         <div class="finder-toolbar">
           <div class="city-tabs" role="group" aria-label="Distance Filter">
-            <button type="button" class="city-tab is-active" data-home-radius="5000">Within 5 km</button>
-            <button type="button" class="city-tab" data-home-radius="1000">Within 1 km</button>
-            <button type="button" class="city-tab" data-home-radius="2500">Within 2.5 km</button>
+            <button type="button" class="city-tab is-active" data-home-radius="5000" data-i18n="map.within5km">Within 5 km</button>
+            <button type="button" class="city-tab" data-home-radius="1000" data-i18n="map.within1km">Within 1 km</button>
+            <button type="button" class="city-tab" data-home-radius="2500" data-i18n="map.within2_5km">Within 2.5 km</button>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
             <div class="map-view-toggle" role="group" aria-label="Map View Mode">
-              <button type="button" class="view-btn" id="homeNearMeViewBtn">Near Me</button>
-              <button type="button" class="view-btn is-active" id="homeIslandViewBtn">All Sri Lanka</button>
+              <button type="button" class="view-btn" id="homeNearMeViewBtn" data-i18n="map.nearMe">Near Me</button>
+              <button type="button" class="view-btn is-active" id="homeIslandViewBtn" data-i18n="map.allSriLanka">All Sri Lanka</button>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="homeAllowLocationBtn">
+            <button type="button" class="btn btn-primary btn-sm" id="homeAllowLocationBtn" data-i18n="map.allowLocation">
               📍 Allow Location
             </button>
           </div>
@@ -176,11 +183,11 @@
               <div class="map-top-overlays">
                 <div class="sl-inset-card">
                   <div>
-                    <strong>Sri Lanka Road Map</strong>
+                    <strong data-i18n="map.roadMap">Sri Lanka Road Map</strong>
                     <span id="homeActiveAreaLabel">All Sri Lanka • OpenStreetMap</span>
                   </div>
                 </div>
-                <button type="button" class="btn btn-dark btn-sm map-recenter-btn" id="homeRecenterMapBtn">
+                <button type="button" class="btn btn-dark btn-sm map-recenter-btn" id="homeRecenterMapBtn" data-i18n="map.recenter">
                   📍 Re-center
                 </button>
               </div>
@@ -191,19 +198,19 @@
 
             <div class="map-legend-bar">
               <div class="legend-items">
-                <span class="legend-item">📍 <strong>YOU</strong> (Customer GPS)</span>
-                <span class="legend-item">🛺 Available Tuk</span>
-                <span class="legend-item">📞 Phone Call Direct</span>
+                <span class="legend-item" data-i18n-html="map.legendYouHtml">📍 <strong>YOU</strong> (Customer GPS)</span>
+                <span class="legend-item" data-i18n="map.legendAvailTuk">🛺 Available Tuk</span>
+                <span class="legend-item" data-i18n="map.legendPhoneDirect">📞 Phone Call Direct</span>
               </div>
-              <span style="color:var(--slate-500);font-weight:600;" id="homeMapGeoNote">Allow location to center on your GPS</span>
+              <span style="color:var(--slate-500);font-weight:600;" id="homeMapGeoNote" data-i18n="map.geoHintDefault">Allow location to center on your GPS</span>
             </div>
           </div>
 
           <!-- Nearby Tuk Drivers Panel (Populated ONLY from GET /api/drivers/nearby) -->
           <div class="drivers-panel" id="nearbyDriversPanel">
             <div class="drivers-panel-header">
-              <h3>Nearby Tuk Drivers</h3>
-              <span class="call-only-badge">📞 Phone Call Only</span>
+              <h3 data-i18n="map.nearbyDriversHeading">Nearby Tuk Drivers</h3>
+              <span class="call-only-badge" data-i18n="map.phoneCallOnly">📞 Phone Call Only</span>
             </div>
           </div>
         </div>
@@ -216,9 +223,9 @@
     <section class="section" id="how-it-works">
       <div class="container">
         <div class="section-header centered">
-          <span class="eyebrow">Simple 4-Step Flow</span>
-          <h2 class="section-title">How AtoZ TukGo Works</h2>
-          <p class="section-subtitle">
+          <span class="eyebrow" data-i18n="home.hiwEyebrow">Simple 4-Step Flow</span>
+          <h2 class="section-title" data-i18n="home.hiwTitle">How AtoZ TukGo Works</h2>
+          <p class="section-subtitle" data-i18n="home.hiwSubtitle">
             Built to be effortless on any smartphone — find a nearby Tuk, call directly, and watch them arrive.
           </p>
         </div>
@@ -226,26 +233,26 @@
         <div class="hiw-grid">
           <article class="hiw-card">
             <div class="hiw-num">01</div>
-            <h3>01 — Find a Tuk</h3>
-            <p>Allow location and discover nearby available Tuk drivers.</p>
+            <h3 data-i18n="home.hiw1Title">01 — Find a Tuk</h3>
+            <p data-i18n="home.hiw1Desc">Allow location and discover nearby available Tuk drivers.</p>
           </article>
 
           <article class="hiw-card">
             <div class="hiw-num">02</div>
-            <h3>02 — Call Your Driver</h3>
-            <p>Choose a driver and call directly.</p>
+            <h3 data-i18n="home.hiw2Title">02 — Call Your Driver</h3>
+            <p data-i18n="home.hiw2Desc">Choose a driver and call directly.</p>
           </article>
 
           <article class="hiw-card">
             <div class="hiw-num">03</div>
-            <h3>03 — Track the Approach</h3>
-            <p>After the driver accepts, see the driver's approach on the map.</p>
+            <h3 data-i18n="home.hiw3Title">03 — Track the Approach</h3>
+            <p data-i18n="home.hiw3Desc">After the driver accepts, see the driver's approach on the map.</p>
           </article>
 
           <article class="hiw-card">
             <div class="hiw-num">04</div>
-            <h3>04 — Go Your Way</h3>
-            <p>Meet your driver and start your journey.</p>
+            <h3 data-i18n="home.hiw4Title">04 — Go Your Way</h3>
+            <p data-i18n="home.hiw4Desc">Meet your driver and start your journey.</p>
           </article>
         </div>
       </div>
@@ -259,21 +266,21 @@
         <div class="driver-cta-banner">
           <div class="driver-banner-grid">
             <div>
-              <span class="eyebrow" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.3);color:#FFFFFF;">
+              <span class="eyebrow" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.3);color:#FFFFFF;" data-i18n="home.driverEyebrow">
                 🛺 For Sri Lankan Three-Wheeler Drivers
               </span>
-              <h2 class="driver-banner-title">Drive with AtoZ TukGo</h2>
-              <p class="driver-banner-text">
+              <h2 class="driver-banner-title" data-i18n="home.driverTitle">Drive with AtoZ TukGo</h2>
+              <p class="driver-banner-text" data-i18n="home.driverText">
                 Connect with nearby customers without paying a commission on every ride.
               </p>
-              <p class="driver-banner-sub">Your vehicle. Your work. Your choice.</p>
+              <p class="driver-banner-sub" data-i18n="home.driverSub">Your vehicle. Your work. Your choice.</p>
             </div>
 
             <div class="driver-banner-actions">
-              <a href="become-driver.html" class="btn btn-yellow btn-lg">
+              <a href="become-driver.html" class="btn btn-yellow btn-lg" data-i18n="home.driverRegBtn">
                 Register as a Driver
               </a>
-              <a href="driver-dashboard.html" class="btn btn-white-outline btn-sm">
+              <a href="driver-dashboard.html" class="btn btn-white-outline btn-sm" data-i18n="home.driverLoginLink">
                 Already Registered? Driver Login
               </a>
             </div>
@@ -283,26 +290,26 @@
         <div class="benefits-grid" aria-label="Driver Benefits">
           <article class="benefit-card">
             <div class="benefit-icon">💯</div>
-            <h3>No Ride Commission</h3>
-            <p>Do not charge a commission on every ride.</p>
+            <h3 data-i18n="home.benefit1Title">No Ride Commission</h3>
+            <p data-i18n="home.benefit1Desc">Do not charge a commission on every ride.</p>
           </article>
 
           <article class="benefit-card">
             <div class="benefit-icon">📍</div>
-            <h3>Nearby Customers</h3>
-            <p>Connect with customers near your location.</p>
+            <h3 data-i18n="home.benefit2Title">Nearby Customers</h3>
+            <p data-i18n="home.benefit2Desc">Connect with customers near your location.</p>
           </article>
 
           <article class="benefit-card">
             <div class="benefit-icon">📞</div>
-            <h3>Direct Calls</h3>
-            <p>Customers contact you directly.</p>
+            <h3 data-i18n="home.benefit3Title">Direct Calls</h3>
+            <p data-i18n="home.benefit3Desc">Customers contact you directly.</p>
           </article>
 
           <article class="benefit-card">
             <div class="benefit-icon">🟢</div>
-            <h3>Control Your Availability</h3>
-            <p>Go Available or Offline whenever you want.</p>
+            <h3 data-i18n="home.benefit4Title">Control Your Availability</h3>
+            <p data-i18n="home.benefit4Desc">Go Available or Offline whenever you want.</p>
           </article>
         </div>
       </div>
@@ -314,9 +321,9 @@
     <section class="section section-muted" id="safety">
       <div class="container">
         <div class="section-header centered">
-          <span class="eyebrow">Trust &amp; Safety</span>
-          <h2 class="section-title">Safe, Transparent, Privacy-First</h2>
-          <p class="section-subtitle">
+          <span class="eyebrow" data-i18n="home.safetyEyebrow">Trust &amp; Safety</span>
+          <h2 class="section-title" data-i18n="home.safetyTitle">Safe, Transparent, Privacy-First</h2>
+          <p class="section-subtitle" data-i18n="home.safetySubtitle">
             Every driver listed on AtoZ TukGo goes through verification — while personal details like NIC numbers are never exposed publicly.
           </p>
         </div>
@@ -324,32 +331,32 @@
         <div class="safety-grid">
           <article class="safety-card">
             <div class="safety-badge">🛡️</div>
-            <h3>Approved drivers</h3>
-            <p>Drivers are reviewed and approved before appearing to customers.</p>
+            <h3 data-i18n="home.safety1Title">Approved drivers</h3>
+            <p data-i18n="home.safety1Desc">Drivers are reviewed and approved before appearing to customers.</p>
           </article>
 
           <article class="safety-card">
             <div class="safety-badge">🛺</div>
-            <h3>Verified vehicle information</h3>
-            <p>Vehicle model and registration details are checked during onboarding.</p>
+            <h3 data-i18n="home.safety2Title">Verified vehicle information</h3>
+            <p data-i18n="home.safety2Desc">Vehicle model and registration details are checked during onboarding.</p>
           </article>
 
           <article class="safety-card">
             <div class="safety-badge">⭐</div>
-            <h3>Driver ratings</h3>
-            <p>Clear community star ratings help customers choose with confidence.</p>
+            <h3 data-i18n="home.safety3Title">Driver ratings</h3>
+            <p data-i18n="home.safety3Desc">Clear community star ratings help customers choose with confidence.</p>
           </article>
 
           <article class="safety-card">
             <div class="safety-badge">🚩</div>
-            <h3>Report Driver</h3>
-            <p>Fast reporting option to keep service quality and safety high.</p>
+            <h3 data-i18n="home.safety4Title">Report Driver</h3>
+            <p data-i18n="home.safety4Desc">Fast reporting option to keep service quality and safety high.</p>
           </article>
 
           <article class="safety-card">
             <div class="safety-badge">🔒</div>
-            <h3>Privacy protection</h3>
-            <p>Private information such as NIC numbers is never shown publicly.</p>
+            <h3 data-i18n="home.safety5Title">Privacy protection</h3>
+            <p data-i18n="home.safety5Desc">Private information such as NIC numbers is never shown publicly.</p>
           </article>
         </div>
       </div>
@@ -360,25 +367,25 @@
          =================================================================== -->
     <section class="section" id="about">
       <div class="container">
-        <div class="about-contact-grid">
+        <div class="about-contact-grid" id="aboutContactGrid">
           <div class="info-panel">
-            <span class="eyebrow">Part of the AtoZ Family</span>
-            <h2>About AtoZ TukGo</h2>
-            <p>
+            <span class="eyebrow" id="aboutBadge" data-i18n="about.badge">Part of the AtoZ Family</span>
+            <h2 id="aboutTitle" data-i18n="about.title">About AtoZ TukGo</h2>
+            <p id="aboutText" data-i18n-html="about.textHtml">
               Created by the team behind <strong>AtoZ Tour Guide</strong>, <strong>AtoZ TukGo</strong> is a dedicated Sri Lankan mobility platform designed to connect local commuters and travelers with nearby available Tuk drivers — directly by phone call, with zero per-ride commission.
             </p>
             <p style="margin-bottom:0;">
-              <strong>Find Nearby. Go Your Way.</strong>
+              <strong id="aboutTagline" data-i18n="about.tagline">Find Nearby. Go Your Way.</strong>
             </p>
           </div>
 
           <div class="info-panel" id="contact">
-            <span class="eyebrow eyebrow-yellow">Get in Touch</span>
-            <h2>Contact AtoZ TukGo</h2>
+            <span class="eyebrow eyebrow-yellow" id="contactBadge" data-i18n="contact.badge">Get in Touch</span>
+            <h2 id="contactTitle" data-i18n="contact.title">Contact AtoZ TukGo</h2>
             <div class="contact-list">
-              <div class="contact-item">📍 Colombo, Sri Lanka</div>
-              <div class="contact-item">📞 +94 11 200 0000</div>
-              <div class="contact-item">✉️ hello@atoztukgo.lk</div>
+              <div class="contact-item" id="contactLocation" data-i18n="contact.location">📍 No 70, Rathmalgas Ella, Kinigama, Bandarawela.</div>
+              <div class="contact-item">📞 0775554515</div>
+              <div class="contact-item">✉️ nilan1616@gmail.com</div>
             </div>
           </div>
         </div>
@@ -397,47 +404,47 @@
             <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img footer-logo-img" />
             <div class="brand-text">
               <span class="brand-name" style="color:#FFFFFF;">AtoZ <span>TukGo</span></span>
-              <span class="brand-sub" style="color:#94A3B8;">Sri Lanka Mobility</span>
+              <span class="brand-sub" style="color:#94A3B8;" data-i18n="brand.sub">Sri Lanka Mobility</span>
             </div>
           </a>
-          <p class="footer-tagline">Find Nearby. Go Your Way.</p>
-          <p class="footer-desc">
+          <p class="footer-tagline" data-i18n="brand.tagline">Find Nearby. Go Your Way.</p>
+          <p class="footer-desc" data-i18n="footer.desc">
             Connecting Sri Lankan passengers and nearby approved Tuk drivers through direct phone calls and clear approach maps.
           </p>
         </div>
 
         <div class="footer-col">
-          <h4>Platform</h4>
+          <h4 data-i18n="footer.platform">Platform</h4>
           <ul class="footer-links">
-            <li><a href="#home">Home</a></li>
-            <li><a href="#find-tuk">Find a Tuk</a></li>
-            <li><a href="#how-it-works">How It Works</a></li>
-            <li><a href="#become-driver">Become a Driver</a></li>
-            <li><a href="/driver-dashboard.html">Driver Login</a></li>
+            <li><a href="#home" data-i18n="nav.home">Home</a></li>
+            <li><a href="#find-tuk" data-i18n="nav.findTuk">Find a Tuk</a></li>
+            <li><a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a></li>
+            <li><a href="#become-driver" data-i18n="nav.becomeDriver">Become a Driver</a></li>
+            <li><a href="/driver-dashboard.html" data-i18n="nav.driverLogin">Driver Login</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>Company &amp; Legal</h4>
+          <h4 data-i18n="footer.companyLegal">Company &amp; Legal</h4>
           <ul class="footer-links">
-            <li><a href="#about">About</a></li>
-            <li><a href="#contact">Contact</a></li>
-            <li><a href="#privacy" data-modal="privacy">Privacy Policy</a></li>
-            <li><a href="#terms" data-modal="terms">Terms &amp; Conditions</a></li>
+            <li><a href="#about" data-i18n="nav.about">About</a></li>
+            <li><a href="#contact" data-i18n="nav.contact">Contact</a></li>
+            <li><a href="#privacy" data-modal="privacy" data-i18n="footer.privacy">Privacy Policy</a></li>
+            <li><a href="#terms" data-modal="terms" data-i18n="footer.terms">Terms &amp; Conditions</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
-        <span>Part of the AtoZ Company Family • Sri Lanka</span>
+        <span data-i18n="footer.copyright">© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
+        <span data-i18n="footer.family">Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
   </footer>
 
   <!-- Mobile One-Hand Sticky Quick Bar -->
   <div class="mobile-sticky-bar" aria-label="Quick Mobile Actions">
-    <a href="find-tuk.html" class="btn btn-primary" style="grid-column:1 / -1;">📍 Find Tuk Near Me</a>
+    <a href="find-tuk.html" class="btn btn-primary" style="grid-column:1 / -1;" data-i18n="nav.findNearMe">📍 Find Tuk Near Me</a>
   </div>
 
   <!-- =====================================================================
@@ -447,7 +454,7 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <h3 id="modalTitle">Preview</h3>
-        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">✕</button>
+        <button type="button" class="modal-close" id="modalCloseBtn" data-i18n-aria="nav.close" aria-label="Close modal">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-actions" id="modalActions"></div>
@@ -455,6 +462,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="atoz-i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

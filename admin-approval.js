@@ -1,4 +1,6 @@
 (() => {
+  const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mobileDrawer = document.getElementById("mobileDrawer");
@@ -140,22 +142,25 @@
   let selectedApplicantId = "";
   let activeAttentionTab = "blocked";
 
+  let activeModalKind = ""; // "" | "login"
+
   function showAdminLoginGate(errorNote = "") {
     if (!modal || !modalTitle || !modalBody || !modalActions) return;
-    modalTitle.textContent = "AtoZ TukGo Admin Sign In";
+    activeModalKind = "login";
+    modalTitle.textContent = t("admin.signInTitle");
     modalBody.innerHTML = `
-      <p>Sign in with your administrator credentials to manage drivers, approvals, payments, and live status.</p>
+      <p id="adminLoginDesc">${escapeHtml(t("admin.signInDesc"))}</p>
       <div class="form-field" style="margin-top:12px;">
-        <label for="adminLoginEmail">Admin Email</label>
-        <input id="adminLoginEmail" class="form-input" type="email" autocomplete="username" placeholder="Enter admin email" />
+        <label for="adminLoginEmail" id="adminLoginEmailLabel">${escapeHtml(t("admin.emailLabel"))}</label>
+        <input id="adminLoginEmail" class="form-input" type="email" autocomplete="username" placeholder="${escapeHtml(t("admin.emailPh"))}" />
       </div>
       <div class="form-field" style="margin-top:10px;">
-        <label for="adminLoginPassword">Password</label>
-        <input id="adminLoginPassword" class="form-input" type="password" autocomplete="current-password" placeholder="Enter password" />
+        <label for="adminLoginPassword" id="adminLoginPasswordLabel">${escapeHtml(t("admin.passwordLabel"))}</label>
+        <input id="adminLoginPassword" class="form-input" type="password" autocomplete="current-password" placeholder="${escapeHtml(t("admin.passwordPh"))}" />
       </div>
       <p id="adminLoginError" style="margin-top:10px;color:#b91c1c;font-weight:700;font-size:0.9rem;${errorNote ? "" : "display:none;"}">${escapeHtml(errorNote)}</p>
     `;
-    modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="adminLoginSubmitBtn">Sign In to Admin Panel</button>`;
+    modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="adminLoginSubmitBtn">${escapeHtml(t("admin.signInBtn"))}</button>`;
     modal.classList.add("is-open");
 
     const submitLogin = async () => {
@@ -172,7 +177,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.token) {
-          throw new Error(data.error || "Invalid email or password.");
+          throw new Error(data.error || t("admin.errSignInInvalid"));
         }
         setAdminToken(data.token);
         closeModal(true);
@@ -180,7 +185,7 @@
         await loadAllDriversFromApi();
       } catch (err) {
         if (errEl) {
-          errEl.textContent = err.message || "Sign in failed.";
+          errEl.textContent = err.message || t("admin.errSignInFailed");
           errEl.style.display = "block";
         }
       } finally {
@@ -196,6 +201,7 @@
 
   function closeModal(force = false) {
     if (!force && !getAdminToken()) return;
+    activeModalKind = "";
     modal?.classList.remove("is-open");
   }
 
@@ -219,38 +225,38 @@
 
   function getStatusChip(driver) {
     if (driver.blocked) {
-      return { cls: "badge-blocked", label: "🚫 Blocked" };
+      return { cls: "badge-blocked", label: t("admin.chipBlocked") };
     }
     if (driver.approvalStatus === "pending") {
-      return { cls: "badge-pending", label: "⏳ Pending" };
+      return { cls: "badge-pending", label: t("admin.chipPending") };
     }
     if (driver.approvalStatus === "rejected") {
-      return { cls: "badge-blocked", label: "❌ Rejected" };
+      return { cls: "badge-blocked", label: t("admin.chipRejected") };
     }
     if (driver.availabilityStatus === "available") {
-      return { cls: "badge-available", label: "🟢 Available" };
+      return { cls: "badge-available", label: t("admin.chipAvailable") };
     }
-    return { cls: "badge-offline", label: "⚪ Offline" };
+    return { cls: "badge-offline", label: t("admin.chipOffline") };
   }
 
   function getApprovalChip(driver) {
     if (driver.approvalStatus === "approved") {
-      return { cls: "badge-available", label: "✅ Approved" };
+      return { cls: "badge-available", label: t("admin.chipApproved") };
     }
     if (driver.approvalStatus === "rejected") {
-      return { cls: "badge-blocked", label: "❌ Rejected" };
+      return { cls: "badge-blocked", label: t("admin.chipRejected") };
     }
-    return { cls: "badge-pending", label: "⏳ Pending Approval" };
+    return { cls: "badge-pending", label: t("admin.chipPendingApproval") };
   }
 
   function getPaymentChip(driver) {
     if (driver.paymentStatus === "overdue") {
-      return { cls: "badge-overdue", label: "🔴 Overdue" };
+      return { cls: "badge-overdue", label: t("admin.chipOverdue") };
     }
     if (driver.paymentStatus === "due") {
-      return { cls: "badge-due", label: "⚠️ Payment Due" };
+      return { cls: "badge-due", label: t("admin.chipPaymentDue") };
     }
-    return { cls: "badge-available", label: "🟢 Paid" };
+    return { cls: "badge-available", label: t("admin.chipPaid") };
   }
 
   function updateSummaryCards() {
@@ -328,11 +334,12 @@
     const filtered = driversCache.filter((d) => matchesFilter(d) && matchesSearch(d));
 
     if (mgmtListCount) {
-      mgmtListCount.textContent = `${filtered.length} ${filtered.length === 1 ? "driver" : "drivers"}`;
+      const unit = filtered.length === 1 ? t("admin.driverSingular") : t("admin.driverPlural");
+      mgmtListCount.textContent = t("admin.driverCount", { count: filtered.length, unit });
     }
 
     if (!filtered.length) {
-      mgmtDriverList.innerHTML = `<div class="admin-empty-box">No drivers match this filter or search query.</div>`;
+      mgmtDriverList.innerHTML = `<div class="admin-empty-box">${escapeHtml(t("admin.emptyDrivers"))}</div>`;
       return;
     }
 
@@ -345,7 +352,7 @@
         const availChip = getStatusChip(driver);
         const approvalChip = getApprovalChip(driver);
         const payChip = getPaymentChip(driver);
-        const blockedLabel = driver.blocked ? "🚫 Blocked" : "🟢 Unblocked";
+        const blockedLabel = driver.blocked ? t("admin.chipBlocked") : t("admin.unblocked");
         const isSelected = driver.id === selectedDriverId;
 
         return `
@@ -355,14 +362,14 @@
                 <strong>${escapeHtml(driver.name)}</strong>
                 <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")}</div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" data-view-driver="${escapeHtml(driver.id)}">VIEW</button>
+              <button type="button" class="btn btn-primary btn-sm" data-view-driver="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewBtn"))}</button>
             </div>
 
             <div class="mgmt-driver-meta-grid">
-              <div><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</div>
-              <div><strong>Area:</strong> 📍 ${escapeHtml(driver.area || "—")}</div>
-              <div><strong>Availability:</strong> ${escapeHtml(availChip.label)}</div>
-              <div><strong>Access:</strong> ${escapeHtml(blockedLabel)}</div>
+              <div><strong>${escapeHtml(t("admin.phone"))}</strong> ${escapeHtml(driver.phone || "—")}</div>
+              <div><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")}</div>
+              <div><strong>${escapeHtml(t("admin.availabilityLabel"))}</strong> ${escapeHtml(availChip.label)}</div>
+              <div><strong>${escapeHtml(t("admin.accessLabel"))}</strong> ${escapeHtml(blockedLabel)}</div>
             </div>
 
             <div class="mgmt-driver-badges">
@@ -409,7 +416,7 @@
     if (showSuccessPanel && approvalSuccessState && reviewDetailsState) {
       const approvedTitle = document.getElementById("approvedTitle");
       if (approvedTitle && res.driver) {
-        approvedTitle.textContent = `${res.driver.name} has been approved as an AtoZ TukGo driver.`;
+        approvedTitle.textContent = t("admin.approvedNamedTitle", { name: res.driver.name });
       }
       reviewDetailsState.hidden = true;
       approvalSuccessState.hidden = false;
@@ -427,7 +434,7 @@
     if (!mgmtDetailPanel) return;
     const driver = driversCache.find((d) => d.id === selectedDriverId) || driversCache[0];
     if (!driver) {
-      mgmtDetailPanel.innerHTML = `<div class="admin-empty-box">Select any driver and click <strong>VIEW</strong> to inspect profile and controls.</div>`;
+      mgmtDetailPanel.innerHTML = `<div class="admin-empty-box">${t("admin.selectDriverPrompt")}</div>`;
       return;
     }
 
@@ -436,8 +443,8 @@
     const payChip = getPaymentChip(driver);
     const customerVisible = Boolean(driver.customerVisible);
     const gpsInfo = driver.latestLatitude && driver.latestLongitude
-      ? `${Number(driver.latestLatitude).toFixed(4)}, ${Number(driver.latestLongitude).toFixed(4)} (${driver.gpsFresh ? "Fresh GPS" : "Stale GPS"})`
-      : "No recent GPS fix";
+      ? `${Number(driver.latestLatitude).toFixed(4)}, ${Number(driver.latestLongitude).toFixed(4)} (${driver.gpsFresh ? t("admin.freshGps") : t("admin.staleGps")})`
+      : t("admin.noRecentGps");
 
     mgmtDetailPanel.innerHTML = `
       <div class="review-profile-head">
@@ -456,11 +463,11 @@
         driver.blocked
           ? `
         <div class="blocked-state-panel">
-          <div class="blocked-state-title">🚫 DRIVER BLOCKED</div>
-          <p><strong>Driver Status:</strong> 🚫 Blocked by Admin</p>
-          <p><strong>Reason:</strong> ${escapeHtml(driver.blockReason || "Payment overdue")}</p>
-          <p><strong>Blocked Date:</strong> ${escapeHtml(driver.blockedDate || "18 December 2026")}</p>
-          <p><strong>Customer Visibility:</strong> ❌ Hidden from Nearby Tuk Finder &amp; Availability Locked</p>
+          <div class="blocked-state-title">${escapeHtml(t("admin.driverBlockedBanner"))}</div>
+          <p><strong>${escapeHtml(t("admin.driverStatusLabel"))}</strong> ${escapeHtml(t("admin.blockedByAdmin"))}</p>
+          <p><strong>${escapeHtml(t("admin.reasonLabel"))}</strong> ${escapeHtml(driver.blockReason || t("admin.blockReasonOverdue"))}</p>
+          <p><strong>${escapeHtml(t("admin.blockedDateLabel"))}</strong> ${escapeHtml(driver.blockedDate || "18 December 2026")}</p>
+          <p><strong>${escapeHtml(t("admin.customerVisLabel"))}</strong> ${escapeHtml(t("admin.hiddenLocked"))}</p>
         </div>
       `
           : ""
@@ -468,30 +475,30 @@
 
       <div class="review-detail-grid" style="margin-top:14px;">
         <div class="detail-block">
-          <h4>Profile &amp; Registration</h4>
-          <p><strong>Driver / App ID:</strong> ${escapeHtml(driver.appId || driver.id)}</p>
-          <p><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</p>
-          <p><strong>WhatsApp:</strong> ${escapeHtml(driver.whatsapp || driver.phone || "—")}</p>
-          <p><strong>NIC (Admin Only):</strong> ${escapeHtml(driver.nic || "Hidden from customers")}</p>
-          <p><strong>Login PIN Status:</strong> ${driver.hasPin ? "🟢 6-Digit PIN Set (Hidden)" : "🟡 Not Set (Setup Required)"}</p>
+          <h4>${escapeHtml(t("admin.profileRegHeading"))}</h4>
+          <p><strong>${escapeHtml(t("admin.driverAppId"))}</strong> ${escapeHtml(driver.appId || driver.id)}</p>
+          <p><strong>${escapeHtml(t("admin.phone"))}</strong> ${escapeHtml(driver.phone || "—")}</p>
+          <p><strong>${escapeHtml(t("admin.whatsapp"))}</strong> ${escapeHtml(driver.whatsapp || driver.phone || "—")}</p>
+          <p><strong>${escapeHtml(t("admin.nicAdminOnly"))}</strong> ${escapeHtml(driver.nic || t("admin.hiddenFromCust"))}</p>
+          <p><strong>${escapeHtml(t("admin.loginPinStatus"))}</strong> ${escapeHtml(driver.hasPin ? t("admin.pinSetHidden") : t("admin.pinNotSet"))}</p>
         </div>
         <div class="detail-block">
-          <h4>Vehicle &amp; GPS Location</h4>
-          <p><strong>Vehicle:</strong> ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")}</p>
-          <p><strong>Model &amp; Colour:</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
-          <p><strong>Service Area:</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
-          <p><strong>Customer Map:</strong> ${customerVisible ? "🟢 Visible to nearby customers" : "⚪ Hidden from customers"}</p>
-          <p><strong>Latest GPS:</strong> ${escapeHtml(gpsInfo)}</p>
+          <h4>${escapeHtml(t("admin.vehicleGpsHeading"))}</h4>
+          <p><strong>${escapeHtml(t("admin.vehicleLabel"))}</strong> ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")}</p>
+          <p><strong>${escapeHtml(t("admin.modelColour"))}</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
+          <p><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
+          <p><strong>${escapeHtml(t("admin.customerMapLabel"))}</strong> ${escapeHtml(customerVisible ? t("admin.visibleCustMap") : t("admin.hiddenCustMap"))}</p>
+          <p><strong>${escapeHtml(t("admin.latestGpsLabel"))}</strong> ${escapeHtml(gpsInfo)}</p>
         </div>
       </div>
 
       <div class="detail-block" style="margin-top:12px;">
-        <h4>Verification Documents</h4>
+        <h4>${escapeHtml(t("admin.verifDocs"))}</h4>
         <div class="doc-chips-grid">
-          <span class="doc-chip">✓ Driver Licence</span>
-          <span class="doc-chip">✓ Vehicle Registration</span>
-          <span class="doc-chip">✓ Driver Photo</span>
-          <span class="doc-chip">✓ Vehicle Photo</span>
+          <span class="doc-chip">${escapeHtml(t("admin.docLicence"))}</span>
+          <span class="doc-chip">${escapeHtml(t("admin.docReg"))}</span>
+          <span class="doc-chip">${escapeHtml(t("admin.docDriverPhoto"))}</span>
+          <span class="doc-chip">${escapeHtml(t("admin.docVehiclePhoto"))}</span>
         </div>
       </div>
 
@@ -499,12 +506,12 @@
         driver.approvalStatus !== "approved"
           ? `
         <div class="detail-block" style="margin-top:12px;">
-          <h4>Application Decision</h4>
+          <h4>${escapeHtml(t("admin.appDecisionHeading"))}</h4>
           <div class="admin-payment-controls-row">
-            <button type="button" class="btn btn-primary btn-sm" id="detailApproveBtn">✅ APPROVE DRIVER</button>
+            <button type="button" class="btn btn-primary btn-sm" id="detailApproveBtn">${escapeHtml(t("admin.approveBtn"))}</button>
             ${
               driver.approvalStatus === "pending"
-                ? `<button type="button" class="btn btn-danger-outline btn-sm" id="detailRejectBtn">❌ REJECT APPLICATION</button>`
+                ? `<button type="button" class="btn btn-danger-outline btn-sm" id="detailRejectBtn">${escapeHtml(t("admin.rejectBtn"))}</button>`
                 : ""
             }
           </div>
@@ -515,19 +522,19 @@
 
       <div class="payment-status-box">
         <div class="payment-box-head">
-          <h4>Driver Payment Status</h4>
+          <h4>${escapeHtml(t("admin.paymentStatusHeading"))}</h4>
           <span class="badge-chip ${payChip.cls}">${escapeHtml(payChip.label)}</span>
         </div>
-        <p class="payment-meta">Due Date: <strong>${escapeHtml(driver.dueDate || "25 December 2026")}</strong></p>
+        <p class="payment-meta">${escapeHtml(t("admin.dueDateLabel"))} <strong>${escapeHtml(driver.dueDate || "25 December 2026")}</strong></p>
         <div class="admin-payment-controls-row">
           ${
             driver.paymentStatus !== "paid"
-              ? `<button type="button" class="btn btn-primary btn-sm" id="markPaidBtn">Mark Payment: 🟢 Paid</button>`
-              : `<button type="button" class="btn btn-outline btn-sm" id="markDueBtn">Set ⚠️ Payment Due</button>`
+              ? `<button type="button" class="btn btn-primary btn-sm" id="markPaidBtn">${escapeHtml(t("admin.markPaidBtn"))}</button>`
+              : `<button type="button" class="btn btn-outline btn-sm" id="markDueBtn">${escapeHtml(t("admin.setDueBtn"))}</button>`
           }
           ${
             driver.paymentStatus !== "overdue"
-              ? `<button type="button" class="btn btn-danger-outline btn-sm" id="markOverdueBtn">Set 🔴 Overdue</button>`
+              ? `<button type="button" class="btn btn-danger-outline btn-sm" id="markOverdueBtn">${escapeHtml(t("admin.setOverdueBtn"))}</button>`
               : ""
           }
         </div>
@@ -536,13 +543,13 @@
       <div class="admin-action-stack" style="margin-top:14px;">
         ${
           driver.blocked
-            ? `<button type="button" class="btn btn-primary btn-full btn-lg" id="detailUnblockBtn">✅ UNBLOCK DRIVER</button>`
-            : `<button type="button" class="btn btn-danger-solid btn-full btn-lg" id="detailBlockBtn">🚫 BLOCK DRIVER</button>`
+            ? `<button type="button" class="btn btn-primary btn-full btn-lg" id="detailUnblockBtn">${escapeHtml(t("admin.unblockDriverBtn"))}</button>`
+            : `<button type="button" class="btn btn-danger-solid btn-full btn-lg" id="detailBlockBtn">${escapeHtml(t("admin.blockDriverBtn"))}</button>`
         }
-        <button type="button" class="btn btn-outline btn-full" id="detailResetPinBtn">🔑 RESET DRIVER PIN</button>
+        <button type="button" class="btn btn-outline btn-full" id="detailResetPinBtn">${escapeHtml(t("admin.resetPinBtn"))}</button>
         <div class="admin-secondary-actions">
-          <a href="find-tuk.html" class="btn btn-outline">Check Customer Map →</a>
-          <a href="driver-dashboard.html" class="btn btn-outline">Open Driver Dashboard →</a>
+          <a href="find-tuk.html" class="btn btn-outline">${escapeHtml(t("admin.checkMapBtn"))}</a>
+          <a href="driver-dashboard.html" class="btn btn-outline">${escapeHtml(t("admin.openDriverDashBtn"))}</a>
         </div>
       </div>
     `;
@@ -583,15 +590,16 @@
   function openResetPinModal(driverId) {
     const driver = driversCache.find((d) => d.id === driverId);
     if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+    activeModalKind = "action";
 
-    modalTitle.textContent = "Reset Driver PIN?";
+    modalTitle.textContent = t("admin.resetPinModalTitle");
     modalBody.innerHTML = `
       <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.appId || driver.id)})</p>
-      <p>This will immediately invalidate the driver's existing 6-digit PIN. Admin never sees or sets the driver's PIN — if approved and unblocked, a single-use verification code will be shown once so the driver can set a new private PIN.</p>
+      <p>${escapeHtml(t("admin.resetPinModalDesc"))}</p>
     `;
     modalActions.innerHTML = `
-      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
-      <button type="button" class="btn btn-primary" id="confirmResetPinBtn">🔑 Confirm Reset PIN</button>
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-primary" id="confirmResetPinBtn">${escapeHtml(t("admin.confirmResetPinBtn"))}</button>
     `;
     modal.classList.add("is-open");
 
@@ -605,23 +613,23 @@
         });
         await loadAllDriversFromApi();
         if (res.resetChallenge && res.resetChallenge.verificationCode) {
-          modalTitle.textContent = "Driver PIN Invalidated";
+          modalTitle.textContent = t("admin.pinInvalidatedTitle");
           modalBody.innerHTML = `
-            <p><strong>${escapeHtml(driver.name)}</strong>'s existing PIN has been cleared.</p>
-            <p>Share this single-use verification code with the verified driver (${escapeHtml(res.resetChallenge.maskedPhone)}) so they can set their own new 6-digit PIN:</p>
+            <p>${t("admin.pinClearedDesc", { name: escapeHtml(driver.name) })}</p>
+            <p>${escapeHtml(t("admin.shareCodeDesc", { phone: res.resetChallenge.maskedPhone }))}</p>
             <div style="margin:12px 0;padding:14px;border-radius:12px;background:#F0FDF4;border:1.5px solid #86EFAC;text-align:center;">
-              <div style="font-size:0.8rem;font-weight:700;color:#166534;">SINGLE-USE VERIFICATION CODE (SHOWN ONCE)</div>
+              <div style="font-size:0.8rem;font-weight:700;color:#166534;">${escapeHtml(t("admin.singleUseCodeBadge"))}</div>
               <div style="font-size:1.75rem;font-weight:800;letter-spacing:0.18em;color:#0F172A;margin-top:4px;">${escapeHtml(res.resetChallenge.verificationCode)}</div>
             </div>
-            <p style="font-size:0.85rem;color:#475569;">Expires in ${Math.round((res.resetChallenge.expiresInSeconds || 900) / 60)} minutes. Admin cannot view the driver's chosen PIN.</p>
+            <p style="font-size:0.85rem;color:#475569;">${escapeHtml(t("admin.codeExpiresDesc", { mins: Math.round((res.resetChallenge.expiresInSeconds || 900) / 60) }))}</p>
           `;
-          modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="doneResetPinBtn">Done</button>`;
+          modalActions.innerHTML = `<button type="button" class="btn btn-primary" id="doneResetPinBtn">${escapeHtml(t("nav.done"))}</button>`;
           document.getElementById("doneResetPinBtn")?.addEventListener("click", () => closeModal(true));
         } else {
           closeModal(true);
         }
       } catch (err) {
-        alert(err.message || "Could not reset driver PIN.");
+        alert(err.message || t("admin.errResetPin"));
       }
     });
   }
@@ -629,23 +637,24 @@
   function openBlockModal(driverId) {
     const driver = driversCache.find((d) => d.id === driverId);
     if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+    activeModalKind = "action";
 
     const reasonText =
       driver.paymentStatus === "overdue"
-        ? "Payment overdue"
+        ? t("admin.blockReasonOverdue")
         : driver.paymentStatus === "due"
-          ? "Payment due reminder / Admin hold"
-          : "Administrative suspension";
+          ? t("admin.blockReasonDue")
+          : t("admin.blockReasonAdmin");
 
-    modalTitle.textContent = "Block Driver?";
+    modalTitle.textContent = t("admin.blockModalTitle");
     modalBody.innerHTML = `
       <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.regNo || "Tuk")})</p>
-      <p><strong>Reason:</strong> ${escapeHtml(reasonText)}</p>
-      <p class="modal-warning-text">This driver will immediately become unavailable to customers and will not be able to switch to Available status until an administrator unblocks the account.</p>
+      <p><strong>${escapeHtml(t("admin.reasonLabel"))}</strong> ${escapeHtml(reasonText)}</p>
+      <p class="modal-warning-text">${escapeHtml(t("admin.blockModalWarn"))}</p>
     `;
     modalActions.innerHTML = `
-      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
-      <button type="button" class="btn btn-danger-solid" id="confirmBlockBtn">🚫 Confirm Block</button>
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-danger-solid" id="confirmBlockBtn">${escapeHtml(t("admin.confirmBlockBtn"))}</button>
     `;
     modal.classList.add("is-open");
 
@@ -667,7 +676,7 @@
         closeModal(true);
         await loadAllDriversFromApi();
       } catch (err) {
-        alert(err.message || "Could not block driver.");
+        alert(err.message || t("admin.errBlock"));
       }
     });
   }
@@ -675,15 +684,16 @@
   function openUnblockModal(driverId) {
     const driver = driversCache.find((d) => d.id === driverId);
     if (!driver || !modal || !modalTitle || !modalBody || !modalActions) return;
+    activeModalKind = "action";
 
-    modalTitle.textContent = "Unblock Driver?";
+    modalTitle.textContent = t("admin.unblockModalTitle");
     modalBody.innerHTML = `
       <p><strong>${escapeHtml(driver.name)}</strong> (${escapeHtml(driver.regNo || "Tuk")})</p>
-      <p>This will allow the driver to use AtoZ TukGo again. The driver will remain <strong>⚪ OFFLINE</strong> until they manually choose <strong>🟢 GO AVAILABLE</strong>.</p>
+      <p>${t("admin.unblockModalDesc")}</p>
     `;
     modalActions.innerHTML = `
-      <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancel</button>
-      <button type="button" class="btn btn-primary" id="confirmUnblockBtn">✅ Confirm Unblock</button>
+      <button type="button" class="btn btn-outline" id="cancelModalBtn">${escapeHtml(t("nav.cancel"))}</button>
+      <button type="button" class="btn btn-primary" id="confirmUnblockBtn">${escapeHtml(t("admin.confirmUnblockBtn"))}</button>
     `;
     modal.classList.add("is-open");
 
@@ -698,7 +708,7 @@
         closeModal(true);
         await loadAllDriversFromApi();
       } catch (err) {
-        alert(err.message || "Could not unblock driver.");
+        alert(err.message || t("admin.errUnblock"));
       }
     });
   }
@@ -708,20 +718,26 @@
     const filtered = driversCache.filter((d) => d.approvalStatus === activeAppTab);
 
     const headingMap = {
-      pending: "Pending Applications",
-      approved: "Approved Applications",
-      rejected: "Rejected Applications",
+      pending: t("admin.appsPendingHeading"),
+      approved: t("admin.appsApprovedHeading"),
+      rejected: t("admin.appsRejectedHeading"),
+    };
+    const statusLabelMap = {
+      pending: t("admin.filterPending"),
+      approved: t("admin.tabApproved").replace(/^✅\s*/, ""),
+      rejected: t("admin.tabRejected").replace(/^❌\s*/, ""),
     };
 
     if (applicationsListHeading) {
-      applicationsListHeading.textContent = headingMap[activeAppTab] || "Applications";
+      applicationsListHeading.textContent = headingMap[activeAppTab] || t("admin.appsDefaultHeading");
     }
     if (applicationsListCount) {
-      applicationsListCount.textContent = `${filtered.length} ${filtered.length === 1 ? "application" : "applications"}`;
+      const unit = filtered.length === 1 ? t("admin.appSingular") : t("admin.appPlural");
+      applicationsListCount.textContent = t("admin.appCount", { count: filtered.length, unit });
     }
 
     if (!filtered.length) {
-      applicationsList.innerHTML = `<div class="admin-empty-box">No ${escapeHtml(activeAppTab)} applications found.</div>`;
+      applicationsList.innerHTML = `<div class="admin-empty-box">${escapeHtml(t("admin.emptyApps", { status: statusLabelMap[activeAppTab] || activeAppTab }))}</div>`;
     } else {
       if (!selectedApplicantId || !filtered.some((d) => d.id === selectedApplicantId)) {
         selectedApplicantId = filtered[0].id;
@@ -741,15 +757,15 @@
               <div class="application-card-side" style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
                 <span class="badge-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
                 <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;">
-                  <button type="button" class="btn btn-outline btn-sm" data-review-app="${escapeHtml(driver.id)}">VIEW APPLICATION</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-review-app="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewAppBtn"))}</button>
                   ${
                     driver.approvalStatus !== "approved"
-                      ? `<button type="button" class="btn btn-primary btn-sm" data-quick-approve="${escapeHtml(driver.id)}">APPROVE</button>`
+                      ? `<button type="button" class="btn btn-primary btn-sm" data-quick-approve="${escapeHtml(driver.id)}">${escapeHtml(t("admin.quickApproveBtn"))}</button>`
                       : ""
                   }
                   ${
                     driver.approvalStatus === "pending"
-                      ? `<button type="button" class="btn btn-danger-outline btn-sm" data-quick-reject="${escapeHtml(driver.id)}">REJECT</button>`
+                      ? `<button type="button" class="btn btn-danger-outline btn-sm" data-quick-reject="${escapeHtml(driver.id)}">${escapeHtml(t("admin.quickRejectBtn"))}</button>`
                       : ""
                   }
                 </div>
@@ -825,13 +841,13 @@
       revStatusBadge.className = "status-pill";
       if (driver.approvalStatus === "approved") {
         revStatusBadge.classList.add("status-pill-approved");
-        revStatusBadge.textContent = "✅ Approved";
+        revStatusBadge.textContent = t("admin.chipApproved");
       } else if (driver.approvalStatus === "rejected") {
         revStatusBadge.classList.add("status-pill-rejected");
-        revStatusBadge.textContent = "❌ Rejected";
+        revStatusBadge.textContent = t("admin.chipRejected");
       } else {
         revStatusBadge.classList.add("status-pill-pending");
-        revStatusBadge.textContent = "🟡 Pending Approval";
+        revStatusBadge.textContent = t("admin.revPendingBadge");
       }
     }
 
@@ -857,8 +873,8 @@
     if (!list.length) {
       attentionList.innerHTML =
         activeAttentionTab === "blocked"
-          ? `<div class="admin-empty-box">No blocked drivers right now.</div>`
-          : `<div class="admin-empty-box">All drivers have up-to-date payments right now.</div>`;
+          ? `<div class="admin-empty-box">${escapeHtml(t("admin.emptyBlocked"))}</div>`
+          : `<div class="admin-empty-box">${escapeHtml(t("admin.emptyPayment"))}</div>`;
       return;
     }
 
@@ -876,15 +892,15 @@
                   <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")} • 📍 ${escapeHtml(driver.area || "—")}</div>
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                  <button type="button" class="btn btn-primary btn-sm" data-att-unblock="${escapeHtml(driver.id)}">✅ UNBLOCK</button>
-                  <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">VIEW</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-att-unblock="${escapeHtml(driver.id)}">${escapeHtml(t("admin.unblockBtn"))}</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewBtn"))}</button>
                 </div>
               </div>
               <div class="mgmt-driver-meta-grid">
-                <div><strong>Status:</strong> 🚫 Blocked by Admin</div>
-                <div><strong>Blocked Date:</strong> ${escapeHtml(driver.blockedDate || "—")}</div>
-                <div><strong>Reason:</strong> ${escapeHtml(driver.blockReason || "Payment overdue")}</div>
-                <div><strong>Payment:</strong> ${escapeHtml(payChip.label)}</div>
+                <div><strong>${escapeHtml(t("admin.statusLabel"))}</strong> ${escapeHtml(t("admin.blockedByAdmin"))}</div>
+                <div><strong>${escapeHtml(t("admin.blockedDateLabel"))}</strong> ${escapeHtml(driver.blockedDate || "—")}</div>
+                <div><strong>${escapeHtml(t("admin.reasonLabel"))}</strong> ${escapeHtml(driver.blockReason || t("admin.blockReasonOverdue"))}</div>
+                <div><strong>${escapeHtml(t("admin.paymentLabel"))}</strong> ${escapeHtml(payChip.label)}</div>
               </div>
             </article>
           `;
@@ -898,20 +914,20 @@
                 <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")} • 📍 ${escapeHtml(driver.area || "—")}</div>
               </div>
               <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                <button type="button" class="btn btn-primary btn-sm" data-att-paid="${escapeHtml(driver.id)}">Mark Payment: 🟢 Paid</button>
+                <button type="button" class="btn btn-primary btn-sm" data-att-paid="${escapeHtml(driver.id)}">${escapeHtml(t("admin.markPaidBtn"))}</button>
                 ${
                   driver.blocked
-                    ? `<button type="button" class="btn btn-outline btn-sm" data-att-unblock="${escapeHtml(driver.id)}">✅ UNBLOCK</button>`
-                    : `<button type="button" class="btn btn-danger-outline btn-sm" data-att-block="${escapeHtml(driver.id)}">🚫 BLOCK</button>`
+                    ? `<button type="button" class="btn btn-outline btn-sm" data-att-unblock="${escapeHtml(driver.id)}">${escapeHtml(t("admin.unblockBtn"))}</button>`
+                    : `<button type="button" class="btn btn-danger-outline btn-sm" data-att-block="${escapeHtml(driver.id)}">${escapeHtml(t("admin.blockBtn"))}</button>`
                 }
-                <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">VIEW</button>
+                <button type="button" class="btn btn-outline btn-sm" data-att-view="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewBtn"))}</button>
               </div>
             </div>
             <div class="mgmt-driver-meta-grid">
-              <div><strong>Payment Status:</strong> ${escapeHtml(payChip.label)}</div>
-              <div><strong>Due Date:</strong> ${escapeHtml(driver.dueDate || "—")}</div>
-              <div><strong>Driver Status:</strong> ${escapeHtml(availChip.label)}</div>
-              <div><strong>Phone:</strong> ${escapeHtml(driver.phone || "—")}</div>
+              <div><strong>${escapeHtml(t("admin.payStatusLabel"))}</strong> ${escapeHtml(payChip.label)}</div>
+              <div><strong>${escapeHtml(t("admin.dueDateLabel"))}</strong> ${escapeHtml(driver.dueDate || "—")}</div>
+              <div><strong>${escapeHtml(t("admin.driverStatusLabel"))}</strong> ${escapeHtml(availChip.label)}</div>
+              <div><strong>${escapeHtml(t("admin.phone"))}</strong> ${escapeHtml(driver.phone || "—")}</div>
             </div>
           </article>
         `;
@@ -1021,7 +1037,7 @@
       await approveDriverById(targetId, true);
     } catch (err) {
       if (secondaryActionFeedback) {
-        secondaryActionFeedback.textContent = err.message || "Could not approve driver.";
+        secondaryActionFeedback.textContent = err.message || t("admin.errApprove");
         secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
         secondaryActionFeedback.hidden = false;
       }
@@ -1034,13 +1050,13 @@
     try {
       await rejectDriverById(targetId);
       if (secondaryActionFeedback) {
-        secondaryActionFeedback.textContent = "❌ Application rejected and updated in database.";
+        secondaryActionFeedback.textContent = t("admin.msgRejected");
         secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
         secondaryActionFeedback.hidden = false;
       }
     } catch (err) {
       if (secondaryActionFeedback) {
-        secondaryActionFeedback.textContent = err.message || "Could not reject application.";
+        secondaryActionFeedback.textContent = err.message || t("admin.errReject");
         secondaryActionFeedback.className = "admin-feedback-msg feedback-danger";
         secondaryActionFeedback.hidden = false;
       }
@@ -1050,7 +1066,9 @@
   requestInfoBtn?.addEventListener("click", () => {
     if (!secondaryActionFeedback) return;
     const driver = driversCache.find((d) => d.id === selectedApplicantId);
-    secondaryActionFeedback.textContent = `⚠️ Follow-up information note recorded for ${driver ? driver.name : "this applicant"}.`;
+    secondaryActionFeedback.textContent = t("admin.msgReqInfo", {
+      name: driver ? driver.name : t("admin.thisApplicant"),
+    });
     secondaryActionFeedback.className = "admin-feedback-msg feedback-warn";
     secondaryActionFeedback.hidden = false;
   });
@@ -1067,8 +1085,8 @@
   attentionTabs?.querySelectorAll(".admin-subtab-btn").forEach((tab) => {
     tab.addEventListener("click", () => {
       activeAttentionTab = tab.dataset.attentionTab || "blocked";
-      attentionTabs.querySelectorAll(".admin-subtab-btn").forEach((t) => {
-        t.classList.toggle("is-active", t === tab);
+      attentionTabs.querySelectorAll(".admin-subtab-btn").forEach((tEl) => {
+        tEl.classList.toggle("is-active", tEl === tab);
       });
       renderAttentionSection();
     });
@@ -1082,8 +1100,29 @@
   signOutBtn?.addEventListener("click", () => {
     setAdminToken("");
     setAdminWorkspaceLocked(true);
-    showAdminLoginGate("You have signed out of Admin Panel.");
+    showAdminLoginGate(t("admin.signOutMsg"));
   });
+
+  if (window.AtoZI18n) {
+    window.AtoZI18n.onChange(() => {
+      if (activeModalKind === "login" && modal?.classList.contains("is-open")) {
+        if (modalTitle) modalTitle.textContent = t("admin.signInTitle");
+        const desc = document.getElementById("adminLoginDesc");
+        const emailLbl = document.getElementById("adminLoginEmailLabel");
+        const emailInp = document.getElementById("adminLoginEmail");
+        const pwLbl = document.getElementById("adminLoginPasswordLabel");
+        const pwInp = document.getElementById("adminLoginPassword");
+        const btn = document.getElementById("adminLoginSubmitBtn");
+        if (desc) desc.textContent = t("admin.signInDesc");
+        if (emailLbl) emailLbl.textContent = t("admin.emailLabel");
+        if (emailInp) emailInp.placeholder = t("admin.emailPh");
+        if (pwLbl) pwLbl.textContent = t("admin.passwordLabel");
+        if (pwInp) pwInp.placeholder = t("admin.passwordPh");
+        if (btn) btn.textContent = t("admin.signInBtn");
+      }
+      renderAllViews();
+    });
+  }
 
   // Initial load with Admin Auth Gate
   setAdminWorkspaceLocked(true);

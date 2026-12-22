@@ -6,6 +6,8 @@
 (() => {
   "use strict";
 
+  const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+
   const SRI_LANKA_CENTER = [7.8731, 80.7718];
   const SRI_LANKA_OVERVIEW_ZOOM = 7;
   const CUSTOMER_FOCUS_ZOOM = 15;
@@ -14,6 +16,9 @@
   let homeHasCoords = false;
   let homeCustomerLat = null;
   let homeCustomerLng = null;
+  let homeGeoState = "default"; // "default" | "live" | "denied" | "unsupported"
+  let isHomeRequestingGps = false;
+  let lastHomeErrorMsg = "";
   let homeRadiusMeters = 5000;
   let homeDrivers = [];
   let selectedDriverId = null;
@@ -32,15 +37,15 @@
   }
 
   function formatDistance(meters) {
-    if (typeof meters !== "number" || !Number.isFinite(meters)) return "Distance unavailable";
-    if (meters < 1000) return `${Math.round(meters)} m away`;
-    return `${(meters / 1000).toFixed(1)} km away`;
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return t("map.distUnavailable");
+    if (meters < 1000) return t("map.distMetersAway", { value: Math.round(meters) });
+    return t("map.distKmAway", { value: (meters / 1000).toFixed(1) });
   }
 
   function formatShortDist(meters) {
     if (typeof meters !== "number" || !Number.isFinite(meters)) return "";
-    if (meters < 1000) return `${Math.round(meters)}m`;
-    return `${(meters / 1000).toFixed(1)} km`;
+    if (meters < 1000) return t("map.distMetersShort", { value: Math.round(meters) });
+    return t("map.distKmShort", { value: (meters / 1000).toFixed(1) });
   }
 
   function toTelHref(phone) {
@@ -103,7 +108,7 @@
       html: `
         <div class="pin-customer">
           <div class="pin-customer-pulse"><div class="pin-customer-dot"></div></div>
-          <div class="pin-customer-label">📍 YOU</div>
+          <div class="pin-customer-label">${escapeHtml(t("map.youPin"))}</div>
         </div>
       `,
       iconSize: [64, 68],
@@ -112,7 +117,7 @@
   }
 
   function buildHomeDriverIcon(driver, isSelected) {
-    const label = `${escapeHtml(driver.name)} • ${formatShortDist(driver.distanceMeters)}`;
+    const label = `${escapeHtml(driver.name)} • ${escapeHtml(formatShortDist(driver.distanceMeters))}`;
     return window.L.divIcon({
       className: "atoz-leaflet-div-icon",
       html: `
@@ -128,12 +133,12 @@
   function buildHomeDriverPopup(driver) {
     const wrap = document.createElement("div");
     wrap.className = "tuk-popup-card";
-    const statusText = driver.status === "coming" ? "🟢 Coming to You" : "🟢 Available";
+    const statusText = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
 
     wrap.innerHTML = `
       <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
       <div class="tuk-popup-meta">
-        <span>${statusText}</span>
+        <span>${escapeHtml(statusText)}</span>
         <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
         <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
       </div>
@@ -142,7 +147,7 @@
     const callLink = document.createElement("a");
     callLink.href = toTelHref(driver.phone);
     callLink.className = "btn btn-primary btn-sm";
-    callLink.textContent = "📞 CALL DRIVER";
+    callLink.textContent = t("map.callDriverBtn");
     callLink.addEventListener("click", (e) => openRealCallModal(e, driver));
     wrap.appendChild(callLink);
     return wrap;
@@ -159,6 +164,7 @@
       }
     } else if (homeCustomerMarker) {
       homeCustomerMarker.setLatLng([homeCustomerLat, homeCustomerLng]);
+      homeCustomerMarker.setIcon(buildHomeCustomerIcon());
     } else {
       homeCustomerMarker = window.L.marker([homeCustomerLat, homeCustomerLng], {
         icon: buildHomeCustomerIcon(),
@@ -201,7 +207,44 @@
     });
   }
 
-  function renderHomeDrivers(errorMsg = "") {
+  function syncHomeMapStatusText() {
+    const label = document.getElementById("homeActiveAreaLabel");
+    if (label) {
+      label.textContent = homeHasCoords
+        ? t("map.gpsActiveSummary", {
+            count: homeDrivers.length,
+            suffix: homeDrivers.length === 1 ? "" : "s",
+          })
+        : t("map.allSlOsm");
+    }
+    if (homeMapGeoNote) {
+      if (homeGeoState === "live" && homeCustomerLat !== null && homeCustomerLng !== null) {
+        homeMapGeoNote.textContent = t("map.liveGpsCoords", {
+          lat: homeCustomerLat.toFixed(4),
+          lng: homeCustomerLng.toFixed(4),
+        });
+      } else if (homeGeoState === "denied") {
+        homeMapGeoNote.textContent = t("map.gpsPermDeniedHome");
+      } else if (homeGeoState === "unsupported") {
+        homeMapGeoNote.textContent = t("map.gpsNotSupported");
+      } else {
+        homeMapGeoNote.textContent = t("map.geoHintDefault");
+      }
+    }
+    if (homeAllowLocationBtn) {
+      if (isHomeRequestingGps) {
+        homeAllowLocationBtn.textContent = t("map.requestingGps");
+      } else if (homeHasCoords) {
+        homeAllowLocationBtn.textContent = t("map.locationActive");
+      } else {
+        homeAllowLocationBtn.textContent = t("map.allowLocation");
+      }
+    }
+  }
+
+  function renderHomeDrivers(errorMsg = lastHomeErrorMsg) {
+    lastHomeErrorMsg = errorMsg || "";
+    syncHomeMapStatusText();
     syncHomeMapMarkers();
 
     const panel = document.getElementById("nearbyDriversPanel");
@@ -212,16 +255,14 @@
       const empty = document.createElement("div");
       empty.className = "driver-card empty-nearby-card";
       empty.innerHTML = `
-        <h4 style="margin:0 0 8px;font-size:1.0625rem;font-weight:800;">No nearby Tuk drivers available right now.</h4>
+        <h4 style="margin:0 0 8px;font-size:1.0625rem;font-weight:800;">${escapeHtml(t("map.noDriversTitle"))}</h4>
         <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9rem;">
           ${escapeHtml(
-            errorMsg ||
-              (homeHasCoords
-                ? "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."
-                : "Allow location permission above to search for real nearby Tuk drivers.")
+            lastHomeErrorMsg ||
+              (homeHasCoords ? t("map.noDriversWithGps") : t("map.noDriversNoGps"))
           )}
         </p>
-        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard →</a>
+        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">${escapeHtml(t("map.driverDashArrow"))}</a>
       `;
       panel.appendChild(empty);
       return;
@@ -231,7 +272,7 @@
       const card = document.createElement("article");
       card.className = `driver-card${driver.id === selectedDriverId ? " is-selected" : ""}`;
       card.dataset.homeDriverCard = driver.id;
-      const statusLabel = driver.status === "coming" ? "🟢 COMING TO YOU" : "🟢 Available";
+      const statusLabel = driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
 
       card.innerHTML = `
         <div class="driver-card-top">
@@ -242,14 +283,14 @@
               <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
             </div>
           </div>
-          <span class="status-pill">${statusLabel}</span>
+          <span class="status-pill">${escapeHtml(statusLabel)}</span>
         </div>
         <div class="driver-metrics">
           <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
           <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
         </div>
         <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-home-call="${escapeHtml(driver.id)}">
-          📞 CALL DRIVER
+          ${escapeHtml(t("map.callDriverBtn"))}
         </a>
       `;
 
@@ -284,6 +325,7 @@
   async function fetchHomeNearbyDrivers() {
     if (!homeHasCoords || homeCustomerLat === null || homeCustomerLng === null) {
       homeDrivers = [];
+      lastHomeErrorMsg = "";
       renderHomeDrivers();
       return;
     }
@@ -291,14 +333,11 @@
       const url = `/api/drivers/nearby?lat=${encodeURIComponent(homeCustomerLat)}&lng=${encodeURIComponent(homeCustomerLng)}&radius=${encodeURIComponent(homeRadiusMeters)}`;
       const res = await fetch(url);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load nearby drivers.");
+      if (!res.ok) throw new Error(data.error || t("map.failedNearby"));
+      lastHomeErrorMsg = "";
       homeDrivers = Array.isArray(data.drivers) ? data.drivers : [];
       if (!homeDrivers.some((d) => d.id === selectedDriverId)) {
         selectedDriverId = homeDrivers[0]?.id || null;
-      }
-      const label = document.getElementById("homeActiveAreaLabel");
-      if (label) {
-        label.textContent = `GPS Active • ${homeDrivers.length} nearby driver${homeDrivers.length === 1 ? "" : "s"}`;
       }
       renderHomeDrivers();
     } catch (err) {
@@ -368,22 +407,23 @@
 
   homeAllowLocationBtn?.addEventListener("click", () => {
     if (!("geolocation" in navigator)) {
-      if (homeMapGeoNote) homeMapGeoNote.textContent = "Browser GPS is not supported on this device.";
+      homeGeoState = "unsupported";
+      syncHomeMapStatusText();
       return;
     }
+    isHomeRequestingGps = true;
     homeAllowLocationBtn.disabled = true;
-    homeAllowLocationBtn.textContent = "📍 Requesting GPS...";
+    syncHomeMapStatusText();
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        isHomeRequestingGps = false;
         homeAllowLocationBtn.disabled = false;
-        homeAllowLocationBtn.textContent = "📍 Location Active";
         homeHasCoords = true;
         homeCustomerLat = pos.coords.latitude;
         homeCustomerLng = pos.coords.longitude;
-        if (homeMapGeoNote) {
-          homeMapGeoNote.textContent = `Live GPS: ${homeCustomerLat.toFixed(4)}, ${homeCustomerLng.toFixed(4)}`;
-        }
+        homeGeoState = "live";
+        syncHomeMapStatusText();
         const map = ensureHomeLeafletMap();
         if (map) {
           map.invalidateSize();
@@ -394,11 +434,9 @@
         startHomePolling();
       },
       () => {
+        isHomeRequestingGps = false;
         homeAllowLocationBtn.disabled = false;
-        homeAllowLocationBtn.textContent = "📍 Allow Location";
-        if (homeMapGeoNote) {
-          homeMapGeoNote.textContent = "Location permission denied. Allow GPS to view nearby drivers.";
-        }
+        homeGeoState = "denied";
         renderHomeDrivers();
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
@@ -413,9 +451,9 @@
     if (e) e.preventDefault();
     selectHomeDriver(driver.id, false);
     openModal({
-      title: `Call ${driver.serviceName || driver.name}`,
+      title: t("map.callModalTitle", { name: driver.serviceName || driver.name }),
       bodyHtml: `
-        <p>AtoZ TukGo uses <strong>direct phone call only</strong> (no WhatsApp chat or ride commission).</p>
+        <p>${t("map.callModalBody")}</p>
         <div class="modal-call-box">
           <strong>📞 ${escapeHtml(driver.phone)}</strong>
           <span>${escapeHtml(driver.area)} • ${escapeHtml(formatDistance(driver.distanceMeters))} • ⭐ ${escapeHtml(driver.rating)}</span>
@@ -423,12 +461,12 @@
       `,
       actions: [
         {
-          label: `📞 Dial ${driver.phone} Now`,
+          label: t("map.dialNow", { phone: driver.phone }),
           className: "btn btn-primary btn-block",
           href: toTelHref(driver.phone),
         },
         {
-          label: "Close",
+          label: t("nav.close"),
           className: "btn btn-outline btn-block",
           onClick: closeModal,
         },
@@ -491,33 +529,19 @@
   });
 
   // Legal Modals
-  const LEGAL_MODALS = {
-    privacy: {
-      title: "Privacy Policy",
-      bodyHtml:
-        "<p>AtoZ TukGo is committed to strict privacy protection for Sri Lankan drivers and passengers.</p><p style='margin:0;'>Private verification details such as <strong>NIC numbers</strong> and home addresses are never exposed publicly on the platform.</p>",
-    },
-    terms: {
-      title: "Terms & Conditions",
-      bodyHtml:
-        "<p>AtoZ TukGo connects passengers with nearby approved Tuk drivers via direct phone call.</p><p style='margin:0;'>Full Sri Lankan service terms and safety guidelines apply across the platform.</p>",
-    },
-  };
-
   document.querySelectorAll("[data-modal]").forEach((trigger) => {
     trigger.addEventListener("click", (e) => {
       e.preventDefault();
       setDrawerOpen(false);
       const key = trigger.dataset.modal;
-      const cfg = LEGAL_MODALS[key];
-      if (!cfg) return;
+      if (key !== "privacy" && key !== "terms") return;
 
       openModal({
-        title: cfg.title,
-        bodyHtml: cfg.bodyHtml,
+        title: t(key === "privacy" ? "footer.privacy" : "footer.terms"),
+        bodyHtml: t(key === "privacy" ? "legal.privacyBody" : "legal.termsBody"),
         actions: [
           {
-            label: "Got it",
+            label: t("nav.gotIt"),
             className: "btn btn-dark btn-block",
             onClick: closeModal,
           },
@@ -525,4 +549,10 @@
       });
     });
   });
+
+  if (window.AtoZI18n) {
+    window.AtoZI18n.onChange(() => {
+      renderHomeDrivers();
+    });
+  }
 })();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driver Application Status — AtoZ TukGo</title>
-  <meta name="description" content="Track your AtoZ TukGo driver registration review and approval progress." />
+  <title data-i18n="meta.statusTitle">Driver Application Status — AtoZ TukGo</title>
+  <meta name="description" data-i18n-content="meta.statusDesc" content="Track your AtoZ TukGo driver registration review and approval progress." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -20,25 +20,29 @@
         <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
         <div class="brand-text">
           <span class="brand-name">AtoZ <span>TukGo</span></span>
-          <span class="brand-sub">Sri Lanka Mobility</span>
+          <span class="brand-sub" data-i18n="brand.sub">Sri Lanka Mobility</span>
         </div>
       </a>
 
       <nav class="desktop-nav" aria-label="Primary Navigation">
-        <a href="index.html#home">Home</a>
-        <a href="find-tuk.html">Find a Tuk</a>
-        <a href="index.html#how-it-works">How It Works</a>
-        <a href="become-driver.html">Become a Driver</a>
-        <a href="index.html#about">About</a>
-        <a href="index.html#contact">Contact</a>
+        <a href="index.html#home" data-i18n="nav.home">Home</a>
+        <a href="find-tuk.html" data-i18n="nav.findTuk">Find a Tuk</a>
+        <a href="index.html#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
+        <a href="become-driver.html" data-i18n="nav.becomeDriver">Become a Driver</a>
+        <a href="index.html#about" data-i18n="nav.about">About</a>
+        <a href="index.html#contact" data-i18n="nav.contact">Contact</a>
       </nav>
 
       <div class="header-actions">
-        <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Login</a>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm">Find a Tuk</a>
+        <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+          <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        </div>
+        <a href="driver-dashboard.html" class="btn btn-outline btn-sm" data-i18n="nav.driverLogin">Driver Login</a>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.findTuk">Find a Tuk</a>
       </div>
 
-      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" data-i18n-aria="nav.openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
@@ -49,38 +53,44 @@
   </header>
 
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer-lang-bar">
+      <div class="lang-switch" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+        <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+      </div>
+    </div>
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
-      <a href="index.html#home" class="mobile-nav-link">Home <span>→</span></a>
-      <a href="find-tuk.html" class="mobile-nav-link">Find a Tuk <span>→</span></a>
-      <a href="become-driver.html" class="mobile-nav-link">Become a Driver <span>→</span></a>
-      <a href="application-status.html" class="mobile-nav-link">Application Status <span>→</span></a>
-      <a href="admin-approval.html" class="mobile-nav-link">Admin Approval UI <span>→</span></a>
-      <a href="driver-dashboard.html" class="mobile-nav-link">Driver Dashboard <span>→</span></a>
+      <a href="index.html#home" class="mobile-nav-link"><span data-i18n="nav.home">Home</span> <span>→</span></a>
+      <a href="find-tuk.html" class="mobile-nav-link"><span data-i18n="nav.findTuk">Find a Tuk</span> <span>→</span></a>
+      <a href="become-driver.html" class="mobile-nav-link"><span data-i18n="nav.becomeDriver">Become a Driver</span> <span>→</span></a>
+      <a href="application-status.html" class="mobile-nav-link"><span data-i18n="nav.applicationStatus">Application Status</span> <span>→</span></a>
+      <a href="admin-approval.html" class="mobile-nav-link"><span data-i18n="nav.adminPanel">Admin Panel</span> <span>→</span></a>
+      <a href="driver-dashboard.html" class="mobile-nav-link"><span data-i18n="nav.driverDashboard">Driver Dashboard</span> <span>→</span></a>
     </nav>
     <div class="mobile-drawer-actions">
-      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link">📍 Find Tuk Near Me</a>
-      <a href="driver-dashboard.html" class="btn btn-outline btn-lg btn-block">Driver Login</a>
+      <a href="find-tuk.html" class="btn btn-primary btn-lg btn-block mobile-nav-link" data-i18n="nav.findNearMe">📍 Find Tuk Near Me</a>
+      <a href="driver-dashboard.html" class="btn btn-outline btn-lg btn-block" data-i18n="nav.driverLogin">Driver Login</a>
     </div>
   </div>
 
   <main class="step3-main">
     <div class="container">
       <div class="prototype-flow-bar">
-        <a href="become-driver.html" class="back-home-link">← Back to Registration</a>
-        <div class="flow-nav-pills" aria-label="Step 3 Prototype Views">
-          <a href="become-driver.html" class="flow-nav-pill">1. Registration</a>
-          <a href="application-status.html" class="flow-nav-pill is-active">2. App Status</a>
-          <a href="admin-approval.html" class="flow-nav-pill">3. Admin Approval</a>
-          <a href="driver-dashboard.html" class="flow-nav-pill">4. Driver Dashboard</a>
+        <a href="become-driver.html" class="back-home-link" data-i18n="status.backToReg">← Back to Registration</a>
+        <div class="flow-nav-pills" aria-label="Application Views">
+          <a href="become-driver.html" class="flow-nav-pill" data-i18n="status.step1">1. Registration</a>
+          <a href="application-status.html" class="flow-nav-pill is-active" data-i18n="status.step2">2. App Status</a>
+          <a href="admin-approval.html" class="flow-nav-pill" data-i18n="status.step3">3. Admin Approval</a>
+          <a href="driver-dashboard.html" class="flow-nav-pill" data-i18n="status.step4">4. Driver Dashboard</a>
         </div>
       </div>
 
       <section class="status-center-card">
         <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;">
           <div>
-            <span class="eyebrow" style="margin-bottom:10px;">Driver Onboarding Tracker</span>
-            <h1 class="section-title" style="font-size:1.75rem;margin-bottom:4px;">AtoZ TukGo Driver Application</h1>
-            <div class="app-id-box tabular" style="margin-top:8px;">Application ID: ATG-000124</div>
+            <span class="eyebrow" style="margin-bottom:10px;" data-i18n="status.eyebrow">Driver Onboarding Tracker</span>
+            <h1 class="section-title" style="font-size:1.75rem;margin-bottom:4px;" data-i18n="status.heading">AtoZ TukGo Driver Application</h1>
+            <div class="app-id-box tabular" style="margin-top:8px;" data-i18n="status.sampleId">Application ID: ATG-000124</div>
           </div>
           <div>
             <span class="status-badge-lg" id="appStatusBadge">🟡 Pending Review</span>
@@ -92,20 +102,20 @@
         </p>
 
         <div class="timeline-list" aria-label="Application Timeline">
-          <div class="timeline-item is-done">✓ Registration Submitted</div>
-          <div class="timeline-item is-done">✓ Information Received</div>
+          <div class="timeline-item is-done" data-i18n="status.tl1">✓ Registration Submitted</div>
+          <div class="timeline-item is-done" data-i18n="status.tl2">✓ Information Received</div>
           <div class="timeline-item is-current" id="stepReviewItem">🟡 Admin Review</div>
           <div class="timeline-item" id="stepApprovedItem">○ Approved</div>
           <div class="timeline-item" id="stepActivatedItem">○ Driver Activated</div>
         </div>
 
         <!-- Clear Approved != Available Note -->
-        <div style="padding:14px 16px;border-radius:var(--radius-md);background:var(--surface-muted);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);margin-bottom:20px;">
+        <div style="padding:14px 16px;border-radius:var(--radius-md);background:var(--surface-muted);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);margin-bottom:20px;" data-i18n-html="status.importantHtml">
           <strong>Important:</strong> Even after Admin approval, your account starts as <strong>🔴 Offline</strong>. You must log in and select <strong>🟢 GO AVAILABLE</strong> before appearing on the customer Sri Lanka map.
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:12px;">
-          <a href="admin-approval.html" class="btn btn-primary btn-lg" style="flex:1 1 220px;">
+          <a href="admin-approval.html" class="btn btn-primary btn-lg" style="flex:1 1 220px;" data-i18n="status.reviewAdminBtn">
             Review in Admin Approval UI →
           </a>
           <button type="button" class="btn btn-outline btn-lg" id="toggleApprovedPreviewBtn" style="flex:1 1 200px;">
@@ -119,12 +129,13 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;border:none;">
-        <span>© 2026 AtoZ TukGo. Visual UI/UX Prototype.</span>
-        <span>Part of the AtoZ Company Family • Sri Lanka</span>
+        <span data-i18n="footer.copyright">© 2026 AtoZ TukGo. Sri Lanka Mobility.</span>
+        <span data-i18n="footer.family">Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
   </footer>
 
+  <script src="atoz-i18n.js"></script>
   <script>
     (() => {
       const mobileMenuBtn = document.getElementById("mobileMenuBtn");
@@ -138,6 +149,7 @@
         });
       }
 
+      const t = (key) => (window.AtoZI18n ? window.AtoZI18n.t(key) : key);
       const btn = document.getElementById("toggleApprovedPreviewBtn");
       const badge = document.getElementById("appStatusBadge");
       const hint = document.getElementById("appStatusHint");
@@ -146,32 +158,40 @@
       const stepActivated = document.getElementById("stepActivatedItem");
       let approved = false;
 
+      function renderStatusPreview() {
+        if (!badge || !hint || !stepReview || !stepApproved || !stepActivated || !btn) return;
+        if (approved) {
+          badge.textContent = t("status.approvedBadge");
+          badge.classList.add("approved");
+          hint.textContent = t("status.approvedHint");
+          stepReview.textContent = t("status.tl3Done");
+          stepReview.className = "timeline-item is-done";
+          stepApproved.textContent = t("status.tl4Done");
+          stepApproved.className = "timeline-item is-done";
+          stepActivated.textContent = t("status.tl5Ready");
+          stepActivated.className = "timeline-item is-current";
+          btn.textContent = t("status.resetPending");
+        } else {
+          badge.textContent = t("status.pendingBadge");
+          badge.classList.remove("approved");
+          hint.textContent = t("status.pendingHint");
+          stepReview.textContent = t("status.tl3Pending");
+          stepReview.className = "timeline-item is-current";
+          stepApproved.textContent = t("status.tl4Pending");
+          stepApproved.className = "timeline-item";
+          stepActivated.textContent = t("status.tl5Pending");
+          stepActivated.className = "timeline-item";
+          btn.textContent = t("status.previewApproved");
+        }
+      }
+
+      renderStatusPreview();
+      if (window.AtoZI18n) window.AtoZI18n.onChange(renderStatusPreview);
+
       if (btn) {
         btn.addEventListener("click", () => {
           approved = !approved;
-          if (approved) {
-            badge.textContent = "✅ Approved (Offline)";
-            badge.classList.add("approved");
-            hint.textContent = "Approved by Admin! Log in to your Driver Dashboard and select 🟢 GO AVAILABLE to appear on the map.";
-            stepReview.textContent = "✓ Admin Review";
-            stepReview.className = "timeline-item is-done";
-            stepApproved.textContent = "✓ Approved";
-            stepApproved.className = "timeline-item is-done";
-            stepActivated.textContent = "🟢 Ready — Log in & Go Available";
-            stepActivated.className = "timeline-item is-current";
-            btn.textContent = "Reset to Pending Review";
-          } else {
-            badge.textContent = "🟡 Pending Review";
-            badge.classList.remove("approved");
-            hint.textContent = "Your documents are currently in the queue for AtoZ TukGo admin verification.";
-            stepReview.textContent = "🟡 Admin Review";
-            stepReview.className = "timeline-item is-current";
-            stepApproved.textContent = "○ Approved";
-            stepApproved.className = "timeline-item";
-            stepActivated.textContent = "○ Driver Activated";
-            stepActivated.className = "timeline-item";
-            btn.textContent = "Preview Approved State";
-          }
+          renderStatusPreview();
         });
       }
     })();

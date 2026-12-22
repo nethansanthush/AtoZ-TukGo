@@ -10,6 +10,8 @@
 (() => {
   "use strict";
 
+  const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+
   const SRI_LANKA_CENTER = [7.8731, 80.7718];
   const SRI_LANKA_OVERVIEW_ZOOM = 7;
   const CUSTOMER_FOCUS_ZOOM = 15;
@@ -18,7 +20,10 @@
   let hasSearchCoordinates = false;
   let customerLat = null;
   let customerLng = null;
-  let locationSourceLabel = "";
+  let customerAccuracyM = 0;
+  let lastFinderErrorMsg = "";
+  let geoNoticeKey = "";
+  let isRequestingGps = false;
   let activeMaxMeters = 5000;
   let nearbyDrivers = [];
   let selectedDriverId = null;
@@ -65,15 +70,15 @@
   }
 
   function formatDistance(meters) {
-    if (typeof meters !== "number" || !Number.isFinite(meters)) return "Distance unavailable";
-    if (meters < 1000) return `${Math.round(meters)} m away`;
-    return `${(meters / 1000).toFixed(1)} km away`;
+    if (typeof meters !== "number" || !Number.isFinite(meters)) return t("map.distUnavailable");
+    if (meters < 1000) return t("map.distMetersAway", { value: Math.round(meters) });
+    return t("map.distKmAway", { value: (meters / 1000).toFixed(1) });
   }
 
   function formatShortDist(meters) {
     if (typeof meters !== "number" || !Number.isFinite(meters)) return "";
-    if (meters < 1000) return `${Math.round(meters)}m`;
-    return `${(meters / 1000).toFixed(1)} km`;
+    if (meters < 1000) return t("map.distMetersShort", { value: Math.round(meters) });
+    return t("map.distKmShort", { value: (meters / 1000).toFixed(1) });
   }
 
   function toTelHref(phone) {
@@ -81,8 +86,13 @@
     return `tel:${clean}`;
   }
 
-  function showGateNotice(msg) {
+  function showGateNotice(msgKey) {
+    geoNoticeKey = msgKey || "";
     let notice = document.getElementById("gateGeoNotice");
+    if (!geoNoticeKey) {
+      if (notice) notice.style.display = "none";
+      return;
+    }
     if (!notice) {
       notice = document.createElement("p");
       notice.id = "gateGeoNotice";
@@ -90,7 +100,7 @@
         "margin:14px auto 0;max-width:440px;padding:10px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.85rem;font-weight:700;";
       document.querySelector(".gate-actions")?.insertAdjacentElement("afterend", notice);
     }
-    notice.textContent = msg;
+    notice.textContent = t(geoNoticeKey);
     notice.style.display = "block";
   }
 
@@ -128,7 +138,7 @@
           <div class="pin-customer-pulse">
             <div class="pin-customer-dot"></div>
           </div>
-          <div class="pin-customer-label">📍 YOU</div>
+          <div class="pin-customer-label">${escapeHtml(t("map.youPin"))}</div>
         </div>
       `,
       iconSize: [64, 68],
@@ -137,7 +147,7 @@
   }
 
   function buildDriverDivIcon(driver, isSelected) {
-    const label = `${escapeHtml(driver.name)} • ${formatShortDist(driver.distanceMeters)}`;
+    const label = `${escapeHtml(driver.name)} • ${escapeHtml(formatShortDist(driver.distanceMeters))}`;
     return window.L.divIcon({
       className: "atoz-leaflet-div-icon",
       html: `
@@ -153,12 +163,12 @@
   function buildDriverPopupElement(driver) {
     const wrap = document.createElement("div");
     wrap.className = "tuk-popup-card";
-    const statusText = driver.status === "coming" ? "🟢 Coming to You" : "🟢 Available";
+    const statusText = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
 
     wrap.innerHTML = `
       <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
       <div class="tuk-popup-meta">
-        <span>${statusText}</span>
+        <span>${escapeHtml(statusText)}</span>
         <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
         <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
       </div>
@@ -167,7 +177,7 @@
     const callLink = document.createElement("a");
     callLink.href = toTelHref(driver.phone);
     callLink.className = "btn btn-primary btn-sm";
-    callLink.textContent = "📞 CALL DRIVER";
+    callLink.textContent = t("map.callDriverBtn");
     callLink.addEventListener("click", (e) => handleCallClick(e, driver));
 
     wrap.appendChild(callLink);
@@ -188,6 +198,7 @@
 
     if (customerMarker) {
       customerMarker.setLatLng([customerLat, customerLng]);
+      customerMarker.setIcon(buildCustomerDivIcon());
     } else {
       customerMarker = window.L.marker([customerLat, customerLng], {
         icon: buildCustomerDivIcon(),
@@ -268,24 +279,37 @@
     }
   }
 
+  function syncFinderHeaderCopy() {
+    const headingEl = document.getElementById("activeAreaHeading");
+    const insetLabelEl = document.getElementById("finderInsetLabel");
+    if (headingEl) {
+      headingEl.textContent =
+        hasSearchCoordinates && customerLat !== null && customerLng !== null
+          ? t("find.yourGpsHeading", { lat: customerLat.toFixed(4), lng: customerLng.toFixed(4) })
+          : t("find.sriLankaMap");
+    }
+    if (insetLabelEl) {
+      insetLabelEl.textContent = hasSearchCoordinates ? t("find.insetDeviceLive") : t("map.allSlOsm");
+    }
+    if (allowLocationBtn) {
+      allowLocationBtn.textContent = isRequestingGps ? t("map.requestingGps") : t("map.allowLocation");
+    }
+    if (geoNoticeKey) showGateNotice(geoNoticeKey);
+  }
+
   async function enterFinderWorkspace({
-    heading,
-    insetLabel,
     lat,
     lng,
-    labelPrefix,
+    accuracy = 0,
     zoom = CUSTOMER_FOCUS_ZOOM,
     keepGateVisible = false,
   }) {
     hasSearchCoordinates = typeof lat === "number" && typeof lng === "number";
     customerLat = hasSearchCoordinates ? lat : null;
     customerLng = hasSearchCoordinates ? lng : null;
-    locationSourceLabel = labelPrefix;
+    customerAccuracyM = Math.round(accuracy || 0);
 
-    const headingEl = document.getElementById("activeAreaHeading");
-    const insetLabelEl = document.getElementById("finderInsetLabel");
-    if (headingEl) headingEl.textContent = heading;
-    if (insetLabelEl) insetLabelEl.textContent = insetLabel;
+    syncFinderHeaderCopy();
 
     if (!keepGateVisible) {
       if (gateDefaultContent) gateDefaultContent.style.display = "none";
@@ -297,6 +321,7 @@
     } else {
       nearbyDrivers = [];
       selectedDriverId = null;
+      lastFinderErrorMsg = "";
       renderDriversAndMarkers();
     }
 
@@ -322,51 +347,43 @@
 
   function requestRealCustomerLocation() {
     if (!("geolocation" in navigator)) {
-      showGateNotice(
-        "Browser GPS is not supported on this device. Please allow location services on a supported browser."
-      );
+      showGateNotice("find.gpsUnsupported");
       return;
     }
 
     if (allowLocationBtn) {
+      isRequestingGps = true;
       allowLocationBtn.disabled = true;
-      allowLocationBtn.textContent = "📍 Requesting GPS...";
+      allowLocationBtn.textContent = t("map.requestingGps");
     }
 
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        isRequestingGps = false;
         if (allowLocationBtn) {
           allowLocationBtn.disabled = false;
-          allowLocationBtn.textContent = "📍 Allow Location";
+          allowLocationBtn.textContent = t("map.allowLocation");
         }
         const { latitude, longitude, accuracy } = pos.coords;
         await enterFinderWorkspace({
-          heading: `Your GPS Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
-          insetLabel: "Device GPS • Live",
           lat: latitude,
           lng: longitude,
-          labelPrefix: `🟢 Device GPS (±${Math.round(accuracy || 0)}m)`,
+          accuracy,
           zoom: CUSTOMER_FOCUS_ZOOM,
           keepGateVisible: false,
         });
       },
       async (err) => {
+        isRequestingGps = false;
         if (allowLocationBtn) {
           allowLocationBtn.disabled = false;
-          allowLocationBtn.textContent = "📍 Allow Location";
+          allowLocationBtn.textContent = t("map.allowLocation");
         }
-        const msg =
-          err.code === 1
-            ? "Location permission denied. Allow GPS access in your browser to discover nearby Tuk drivers."
-            : "Device GPS unavailable right now. Please enable GPS and try again.";
-        showGateNotice(msg);
+        showGateNotice(err.code === 1 ? "find.gpsPermDenied" : "find.gpsUnavailable");
 
         await enterFinderWorkspace({
-          heading: "Sri Lanka Map",
-          insetLabel: "All Sri Lanka • OpenStreetMap",
           lat: null,
           lng: null,
-          labelPrefix: "📍 Allow location access to discover nearby available Tuk drivers.",
           zoom: SRI_LANKA_OVERVIEW_ZOOM,
           keepGateVisible: true,
         });
@@ -438,8 +455,9 @@
       const url = `/api/drivers/nearby?lat=${encodeURIComponent(customerLat)}&lng=${encodeURIComponent(customerLng)}&radius=${encodeURIComponent(activeMaxMeters)}`;
       const res = await fetch(url);
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load nearby drivers.");
+      if (!res.ok) throw new Error(data.error || t("map.failedNearby"));
 
+      lastFinderErrorMsg = "";
       nearbyDrivers = Array.isArray(data.drivers) ? data.drivers : [];
       if (!nearbyDrivers.some((d) => d.id === selectedDriverId)) {
         selectedDriverId = nearbyDrivers[0]?.id || null;
@@ -448,16 +466,27 @@
       renderDriversAndMarkers();
     } catch (err) {
       nearbyDrivers = [];
-      renderDriversAndMarkers(err.message);
+      lastFinderErrorMsg = err.message || "";
+      renderDriversAndMarkers(lastFinderErrorMsg);
     }
   }
 
-  function renderDriversAndMarkers(errorMsg = "") {
+  function renderDriversAndMarkers(errorMsg = lastFinderErrorMsg) {
+    lastFinderErrorMsg = errorMsg || "";
+    syncFinderHeaderCopy();
+
     const activeAreaStatus = document.getElementById("activeAreaStatus");
     if (activeAreaStatus) {
-      activeAreaStatus.textContent = hasSearchCoordinates
-        ? `${locationSourceLabel} • ${nearbyDrivers.length} live GPS driver${nearbyDrivers.length === 1 ? "" : "s"} nearby`
-        : locationSourceLabel;
+      if (hasSearchCoordinates) {
+        const prefix = t("find.deviceGpsAccuracy", { acc: customerAccuracyM });
+        activeAreaStatus.textContent = t("find.liveAreaStatus", {
+          prefix,
+          count: nearbyDrivers.length,
+          suffix: nearbyDrivers.length === 1 ? "" : "s",
+        });
+      } else {
+        activeAreaStatus.textContent = t("find.defaultAreaStatus");
+      }
     }
 
     const filterBar = document.querySelector(".distance-pills");
@@ -465,9 +494,11 @@
       const pills = filterBar.querySelectorAll("[data-max-meters]");
       if (pills[0]) {
         pills[0].textContent = hasSearchCoordinates
-          ? `Within 5 km (${nearbyDrivers.length})`
-          : "Within 5 km";
+          ? t("map.within5kmCount", { count: nearbyDrivers.length })
+          : t("map.within5km");
       }
+      if (pills[1]) pills[1].textContent = t("map.within1km");
+      if (pills[2]) pills[2].textContent = t("map.within2_5km");
     }
 
     updateCustomerMarkerOnMap();
@@ -481,16 +512,14 @@
         const empty = document.createElement("div");
         empty.className = "driver-card empty-nearby-card";
         empty.innerHTML = `
-          <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">No nearby Tuk drivers available right now.</h3>
+          <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">${escapeHtml(t("map.noDriversTitle"))}</h3>
           <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9375rem;">
             ${escapeHtml(
-              errorMsg ||
-                (hasSearchCoordinates
-                  ? "No Approved, Unblocked, Available Tuk drivers with a fresh GPS location were found within this radius."
-                  : "Allow location permission above to search for real nearby Tuk drivers.")
+              lastFinderErrorMsg ||
+                (hasSearchCoordinates ? t("map.noDriversWithGps") : t("map.noDriversNoGps"))
             )}
           </p>
-          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Dashboard →</a>
+          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">${escapeHtml(t("map.driverDashArrow"))}</a>
         `;
         listEl.appendChild(empty);
       } else {
@@ -501,7 +530,7 @@
           card.dataset.meters = String(driver.distanceMeters);
 
           const statusLabel =
-            driver.status === "coming" ? "🟢 COMING TO YOU" : "🟢 Available";
+            driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
 
           card.innerHTML = `
             <div class="driver-card-top">
@@ -512,14 +541,14 @@
                   <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
                 </div>
               </div>
-              <span class="status-pill">${statusLabel}</span>
+              <span class="status-pill">${escapeHtml(statusLabel)}</span>
             </div>
             <div class="driver-metrics">
               <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
               <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
             </div>
             <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${escapeHtml(driver.id)}">
-              📞 CALL DRIVER
+              ${escapeHtml(t("map.callDriverBtn"))}
             </a>
           `;
 
@@ -563,13 +592,16 @@
 
     if (bannerName) bannerName.textContent = driver.serviceName || driver.name;
     if (bannerMeta) {
-      bannerMeta.textContent = `🟢 Available • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
+      const availLabel = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
+      bannerMeta.textContent = `${availLabel} • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
     }
     if (bannerCallBtn) {
       bannerCallBtn.href = toTelHref(driver.phone);
+      bannerCallBtn.textContent = t("map.callDriverBtn");
       bannerCallBtn.onclick = (e) => handleCallClick(e, driver);
     }
     if (mobileStickyCallBtn) {
+      mobileStickyCallBtn.textContent = t("find.mobileCallDriver");
       mobileStickyCallBtn.onclick = (e) => handleCallClick(e, driver);
     }
   }
@@ -599,11 +631,11 @@
   if (filterButtons[0]) filterButtons[0].dataset.maxMeters = "5000";
   if (filterButtons[1]) {
     filterButtons[1].dataset.maxMeters = "1000";
-    filterButtons[1].textContent = "Within 1 km";
+    filterButtons[1].textContent = t("map.within1km");
   }
   if (filterButtons[2]) {
     filterButtons[2].dataset.maxMeters = "2500";
-    filterButtons[2].textContent = "Within 2.5 km";
+    filterButtons[2].textContent = t("map.within2_5km");
   }
 
   filterButtons.forEach((pill) => {
@@ -671,9 +703,9 @@
     }).catch(() => {});
 
     openModal({
-      title: `Call ${driver.serviceName || driver.name}`,
+      title: t("map.callModalTitle", { name: driver.serviceName || driver.name }),
       bodyHtml: `
-        <p>AtoZ TukGo uses <strong>direct phone call only</strong> (no WhatsApp chat or ride commission).</p>
+        <p>${t("map.callModalBody")}</p>
         <div class="modal-call-box">
           <strong>📞 ${escapeHtml(driver.phone)}</strong>
           <span>${escapeHtml(driver.area)} • ${escapeHtml(formatDistance(driver.distanceMeters))} • ⭐ ${escapeHtml(driver.rating)}</span>
@@ -681,12 +713,12 @@
       `,
       actions: [
         {
-          label: `📞 Dial ${driver.phone} Now`,
+          label: t("map.dialNow", { phone: driver.phone }),
           className: "btn btn-primary btn-block",
           href: toTelHref(driver.phone),
         },
         {
-          label: "Close",
+          label: t("nav.close"),
           className: "btn btn-outline btn-block",
           onClick: closeModal,
         },
@@ -696,14 +728,17 @@
 
   // Boot immediately with real Sri Lanka OpenStreetMap view (zero fake location or fake drivers)
   enterFinderWorkspace({
-    heading: "Sri Lanka Map",
-    insetLabel: "All Sri Lanka • OpenStreetMap",
     lat: null,
     lng: null,
-    labelPrefix: "Allow location access to discover nearby available Tuk drivers.",
     zoom: SRI_LANKA_OVERVIEW_ZOOM,
     keepGateVisible: true,
   });
+
+  if (window.AtoZI18n) {
+    window.AtoZI18n.onChange(() => {
+      renderDriversAndMarkers();
+    });
+  }
 
   window.addEventListener("beforeunload", stopPolling);
 })();

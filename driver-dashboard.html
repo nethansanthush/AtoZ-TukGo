@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AtoZ TukGo — Driver Dashboard</title>
-  <meta name="description" content="AtoZ TukGo Driver Dashboard. Control availability, live GPS sharing, and driver profile." />
+  <title data-i18n="meta.dashTitle">AtoZ TukGo — Driver Dashboard</title>
+  <meta name="description" data-i18n-content="meta.dashDesc" content="AtoZ TukGo Driver Dashboard. Control availability, live GPS sharing, and driver profile." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -23,23 +23,27 @@
         <img src="assets/atoz-logo.jpg" alt="AtoZ Official Logo" class="brand-logo-img" />
         <div class="brand-text">
           <span class="brand-name">AtoZ <span>TukGo</span></span>
-          <span class="brand-sub">Driver Dashboard</span>
+          <span class="brand-sub" data-i18n="nav.driverDashboard">Driver Dashboard</span>
         </div>
       </a>
 
       <nav class="desktop-nav" aria-label="Driver Dashboard Navigation">
-        <a href="#dash-top">🏠 Dashboard</a>
-        <a href="#dash-availability">🟢 Availability</a>
-        <a href="#dash-location">📍 Location</a>
-        <a href="#dash-profile">👤 Profile</a>
+        <a href="#dash-top" data-i18n="dash.navDashboard">🏠 Dashboard</a>
+        <a href="#dash-availability" data-i18n="dash.navAvailability">🟢 Availability</a>
+        <a href="#dash-location" data-i18n="dash.navLocation">📍 Location</a>
+        <a href="#dash-profile" data-i18n="dash.navProfile">👤 Profile</a>
       </nav>
 
       <div class="header-actions">
-        <a href="admin-approval.html" class="btn btn-outline btn-sm">Admin UI</a>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm">Customer Map</a>
+        <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+          <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        </div>
+        <a href="admin-approval.html" class="btn btn-outline btn-sm" data-i18n="nav.adminUi">Admin UI</a>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.customerMap">Customer Map</a>
       </div>
 
-      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" data-i18n-aria="nav.openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
@@ -51,13 +55,19 @@
 
   <!-- Mobile Hamburger Drawer -->
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer-lang-bar">
+      <div class="lang-switch" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+        <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+      </div>
+    </div>
     <nav class="mobile-nav-list" aria-label="Mobile Driver Navigation">
-      <a href="#dash-top" class="mobile-nav-link">🏠 Dashboard <span>→</span></a>
-      <a href="#dash-availability" class="mobile-nav-link">🟢 Availability <span>→</span></a>
-      <a href="#dash-location" class="mobile-nav-link">📍 Location <span>→</span></a>
-      <a href="#dash-profile" class="mobile-nav-link">👤 Profile <span>→</span></a>
-      <a href="find-tuk.html" class="mobile-nav-link">🗺️ Customer Nearby Map <span>→</span></a>
-      <a href="index.html" class="mobile-nav-link">← Back to Homepage <span>→</span></a>
+      <a href="#dash-top" class="mobile-nav-link"><span data-i18n="dash.navDashboard">🏠 Dashboard</span> <span>→</span></a>
+      <a href="#dash-availability" class="mobile-nav-link"><span data-i18n="dash.navAvailability">🟢 Availability</span> <span>→</span></a>
+      <a href="#dash-location" class="mobile-nav-link"><span data-i18n="dash.navLocation">📍 Location</span> <span>→</span></a>
+      <a href="#dash-profile" class="mobile-nav-link"><span data-i18n="dash.navProfile">👤 Profile</span> <span>→</span></a>
+      <a href="find-tuk.html" class="mobile-nav-link"><span data-i18n="nav.customerNearbyMap">🗺️ Customer Nearby Map</span> <span>→</span></a>
+      <a href="index.html" class="mobile-nav-link"><span data-i18n="dash.backHomepage">← Back to Homepage</span> <span>→</span></a>
     </nav>
   </div>
 
@@ -65,10 +75,10 @@
     <div class="container">
       <!-- Top Bar Navigation -->
       <div class="prototype-flow-bar">
-        <a href="index.html" class="back-home-link">← Homepage</a>
+        <a href="index.html" class="back-home-link" data-i18n="dash.topHomepage">← Homepage</a>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <a href="find-tuk.html" class="btn btn-outline btn-sm">Customer Map</a>
-          <button type="button" class="btn btn-outline btn-sm" id="driverLogoutBtn" style="display:none;">Sign Out</button>
+          <a href="find-tuk.html" class="btn btn-outline btn-sm" data-i18n="nav.customerMap">Customer Map</a>
+          <button type="button" class="btn btn-outline btn-sm" id="driverLogoutBtn" style="display:none;" data-i18n="nav.signOut">Sign Out</button>
         </div>
       </div>
 
@@ -76,21 +86,22 @@
       <section class="status-center-card" id="driverLoginGate" aria-label="Driver Login">
         <div id="driverLoginMainView">
           <div style="text-align:center;margin-bottom:20px;">
-            <span class="eyebrow" style="margin-bottom:10px;">🛺 AtoZ TukGo Driver Access</span>
-            <h1 class="section-title" style="font-size:1.75rem;margin-bottom:6px;">Driver Login</h1>
-            <p style="margin:0;color:var(--slate-600);font-size:0.95rem;">
+            <span class="eyebrow" style="margin-bottom:10px;" data-i18n="dash.loginEyebrow">🛺 AtoZ TukGo Driver Access</span>
+            <h1 class="section-title" style="font-size:1.75rem;margin-bottom:6px;" data-i18n="dash.loginHeading">Driver Login</h1>
+            <p style="margin:0;color:var(--slate-600);font-size:0.95rem;" data-i18n="dash.loginSub">
               Enter your registered Driver ID or NIC Number and 6-digit PIN to open your Driver Dashboard.
             </p>
           </div>
 
           <form id="driverLoginForm" style="display:flex;flex-direction:column;gap:14px;">
             <div class="form-field">
-              <label for="driverIdNumberInput">Driver ID / NIC Number</label>
+              <label for="driverIdNumberInput" data-i18n="dash.driverIdLabel">Driver ID / NIC Number</label>
               <input
                 id="driverIdNumberInput"
                 class="form-input"
                 type="text"
                 autocomplete="username"
+                data-i18n-placeholder="dash.driverIdPh"
                 placeholder="e.g. 198812345678 or ATG-000124"
                 required
               />
@@ -98,11 +109,12 @@
 
             <div class="form-field">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <label for="driverPinInput">6-Digit PIN</label>
+                <label for="driverPinInput" data-i18n="dash.pinLabel">6-Digit PIN</label>
                 <button
                   type="button"
                   id="openForgotPinBtn"
                   style="background:none;border:none;padding:0;color:var(--green-dark);font-size:0.84375rem;font-weight:800;cursor:pointer;text-decoration:underline;font-family:inherit;"
+                  data-i18n="dash.forgotPin"
                 >
                   Forgot PIN?
                 </button>
@@ -115,6 +127,7 @@
                 maxlength="6"
                 pattern="[0-9]{6}"
                 autocomplete="current-password"
+                data-i18n-placeholder="dash.pinPh"
                 placeholder="Enter 6-digit PIN"
                 required
               />
@@ -132,7 +145,7 @@
               style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
             ></p>
 
-            <button type="submit" class="btn btn-primary btn-lg btn-block" id="driverLoginBtn">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="driverLoginBtn" data-i18n="dash.loginBtn">
               LOGIN
             </button>
           </form>
@@ -142,6 +155,7 @@
               type="button"
               id="openSetPinBtn"
               class="btn btn-outline btn-sm btn-block"
+              data-i18n="dash.firstTimePinBtn"
             >
               First time signing in? Set Your 6-Digit PIN
             </button>
@@ -150,27 +164,28 @@
 
         <div id="driverPinSetupView" style="display:none;">
           <div style="text-align:center;margin-bottom:18px;">
-            <span class="eyebrow" style="margin-bottom:10px;">🔐 Driver PIN Security</span>
-            <h2 class="section-title" id="pinSetupHeading" style="font-size:1.5rem;margin-bottom:6px;">Set Your 6-Digit PIN</h2>
-            <p id="pinSetupSubtitle" style="margin:0;color:var(--slate-600);font-size:0.9375rem;">
+            <span class="eyebrow" style="margin-bottom:10px;" data-i18n="dash.pinSecEyebrow">🔐 Driver PIN Security</span>
+            <h2 class="section-title" id="pinSetupHeading" style="font-size:1.5rem;margin-bottom:6px;" data-i18n="dash.setPinTitle">Set Your 6-Digit PIN</h2>
+            <p id="pinSetupSubtitle" style="margin:0;color:var(--slate-600);font-size:0.9375rem;" data-i18n="dash.setPinSubtitleDefault">
               Verify your account ownership and create your private 6-digit numeric PIN.
             </p>
           </div>
 
           <form id="driverPinSetupForm" style="display:flex;flex-direction:column;gap:14px;">
             <div class="form-field">
-              <label for="pinSetupIdInput">Driver ID / NIC Number</label>
+              <label for="pinSetupIdInput" data-i18n="dash.driverIdLabel">Driver ID / NIC Number</label>
               <input
                 id="pinSetupIdInput"
                 class="form-input"
                 type="text"
                 autocomplete="username"
+                data-i18n-placeholder="dash.driverIdPh"
                 placeholder="e.g. 198812345678 or ATG-000124"
                 required
               />
             </div>
 
-            <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn">
+            <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn" data-i18n="dash.requestCodeBtn">
               📲 Verify Account / Request Code
             </button>
 
@@ -181,7 +196,7 @@
             ></p>
 
             <div class="form-field">
-              <label for="pinVerificationCodeInput">6-Digit Verification Code</label>
+              <label for="pinVerificationCodeInput" data-i18n="dash.verifCodeLabel">6-Digit Verification Code</label>
               <input
                 id="pinVerificationCodeInput"
                 class="form-input"
@@ -190,13 +205,14 @@
                 maxlength="6"
                 pattern="[0-9]{6}"
                 autocomplete="one-time-code"
+                data-i18n-placeholder="dash.verifCodePh"
                 placeholder="Enter 6-digit verification code"
                 required
               />
             </div>
 
             <div class="form-field">
-              <label for="newPinInput">New 6-Digit PIN</label>
+              <label for="newPinInput" data-i18n="dash.newPinLabel">New 6-Digit PIN</label>
               <input
                 id="newPinInput"
                 class="form-input"
@@ -205,13 +221,14 @@
                 maxlength="6"
                 pattern="[0-9]{6}"
                 autocomplete="new-password"
+                data-i18n-placeholder="dash.newPinPh"
                 placeholder="Enter 6 digits (0-9)"
                 required
               />
             </div>
 
             <div class="form-field">
-              <label for="confirmPinInput">Confirm 6-Digit PIN</label>
+              <label for="confirmPinInput" data-i18n="dash.confirmPinLabel">Confirm 6-Digit PIN</label>
               <input
                 id="confirmPinInput"
                 class="form-input"
@@ -220,6 +237,7 @@
                 maxlength="6"
                 pattern="[0-9]{6}"
                 autocomplete="new-password"
+                data-i18n-placeholder="dash.confirmPinPh"
                 placeholder="Re-enter 6-digit PIN"
                 required
               />
@@ -231,17 +249,17 @@
               style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;font-size:0.875rem;font-weight:700;"
             ></p>
 
-            <button type="submit" class="btn btn-primary btn-lg btn-block" id="savePinBtn">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="savePinBtn" data-i18n="dash.savePinBtn">
               SAVE 6-DIGIT PIN
             </button>
-            <button type="button" class="btn btn-outline btn-block" id="backToLoginBtn">
+            <button type="button" class="btn btn-outline btn-block" id="backToLoginBtn" data-i18n="dash.backToLoginBtn">
               ← Back to Driver Login
             </button>
           </form>
         </div>
 
         <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);text-align:center;font-size:0.84375rem;color:var(--slate-600);font-weight:600;">
-          Not registered yet? <a href="become-driver.html" style="color:var(--green-dark);font-weight:800;text-decoration:underline;">Apply as a Driver</a>
+          <span data-i18n="dash.notRegistered">Not registered yet?</span> <a href="become-driver.html" style="color:var(--green-dark);font-weight:800;text-decoration:underline;" data-i18n="dash.applyDriver">Apply as a Driver</a>
         </div>
       </section>
 
@@ -251,7 +269,7 @@
         <div class="welcome-driver-left">
           <img src="assets/driver-nimal.jpg" alt="Driver profile photo" id="welcomeAvatar" class="welcome-avatar" />
           <div>
-            <h1 id="welcomeGreeting">Welcome</h1>
+            <h1 id="welcomeGreeting" data-i18n="dash.welcome">Welcome</h1>
             <div class="welcome-submeta">
               <strong id="welcomeFullName">—</strong>
               <span id="welcomeVehicleReg">🛺 —</span>
@@ -259,7 +277,7 @@
             </div>
           </div>
         </div>
-        <span class="dash-header-badge" id="welcomeApprovedBadge">Checking status...</span>
+        <span class="dash-header-badge" id="welcomeApprovedBadge" data-i18n="dash.checkingStatus">Checking status...</span>
       </section>
 
       <div class="dash-grid">
@@ -271,7 +289,7 @@
           <section class="dash-card availability-hero-card" id="dash-availability" aria-label="Main Driver Availability Control">
             <div class="availability-state-banner">
               <span class="big-status-badge" id="bigStatusBadge">🔴 OFFLINE</span>
-              <span style="font-size:0.8125rem;font-weight:700;color:var(--slate-500);">Driver controls availability</span>
+              <span style="font-size:0.8125rem;font-weight:700;color:var(--slate-500);" data-i18n="dash.driverControlsNote">Driver controls availability</span>
             </div>
 
             <h2 class="availability-headline" id="availabilityHeadline">You are currently offline</h2>
@@ -288,18 +306,18 @@
             <!-- 7 & 8. Blocked Account Disabled Control (Shown ONLY when BLOCKED) -->
             <div id="blockedAccountBox" style="display:none;padding:16px;border-radius:var(--radius-md);background:#FEF2F2;border:2px solid #EF4444;margin-top:6px;">
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                <strong style="font-size:1.125rem;color:#991B1B;">🚫 Account Blocked</strong>
-                <span class="badge-chip badge-blocked">🔴 BLOCKED</span>
+                <strong style="font-size:1.125rem;color:#991B1B;" data-i18n="dash.accountBlockedTitle">🚫 Account Blocked</strong>
+                <span class="badge-chip badge-blocked" data-i18n="dash.statusBlocked">🔴 BLOCKED</span>
               </div>
-              <p style="margin:0 0 8px;font-size:0.9375rem;font-weight:700;color:var(--black);">
+              <p style="margin:0 0 8px;font-size:0.9375rem;font-weight:700;color:var(--black);" data-i18n="dash.blockedCardSub">
                 Your AtoZ TukGo driver account has been temporarily blocked by an administrator.
               </p>
               <p style="margin:0 0 12px;font-size:0.875rem;font-weight:800;color:#991B1B;" id="blockedReasonText">
                 Reason: Payment overdue
               </p>
               <div style="padding:14px;border-radius:var(--radius-sm);background:#FFFFFF;border:1.5px solid #FCA5A5;">
-                <strong style="display:block;font-size:0.96875rem;color:#991B1B;margin-bottom:4px;">🔒 Availability Disabled</strong>
-                <p style="margin:0;font-size:0.84375rem;font-weight:600;color:var(--slate-700);">
+                <strong style="display:block;font-size:0.96875rem;color:#991B1B;margin-bottom:4px;" data-i18n="dash.availDisabledTitle">🔒 Availability Disabled</strong>
+                <p style="margin:0;font-size:0.84375rem;font-weight:600;color:var(--slate-700);" data-i18n="dash.availDisabledDesc">
                   Please contact AtoZ TukGo administration regarding your account status.
                 </p>
               </div>
@@ -308,12 +326,12 @@
             <!-- 3. IMPORTANT LOGIC: APPROVED + OFFLINE vs APPROVED + AVAILABLE -->
             <div class="rule-grid" aria-label="Approved vs Available Rule">
               <div class="rule-tile is-active-rule" id="ruleOfflineTile">
-                <strong>APPROVED + OFFLINE</strong>
-                <span>Driver is NOT visible to customers.</span>
+                <strong data-i18n="dash.ruleOfflineTitle">APPROVED + OFFLINE</strong>
+                <span data-i18n="dash.ruleOfflineDesc">Driver is NOT visible to customers.</span>
               </div>
               <div class="rule-tile" id="ruleAvailableTile">
-                <strong>APPROVED + AVAILABLE</strong>
-                <span>Driver IS visible to nearby customers.</span>
+                <strong data-i18n="dash.ruleAvailableTitle">APPROVED + AVAILABLE</strong>
+                <span data-i18n="dash.ruleAvailableDesc">Driver IS visible to nearby customers.</span>
               </div>
             </div>
           </section>
@@ -322,14 +340,14 @@
           <div class="status-cards-stack" id="dash-location">
             <!-- 4. Location Card -->
             <section class="mini-status-card is-off" id="locationStatusCard" aria-label="Location Status">
-              <h3>Location</h3>
+              <h3 data-i18n="dash.locationHeading">Location</h3>
               <strong id="locationStatusTitle">📍 Location Sharing OFF</strong>
               <p id="locationStatusDesc">Your location is not being used to show you to customers.</p>
             </section>
 
             <!-- 5. Customer Visibility Card -->
             <section class="mini-status-card is-off" id="visibilityStatusCard" aria-label="Customer Visibility">
-              <h3>👁 Customer Visibility</h3>
+              <h3 data-i18n="dash.visHeading">👁 Customer Visibility</h3>
               <strong id="visibilityTitle">🔴 Hidden from customers</strong>
               <p id="visibilityDesc">You will not appear in the Nearby Tuk Finder.</p>
             </section>
@@ -337,14 +355,14 @@
 
           <!-- 7. TODAY'S STATUS -->
           <section class="dash-card" aria-label="Today's Status">
-            <h2 style="margin:0;font-size:1.125rem;font-weight:800;">Today's Status</h2>
+            <h2 style="margin:0;font-size:1.125rem;font-weight:800;" data-i18n="dash.todayHeading">Today's Status</h2>
             <div class="today-status-row">
               <div class="today-tile">
-                <span>Current Status</span>
+                <span data-i18n="dash.currentStatus">Current Status</span>
                 <strong id="todayCurrentStatus">🔴 Offline</strong>
               </div>
               <div class="today-tile">
-                <span>Availability</span>
+                <span data-i18n="dash.availabilityLabel">Availability</span>
                 <strong id="todayAvailabilityText">Not accepting calls</strong>
               </div>
             </div>
@@ -360,7 +378,7 @@
             <div class="review-profile-head" style="margin-bottom:12px;padding-bottom:12px;">
               <img src="assets/driver-nimal.jpg" alt="Driver profile photo" id="profileAvatar" class="driver-avatar-photo" />
               <div>
-                <span style="font-size:0.72rem;font-weight:800;color:var(--slate-500);text-transform:uppercase;">Driver Profile</span>
+                <span style="font-size:0.72rem;font-weight:800;color:var(--slate-500);text-transform:uppercase;" data-i18n="dash.profileHeading">Driver Profile</span>
                 <h2 style="margin:2px 0 4px;font-size:1.25rem;" id="profileNameHeading">—</h2>
                 <span class="status-pill" id="profileApprovalBadge">—</span>
               </div>
@@ -368,36 +386,36 @@
 
             <div class="profile-kv-grid">
               <div class="profile-kv">
-                <span>Rating</span>
+                <span data-i18n="dash.rating">Rating</span>
                 <strong class="tabular" id="profileRating">⭐ —</strong>
               </div>
               <div class="profile-kv">
-                <span>Vehicle</span>
+                <span data-i18n="dash.vehicle">Vehicle</span>
                 <strong id="profileVehicleType">Tuk</strong>
               </div>
               <div class="profile-kv">
-                <span>Registration</span>
+                <span data-i18n="dash.registration">Registration</span>
                 <strong class="tabular" id="profileReg">—</strong>
               </div>
               <div class="profile-kv">
-                <span>Colour</span>
+                <span data-i18n="dash.colour">Colour</span>
                 <strong id="profileColour">—</strong>
               </div>
               <div class="profile-kv">
-                <span>Service Area</span>
+                <span data-i18n="dash.serviceArea">Service Area</span>
                 <strong id="profileArea">—</strong>
               </div>
               <div class="profile-kv">
-                <span>Account Status</span>
+                <span data-i18n="dash.accountStatus">Account Status</span>
                 <strong id="profileStatusKv">—</strong>
               </div>
               <div class="profile-kv" style="grid-column:1 / -1;">
-                <span>Payment Status</span>
+                <span data-i18n="dash.paymentStatus">Payment Status</span>
                 <strong id="profilePaymentStatus">—</strong>
               </div>
             </div>
 
-            <div style="padding:11px 13px;border-radius:var(--radius-sm);background:var(--surface-muted);border:1px solid var(--border);font-size:0.8125rem;font-weight:700;color:var(--slate-600);">
+            <div style="padding:11px 13px;border-radius:var(--radius-sm);background:var(--surface-muted);border:1px solid var(--border);font-size:0.8125rem;font-weight:700;color:var(--slate-600);" data-i18n="dash.privacyNote">
               🔒 Privacy Protected: NIC, 6-digit PIN, and private admin verification records are not shown publicly.
             </div>
           </section>
@@ -410,28 +428,29 @@
   <!-- 11. MOBILE BOTTOM 4-ITEM DRIVER NAVIGATION -->
   <nav class="driver-mobile-nav" aria-label="Mobile Driver Dashboard Navigation">
     <a href="#dash-top" class="driver-mobile-tab is-active">
-      <span>🏠</span><span>Dashboard</span>
+      <span>🏠</span><span data-i18n="dash.mobDashboard">Dashboard</span>
     </a>
     <a href="#dash-availability" class="driver-mobile-tab">
-      <span>🟢</span><span>Availability</span>
+      <span>🟢</span><span data-i18n="dash.mobAvailability">Availability</span>
     </a>
     <a href="#dash-location" class="driver-mobile-tab">
-      <span>📍</span><span>Location</span>
+      <span>📍</span><span data-i18n="dash.mobLocation">Location</span>
     </a>
     <a href="#dash-profile" class="driver-mobile-tab">
-      <span>👤</span><span>Profile</span>
+      <span>👤</span><span data-i18n="dash.mobProfile">Profile</span>
     </a>
   </nav>
 
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0;border:none;">
-        <span>© 2026 AtoZ TukGo Driver Dashboard.</span>
-        <span>Part of the AtoZ Company Family • Sri Lanka</span>
+        <span data-i18n="dash.footerCopyright">© 2026 AtoZ TukGo Driver Dashboard.</span>
+        <span data-i18n="footer.family">Part of the AtoZ Company Family • Sri Lanka</span>
       </div>
     </div>
   </footer>
 
+  <script src="atoz-i18n.js"></script>
   <script src="driver-dashboard.js"></script>
 </body>
 </html>

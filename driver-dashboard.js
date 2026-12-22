@@ -11,6 +11,8 @@
 (() => {
   "use strict";
 
+  const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+
   const DRIVER_TOKEN_KEY = "atoz_driver_token";
   const GPS_MIN_SEND_INTERVAL_MS = 5000; // Throttle updates to max 1 per 5s
   const LOW_ACCURACY_THRESHOLD_M = 150;
@@ -50,8 +52,12 @@
   // Real GPS Watcher State
   let gpsWatchId = null;
   let lastGpsSentAt = 0;
-  let gpsStatusMessage = "";
-  let gpsWarningMessage = "";
+  let gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
+  let gpsWarnState = { type: "", acc: 0, customMsg: "" };
+  let currentPinMode = "setup";
+  let isCustomPinSubtitle = false;
+  let isLoggingIn = false;
+  let isSavingPin = false;
 
   // Login Gate & PIN Setup Elements
   const loginGate = document.getElementById("driverLoginGate");
@@ -104,15 +110,39 @@
   const todayCurrentStatus = document.getElementById("todayCurrentStatus");
   const todayAvailabilityText = document.getElementById("todayAvailabilityText");
 
+  function getGpsStatusText() {
+    if (gpsState.type === "waiting") return t("dash.gpsWaiting");
+    if (gpsState.type === "live") {
+      return t("dash.gpsLiveCoords", {
+        lat: gpsState.lat.toFixed(5),
+        lng: gpsState.lng.toFixed(5),
+        acc: gpsState.acc,
+      });
+    }
+    return "";
+  }
+
+  function getGpsWarnText() {
+    if (gpsWarnState.type === "low") return t("dash.gpsLowAccuracy", { acc: gpsWarnState.acc });
+    if (gpsWarnState.type === "denied") return t("dash.gpsPermDenied");
+    if (gpsWarnState.type === "unavailable") return t("dash.gpsUnavailable");
+    if (gpsWarnState.type === "timeout") return t("dash.gpsTimeout");
+    if (gpsWarnState.type === "read_err") return t("dash.gpsReadErr");
+    if (gpsWarnState.type === "unsupported") return t("dash.gpsBrowserUnsupported");
+    if (gpsWarnState.type === "custom") return gpsWarnState.customMsg || "";
+    return "";
+  }
+
   function openPinSetupMode({ mode = "setup", idNumber = "", subtitle = "", challengeMsg = "" } = {}) {
+    currentPinMode = mode;
+    isCustomPinSubtitle = Boolean(subtitle);
     if (loginMainView) loginMainView.style.display = "none";
     if (pinSetupView) pinSetupView.style.display = "block";
     if (pinSetupHeading) {
-      pinSetupHeading.textContent = mode === "reset" ? "Reset Your 6-Digit PIN" : "Set Your 6-Digit PIN";
+      pinSetupHeading.textContent = mode === "reset" ? t("dash.resetPinTitle") : t("dash.setPinTitle");
     }
     if (pinSetupSubtitle) {
-      pinSetupSubtitle.textContent =
-        subtitle || "Verify your account ownership and create your private 6-digit numeric PIN.";
+      pinSetupSubtitle.textContent = subtitle || t("dash.setPinSubtitleDefault");
     }
     if (pinSetupIdInput && idNumber) {
       pinSetupIdInput.value = idNumber;
@@ -197,9 +227,9 @@
     const now = Date.now();
 
     if (typeof accuracy === "number" && accuracy > LOW_ACCURACY_THRESHOLD_M) {
-      gpsWarningMessage = `Low GPS accuracy (±${Math.round(accuracy)}m). Move to an open area for a clearer signal.`;
+      gpsWarnState = { type: "low", acc: Math.round(accuracy), customMsg: "" };
     } else {
-      gpsWarningMessage = "";
+      gpsWarnState = { type: "", acc: 0, customMsg: "" };
     }
 
     if (now - lastGpsSentAt < GPS_MIN_SEND_INTERVAL_MS) {
@@ -220,10 +250,10 @@
       activeDriver.latestLongitude = resp.longitude;
       activeDriver.latestAccuracy = resp.accuracy;
       activeDriver.latestLocationAt = now;
-      gpsStatusMessage = `Live GPS: ${latitude.toFixed(5)}, ${longitude.toFixed(5)} (±${Math.round(accuracy || 0)}m)`;
+      gpsState = { type: "live", lat: latitude, lng: longitude, acc: Math.round(accuracy || 0) };
       render();
     } catch (err) {
-      gpsWarningMessage = err.message || "Could not send GPS location to server.";
+      gpsWarnState = { type: "custom", acc: 0, customMsg: err.message || t("dash.gpsSendErr") };
       if (err.status === 401 || err.status === 403) {
         showLoginGate(err.message);
         return;
@@ -235,27 +265,27 @@
   function handleGpsError(error) {
     if (!error) return;
     if (error.code === 1) {
-      gpsWarningMessage = "Location permission denied. Enable browser location permission to appear to nearby customers.";
+      gpsWarnState = { type: "denied", acc: 0, customMsg: "" };
     } else if (error.code === 2) {
-      gpsWarningMessage = "GPS signal unavailable on this device right now.";
+      gpsWarnState = { type: "unavailable", acc: 0, customMsg: "" };
     } else if (error.code === 3) {
-      gpsWarningMessage = "GPS request timed out. Retrying when signal improves...";
+      gpsWarnState = { type: "timeout", acc: 0, customMsg: "" };
     } else {
-      gpsWarningMessage = "Unable to read device GPS.";
+      gpsWarnState = { type: "read_err", acc: 0, customMsg: "" };
     }
     render();
   }
 
   function startGpsWatcher() {
     if (!("geolocation" in navigator)) {
-      gpsWarningMessage = "Your browser does not support GPS Geolocation.";
+      gpsWarnState = { type: "unsupported", acc: 0, customMsg: "" };
       render();
       return;
     }
     if (gpsWatchId !== null) return;
 
-    gpsStatusMessage = "Waiting for device GPS fix...";
-    gpsWarningMessage = "";
+    gpsState = { type: "waiting", lat: 0, lng: 0, acc: 0 };
+    gpsWarnState = { type: "", acc: 0, customMsg: "" };
     render();
 
     gpsWatchId = navigator.geolocation.watchPosition(publishGpsFix, handleGpsError, {
@@ -274,13 +304,15 @@
       if (el) el.textContent = txt;
     };
 
-    setTxt("welcomeGreeting", `Welcome, ${driver.firstName} 👋`);
+    setTxt("welcomeGreeting", t("dash.welcomeNamed", { name: driver.firstName }));
     setTxt("welcomeFullName", driver.name);
     setTxt("welcomeVehicleReg", `🛺 ${driver.vehicleType} • ${driver.regNo}`);
-    setTxt("welcomeRating", `⭐ ${driver.rating} Rating`);
+    setTxt("welcomeRating", t("dash.ratingSuffix", { rating: driver.rating }));
     setTxt(
       "welcomeApprovedBadge",
-      driver.blocked ? `🚫 Blocked • ${driver.area}` : `Approved ✓ • ${driver.area}`
+      driver.blocked
+        ? t("dash.badgeBlockedArea", { area: driver.area })
+        : t("dash.badgeApprovedArea", { area: driver.area })
     );
 
     setTxt("profileNameHeading", driver.name);
@@ -300,11 +332,15 @@
     const paymentEl = document.getElementById("profilePaymentStatus");
     if (paymentEl) {
       if (driver.paymentStatus === "overdue") {
-        paymentEl.textContent = driver.dueDate ? `🔴 Overdue (Due ${driver.dueDate})` : "🔴 Overdue";
+        paymentEl.textContent = driver.dueDate
+          ? t("dash.payOverdueDate", { date: driver.dueDate })
+          : t("dash.payOverdue");
       } else if (driver.paymentStatus === "due") {
-        paymentEl.textContent = driver.dueDate ? `⚠️ Payment Due (${driver.dueDate})` : "⚠️ Payment Due";
+        paymentEl.textContent = driver.dueDate
+          ? t("dash.payDueDate", { date: driver.dueDate })
+          : t("dash.payDue");
       } else {
-        paymentEl.textContent = "🟢 Paid";
+        paymentEl.textContent = t("dash.payPaid");
       }
     }
 
@@ -312,15 +348,15 @@
     const statusKv = document.getElementById("profileStatusKv");
     if (badge && statusKv) {
       if (driver.blocked) {
-        badge.textContent = "🚫 Blocked";
+        badge.textContent = t("dash.blockedBadge");
         badge.style.background = "#FEE2E2";
         badge.style.color = "#991B1B";
-        statusKv.textContent = "🚫 Blocked";
+        statusKv.textContent = t("dash.blockedBadge");
       } else {
-        badge.textContent = "Approved ✓";
+        badge.textContent = t("dash.approvedBadge");
         badge.style.background = "";
         badge.style.color = "";
-        statusKv.textContent = "Approved ✓";
+        statusKv.textContent = t("dash.approvedBadge");
       }
     }
   }
@@ -344,51 +380,49 @@
     if (bigStatusBadge) {
       bigStatusBadge.classList.remove("is-available", "is-coming");
       if (isBlocked) {
-        bigStatusBadge.textContent = "🔴 BLOCKED";
+        bigStatusBadge.textContent = t("dash.statusBlocked");
       } else if (isPending) {
-        bigStatusBadge.textContent = "🟡 PENDING APPROVAL";
+        bigStatusBadge.textContent = t("dash.statusPending");
       } else if (isOffline) {
-        bigStatusBadge.textContent = "🔴 OFFLINE";
+        bigStatusBadge.textContent = t("dash.statusOffline");
       } else if (isAvailable) {
-        bigStatusBadge.textContent = "🟢 AVAILABLE";
+        bigStatusBadge.textContent = t("dash.statusAvailable");
         bigStatusBadge.classList.add("is-available");
       } else {
-        bigStatusBadge.textContent = "🟢 COMING TO YOU";
+        bigStatusBadge.textContent = t("dash.statusComing");
         bigStatusBadge.classList.add("is-coming");
       }
     }
 
     if (availabilityHeadline && availabilitySubtext && mainBtn && blockedAccountBox) {
       if (isBlocked) {
-        availabilityHeadline.textContent = "🚫 Account Blocked";
-        availabilitySubtext.textContent =
-          "Blocked drivers cannot go Available or appear on the customer map.";
+        availabilityHeadline.textContent = t("dash.accountBlockedTitle");
+        availabilitySubtext.textContent = t("dash.accountBlockedSub");
         mainBtn.style.display = "none";
         blockedAccountBox.style.display = "block";
         if (blockedReasonText) {
-          blockedReasonText.textContent = `Reason: ${activeDriver.blockReason || "Payment overdue"}`;
+          blockedReasonText.textContent = t("dash.blockedReason", {
+            reason: activeDriver.blockReason || t("dash.defaultBlockReason"),
+          });
         }
       } else {
         mainBtn.style.display = "inline-flex";
         blockedAccountBox.style.display = "none";
 
         if (isOffline) {
-          availabilityHeadline.textContent = "You are currently offline";
-          availabilitySubtext.textContent =
-            "Customers cannot see your Tuk on the nearby map.";
-          mainBtn.textContent = "🟢 GO AVAILABLE";
+          availabilityHeadline.textContent = t("dash.offlineHeadline");
+          availabilitySubtext.textContent = t("dash.offlineSub");
+          mainBtn.textContent = t("dash.goAvailableBtn");
           mainBtn.className = "btn btn-primary btn-go-control";
         } else if (isAvailable) {
-          availabilityHeadline.textContent = "You are now available";
-          availabilitySubtext.textContent =
-            "Nearby customers can now discover your Tuk using your live GPS.";
-          mainBtn.textContent = "🔴 GO OFFLINE";
+          availabilityHeadline.textContent = t("dash.availableHeadline");
+          availabilitySubtext.textContent = t("dash.availableSub");
+          mainBtn.textContent = t("dash.goOfflineBtn");
           mainBtn.className = "btn btn-go-control btn-go-offline";
         } else {
-          availabilityHeadline.textContent = "You are heading to the customer";
-          availabilitySubtext.textContent =
-            "Your live approach is visible to your customer. Finish when arrived.";
-          mainBtn.textContent = "🔴 GO OFFLINE";
+          availabilityHeadline.textContent = t("dash.comingHeadline");
+          availabilitySubtext.textContent = t("dash.comingSub");
+          mainBtn.textContent = t("dash.goOfflineBtn");
           mainBtn.className = "btn btn-go-control btn-go-offline";
         }
       }
@@ -403,18 +437,19 @@
       locationStatusCard.classList.toggle("is-on", locOn);
       locationStatusCard.classList.toggle("is-off", !locOn);
       if (!locOn) {
-        locationStatusTitle.textContent = "📍 Location Sharing OFF";
-        locationStatusDesc.textContent = isBlocked
-          ? "Location sharing is disabled while your account is blocked."
-          : "Your location is not being used to show you to customers.";
+        locationStatusTitle.textContent = t("dash.locOffTitle");
+        locationStatusDesc.textContent = isBlocked ? t("dash.locOffBlockedDesc") : t("dash.locOffDesc");
       } else {
-        locationStatusTitle.textContent = "📍 Location Sharing ON";
+        locationStatusTitle.textContent = t("dash.locOnTitle");
         const detail =
-          gpsWarningMessage ||
-          gpsStatusMessage ||
+          getGpsWarnText() ||
+          getGpsStatusText() ||
           (activeDriver.latestLatitude != null
-            ? `Live GPS: ${activeDriver.latestLatitude.toFixed(5)}, ${activeDriver.latestLongitude.toFixed(5)}`
-            : "Waiting for device GPS fix...");
+            ? t("dash.gpsLiveSimple", {
+                lat: activeDriver.latestLatitude.toFixed(5),
+                lng: activeDriver.latestLongitude.toFixed(5),
+              })
+            : t("dash.gpsWaiting"));
         locationStatusDesc.textContent = `${activeDriver.area} — ${detail}`;
       }
     }
@@ -430,35 +465,33 @@
       visibilityStatusCard.classList.toggle("is-on", hasFreshCoords);
       visibilityStatusCard.classList.toggle("is-off", !hasFreshCoords);
       if (isBlocked) {
-        visibilityTitle.textContent = "🚫 Hidden from customers (Blocked)";
-        visibilityDesc.textContent = "You will not appear in the Nearby Tuk Finder.";
+        visibilityTitle.textContent = t("dash.visBlockedTitle");
+        visibilityDesc.textContent = t("dash.visHiddenDesc");
       } else if (isOffline) {
-        visibilityTitle.textContent = "🔴 Hidden from customers";
-        visibilityDesc.textContent = "You will not appear in the Nearby Tuk Finder.";
+        visibilityTitle.textContent = t("dash.visHiddenTitle");
+        visibilityDesc.textContent = t("dash.visHiddenDesc");
       } else if (!hasFreshCoords) {
-        visibilityTitle.textContent = "🟡 Waiting for GPS fix...";
-        visibilityDesc.textContent =
-          "Allow device GPS permission so customers can see your live location.";
+        visibilityTitle.textContent = t("dash.visWaitingTitle");
+        visibilityDesc.textContent = t("dash.visWaitingDesc");
       } else {
-        visibilityTitle.textContent = "🟢 Visible to nearby customers";
-        visibilityDesc.textContent =
-          "Customers near your GPS coordinates can see your Tuk and call you directly.";
+        visibilityTitle.textContent = t("dash.visVisibleTitle");
+        visibilityDesc.textContent = t("dash.visVisibleDesc");
       }
     }
 
     if (todayCurrentStatus && todayAvailabilityText) {
       if (isBlocked) {
-        todayCurrentStatus.textContent = "🔴 Blocked";
-        todayAvailabilityText.textContent = "Availability disabled by Admin";
+        todayCurrentStatus.textContent = t("dash.todayBlocked");
+        todayAvailabilityText.textContent = t("dash.todayBlockedText");
       } else if (isOffline) {
-        todayCurrentStatus.textContent = "🔴 Offline";
-        todayAvailabilityText.textContent = "Not accepting calls";
+        todayCurrentStatus.textContent = t("dash.todayOffline");
+        todayAvailabilityText.textContent = t("dash.todayOfflineText");
       } else if (isAvailable) {
-        todayCurrentStatus.textContent = "🟢 Available";
-        todayAvailabilityText.textContent = "Available for nearby rides";
+        todayCurrentStatus.textContent = t("dash.todayAvailable");
+        todayAvailabilityText.textContent = t("dash.todayAvailableText");
       } else {
-        todayCurrentStatus.textContent = "🟢 Coming to You";
-        todayAvailabilityText.textContent = "Heading to customer";
+        todayCurrentStatus.textContent = t("dash.todayComing");
+        todayAvailabilityText.textContent = t("dash.todayComingText");
       }
     }
   }
@@ -473,14 +506,14 @@
   openForgotPinBtn?.addEventListener("click", () => {
     openPinSetupMode({
       mode: "reset",
-      subtitle: "Request a verification code for your registered phone and choose a new 6-digit PIN.",
+      subtitle: t("dash.resetPinSubtitle"),
     });
   });
 
   openSetPinBtn?.addEventListener("click", () => {
     openPinSetupMode({
       mode: "setup",
-      subtitle: "Please set your 6-digit Driver PIN to continue.",
+      subtitle: t("dash.setPinSubtitleRequired"),
     });
   });
 
@@ -495,7 +528,7 @@
     const idNumber = pinSetupIdInput?.value.trim() || "";
     if (!idNumber) {
       if (pinSetupError) {
-        pinSetupError.textContent = "Please enter your Driver ID or NIC number first.";
+        pinSetupError.textContent = t("dash.errEnterIdFirst");
         pinSetupError.style.display = "block";
       }
       return;
@@ -509,13 +542,14 @@
         body: JSON.stringify({ idNumber, purpose: "setup" }),
       });
       if (pinChallengeNotice) {
-        pinChallengeNotice.textContent = resp.message || `Verification code sent to ${resp.maskedPhone}`;
+        pinChallengeNotice.textContent =
+          resp.message || t("dash.challengeSent", { phone: resp.maskedPhone });
         pinChallengeNotice.style.display = "block";
       }
     } catch (err) {
       if (pinChallengeNotice) pinChallengeNotice.style.display = "none";
       if (pinSetupError) {
-        pinSetupError.textContent = err.message || "Unable to verify account.";
+        pinSetupError.textContent = err.message || t("dash.errChallengeSend");
         pinSetupError.style.display = "block";
       }
     } finally {
@@ -534,36 +568,37 @@
 
     if (!idNumber) {
       if (pinSetupError) {
-        pinSetupError.textContent = "Driver ID or NIC number is required.";
+        pinSetupError.textContent = t("dash.errIdRequired");
         pinSetupError.style.display = "block";
       }
       return;
     }
     if (!isSixDigitPinFormat(verificationCode)) {
       if (pinSetupError) {
-        pinSetupError.textContent = "Verification code must be 6 digits (0-9).";
+        pinSetupError.textContent = t("dash.errCodeFormat");
         pinSetupError.style.display = "block";
       }
       return;
     }
     if (!isSixDigitPinFormat(pin)) {
       if (pinSetupError) {
-        pinSetupError.textContent = "PIN must be exactly 6 digits (0-9).";
+        pinSetupError.textContent = t("dash.errPinFormat");
         pinSetupError.style.display = "block";
       }
       return;
     }
     if (pin !== confirmPin) {
       if (pinSetupError) {
-        pinSetupError.textContent = "PIN and Confirm PIN do not match.";
+        pinSetupError.textContent = t("dash.errPinMismatch");
         pinSetupError.style.display = "block";
       }
       return;
     }
 
+    isSavingPin = true;
     if (savePinBtn) {
       savePinBtn.disabled = true;
-      savePinBtn.textContent = "Saving PIN...";
+      savePinBtn.textContent = t("dash.savingPinBtn");
     }
 
     try {
@@ -573,16 +608,17 @@
       });
       if (idInput) idInput.value = idNumber;
       if (pinInput) pinInput.value = "";
-      showLoginGate("", resp.message || "Your 6-digit PIN is set. Please sign in.");
+      showLoginGate("", resp.message || t("dash.pinSetSuccess"));
     } catch (err) {
       if (pinSetupError) {
-        pinSetupError.textContent = err.message || "Unable to save 6-digit PIN.";
+        pinSetupError.textContent = err.message || t("dash.errPinSave");
         pinSetupError.style.display = "block";
       }
     } finally {
+      isSavingPin = false;
       if (savePinBtn) {
         savePinBtn.disabled = false;
-        savePinBtn.textContent = "SAVE 6-DIGIT PIN";
+        savePinBtn.textContent = t("dash.savePinBtn");
       }
     }
   });
@@ -599,15 +635,16 @@
 
       if (!isSixDigitPinFormat(pin)) {
         if (loginErrorEl) {
-          loginErrorEl.textContent = "PIN must be exactly 6 digits (0-9).";
+          loginErrorEl.textContent = t("dash.errPinFormat");
           loginErrorEl.style.display = "block";
         }
         return;
       }
 
+      isLoggingIn = true;
       if (loginBtn) {
         loginBtn.disabled = true;
-        loginBtn.textContent = "Signing in...";
+        loginBtn.textContent = t("dash.signingIn");
       }
 
       try {
@@ -628,21 +665,22 @@
           openPinSetupMode({
             mode: "setup",
             idNumber,
-            subtitle: err.message || "Please set your 6-digit Driver PIN to continue.",
+            subtitle: err.message || t("dash.setPinSubtitleRequired"),
             challengeMsg: err.data.maskedPhone
-              ? `Account phone: ${err.data.maskedPhone}. Click "Verify Account / Request Code" or obtain a setup code from Admin.`
+              ? t("dash.pinSetupMsgHint", { phone: err.data.maskedPhone })
               : "",
           });
           return;
         }
         if (loginErrorEl) {
-          loginErrorEl.textContent = err.message || "Unable to sign in.";
+          loginErrorEl.textContent = err.message || t("dash.errSignIn");
           loginErrorEl.style.display = "block";
         }
       } finally {
+        isLoggingIn = false;
         if (loginBtn) {
           loginBtn.disabled = false;
-          loginBtn.textContent = "LOGIN";
+          loginBtn.textContent = t("dash.loginBtn");
         }
       }
     });
@@ -680,8 +718,8 @@
           startGpsWatcher();
         } else {
           stopGpsWatcher();
-          gpsStatusMessage = "";
-          gpsWarningMessage = "";
+          gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
+          gpsWarnState = { type: "", acc: 0, customMsg: "" };
         }
         render();
       } catch (err) {
@@ -697,6 +735,22 @@
       } finally {
         mainBtn.disabled = false;
       }
+    });
+  }
+
+  if (window.AtoZI18n) {
+    window.AtoZI18n.onChange(() => {
+      if (pinSetupHeading) {
+        pinSetupHeading.textContent =
+          currentPinMode === "reset" ? t("dash.resetPinTitle") : t("dash.setPinTitle");
+      }
+      if (pinSetupSubtitle && !isCustomPinSubtitle) {
+        pinSetupSubtitle.textContent =
+          currentPinMode === "reset" ? t("dash.resetPinSubtitle") : t("dash.setPinSubtitleDefault");
+      }
+      if (loginBtn) loginBtn.textContent = isLoggingIn ? t("dash.signingIn") : t("dash.loginBtn");
+      if (savePinBtn) savePinBtn.textContent = isSavingPin ? t("dash.savingPinBtn") : t("dash.savePinBtn");
+      render();
     });
   }
 
