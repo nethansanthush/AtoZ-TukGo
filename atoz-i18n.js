@@ -508,6 +508,8 @@
       "dash.errIdRequired": "Driver ID or NIC number is required.",
       "dash.errCodeFormat": "Verification code must be 6 digits (0-9).",
       "dash.errPinFormat": "PIN must be exactly 6 digits (0-9).",
+      "dash.errPinOrFirstTime":
+        'Enter your 6-digit PIN, or tap "First time signing in? Set Your 6-Digit PIN" below.',
       "dash.errPinMismatch": "PIN and Confirm PIN do not match.",
       "dash.errChallengeSend": "Unable to verify account.",
       "dash.errPinSave": "Unable to save 6-digit PIN.",
@@ -1223,6 +1225,8 @@
       "dash.errIdRequired": "රියදුරු ID හෝ NIC අංකය අවශ්‍යයි.",
       "dash.errCodeFormat": "තහවුරු කිරීමේ කේතය ඉලක්කම් 6ක් විය යුතුය (0-9).",
       "dash.errPinFormat": "PIN අංකය හරියටම ඉලක්කම් 6ක් විය යුතුය (0-9).",
+      "dash.errPinOrFirstTime":
+        'ඔබේ ඉලක්කම් 6 PIN ඇතුළත් කරන්න, නැතිනම් පහත "පළමු වරට පිවිසෙන්නේද? ඉලක්කම් 6 PIN සකසන්න" ඔබන්න.',
       "dash.errPinMismatch": "PIN සහ තහවුරු කළ PIN නොගැලපේ.",
       "dash.errChallengeSend": "ගිණුම තහවුරු කිරීමට නොහැකි විය.",
       "dash.errPinSave": "ඉලක්කම් 6 PIN සුරැකීමට නොහැකි විය.",

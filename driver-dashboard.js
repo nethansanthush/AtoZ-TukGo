@@ -558,6 +558,7 @@
 
   toggleVerifyMethodBtn?.addEventListener("click", () => {
     if (pinSetupError) pinSetupError.style.display = "none";
+    if (pinChallengeNotice) pinChallengeNotice.style.display = "none";
     applyVerifyMethodUI(currentVerifyMethod === "otp" ? "registered_details" : "otp");
   });
 
@@ -592,6 +593,9 @@
         pinChallengeNotice.textContent =
           resp.message || t("dash.challengeSent", { phone: resp.maskedPhone });
         pinChallengeNotice.style.display = "block";
+      }
+      if (currentPinMode === "setup" && !resp.smsDelivered && resp.selfVerifyAllowed) {
+        applyVerifyMethodUI("registered_details");
       }
     } catch (err) {
       if (pinChallengeNotice) pinChallengeNotice.style.display = "none";
@@ -723,6 +727,15 @@
 
       if (loginErrorEl) loginErrorEl.style.display = "none";
       if (loginNoticeEl) loginNoticeEl.style.display = "none";
+
+      if (!pin) {
+        if (loginErrorEl) {
+          loginErrorEl.textContent = t("dash.errPinOrFirstTime");
+          loginErrorEl.style.display = "block";
+        }
+        pinInput?.focus();
+        return;
+      }
 
       if (!isSixDigitPinFormat(pin)) {
         if (loginErrorEl) {

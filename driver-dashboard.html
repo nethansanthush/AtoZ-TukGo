@@ -129,7 +129,6 @@
                 autocomplete="current-password"
                 data-i18n-placeholder="dash.pinPh"
                 placeholder="Enter 6-digit PIN"
-                required
               />
             </div>
 
@@ -185,6 +184,12 @@
               />
             </div>
 
+            <p
+              id="pinChallengeNotice"
+              role="status"
+              style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;font-size:0.84375rem;font-weight:700;"
+            ></p>
+
             <div id="pinSelfVerifyFields" style="display:flex;flex-direction:column;gap:14px;">
               <div class="form-field">
                 <label for="pinVerifyPhoneInput" data-i18n="dash.verifyPhoneLabel">Registered Phone Number</label>
@@ -225,12 +230,6 @@
               <button type="button" class="btn btn-outline btn-block" id="requestPinChallengeBtn" data-i18n="dash.requestCodeBtn">
                 📲 Verify Account / Request Code
               </button>
-
-              <p
-                id="pinChallengeNotice"
-                role="status"
-                style="display:none;margin:0;padding:11px 14px;border-radius:10px;background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;font-size:0.84375rem;font-weight:700;"
-              ></p>
 
               <div class="form-field">
                 <label for="pinVerificationCodeInput" data-i18n="dash.verifCodeLabel">6-Digit Verification Code</label>
