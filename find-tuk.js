@@ -28,11 +28,17 @@
   let nearbyDrivers = [];
   let selectedDriverId = null;
   let pollTimer = null;
+  let activeNearbyAbortController = null;
 
-  // Leaflet State
+  // Leaflet State & Incremental Caches (avoid unnecessary marker/DOM rebuilds)
   let leafletMap = null;
   let customerMarker = null;
+  let customerMarkerState = { lat: null, lng: null, labelKeyText: "" };
   const driverMarkersById = new Map();
+  const driverCardEntriesById = new Map();
+  let emptyNearbyCardEl = null;
+  let emptyNearbyCardSig = "";
+  let selectedBannerSig = "";
 
   /* ------------------------------------------------------------------------
      Mobile Navigation Drawer
@@ -166,7 +172,8 @@
     });
   }
 
-  function buildDriverPopupElement(driver) {
+  function buildDriverPopupElement(entry) {
+    const driver = entry.driver;
     const wrap = document.createElement("div");
     wrap.className = "tuk-popup-card";
     const statusText = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
@@ -184,10 +191,21 @@
     callLink.href = toTelHref(driver.phone);
     callLink.className = "btn btn-primary btn-sm";
     callLink.textContent = t("map.callDriverBtn");
-    callLink.addEventListener("click", (e) => handleCallClick(e, driver));
+    callLink.addEventListener("click", (e) => handleCallClick(e, entry.driver));
 
     wrap.appendChild(callLink);
     return wrap;
+  }
+
+  function sameCoordsApprox(aLat, aLng, bLat, bLng) {
+    return (
+      typeof aLat === "number" &&
+      typeof aLng === "number" &&
+      typeof bLat === "number" &&
+      typeof bLng === "number" &&
+      Math.abs(aLat - bLat) < 1e-8 &&
+      Math.abs(aLng - bLng) < 1e-8
+    );
   }
 
   function updateCustomerMarkerOnMap() {
@@ -199,17 +217,38 @@
         customerMarker.remove();
         customerMarker = null;
       }
+      customerMarkerState = { lat: null, lng: null, labelKeyText: "" };
       return;
     }
 
+    const labelText = t("map.youPin");
     if (customerMarker) {
-      customerMarker.setLatLng([customerLat, customerLng]);
-      customerMarker.setIcon(buildCustomerDivIcon());
+      if (
+        !sameCoordsApprox(
+          customerMarkerState.lat,
+          customerMarkerState.lng,
+          customerLat,
+          customerLng
+        )
+      ) {
+        customerMarker.setLatLng([customerLat, customerLng]);
+        customerMarkerState.lat = customerLat;
+        customerMarkerState.lng = customerLng;
+      }
+      if (customerMarkerState.labelKeyText !== labelText) {
+        customerMarker.setIcon(buildCustomerDivIcon());
+        customerMarkerState.labelKeyText = labelText;
+      }
     } else {
       customerMarker = window.L.marker([customerLat, customerLng], {
         icon: buildCustomerDivIcon(),
         zIndexOffset: 500,
       }).addTo(map);
+      customerMarkerState = {
+        lat: customerLat,
+        lng: customerLng,
+        labelKeyText: labelText,
+      };
     }
   }
 
@@ -258,8 +297,8 @@
   }
 
   function hasOpenDriverPopup() {
-    for (const marker of driverMarkersById.values()) {
-      if (typeof marker.isPopupOpen === "function" && marker.isPopupOpen()) {
+    for (const entry of driverMarkersById.values()) {
+      if (typeof entry.marker.isPopupOpen === "function" && entry.marker.isPopupOpen()) {
         return true;
       }
     }
@@ -290,6 +329,23 @@
     });
   }
 
+  function getDriverIconSignature(driver, isSelected) {
+    return `${driver.name || ""}\u0001${formatShortDist(driver.distanceMeters)}\u0001${isSelected ? "1" : "0"}`;
+  }
+
+  function getDriverPopupSignature(driver) {
+    return [
+      driver.serviceName || driver.name || "",
+      driver.status || "",
+      formatDistance(driver.distanceMeters),
+      driver.rating ?? "",
+      driver.phone || "",
+      t("map.statusComingShort"),
+      t("map.statusAvailable"),
+      t("map.callDriverBtn"),
+    ].join("\u0001");
+  }
+
   function syncDriverMarkersOnMap() {
     const map = ensureLeafletMap();
     if (!map) return;
@@ -297,41 +353,65 @@
     const activeIds = new Set(nearbyDrivers.map((d) => d.id));
     const displayCoords = computeDisplayCoordsMap(nearbyDrivers, map);
 
-    // Remove markers for drivers no longer returned by API
-    for (const [id, marker] of driverMarkersById.entries()) {
+    // Remove markers ONLY for drivers no longer returned by API
+    for (const [id, entry] of driverMarkersById.entries()) {
       if (!activeIds.has(id)) {
-        marker.remove();
+        entry.marker.remove();
         driverMarkersById.delete(id);
       }
     }
 
-    // Create or update markers for live drivers returned by API (no duplicates)
+    // Reuse existing markers and update ONLY when coords, icon label/selection, or popup changed
     nearbyDrivers.forEach((driver) => {
       const isSelected = driver.id === selectedDriverId;
       const latLng = displayCoords.get(driver.id) || [driver.latitude, driver.longitude];
+      const displayLat = latLng[0];
+      const displayLng = latLng[1];
+      const iconSig = getDriverIconSignature(driver, isSelected);
+      const popupSig = getDriverPopupSignature(driver);
       const existing = driverMarkersById.get(driver.id);
 
       if (existing) {
-        existing.setLatLng(latLng);
-        existing.setIcon(buildDriverDivIcon(driver, isSelected));
-        if (existing.getPopup()) {
-          existing.setPopupContent(buildDriverPopupElement(driver));
+        existing.driver = driver;
+        if (!sameCoordsApprox(existing.displayLat, existing.displayLng, displayLat, displayLng)) {
+          existing.marker.setLatLng(latLng);
+          existing.displayLat = displayLat;
+          existing.displayLng = displayLng;
+        }
+        if (existing.iconSig !== iconSig) {
+          existing.marker.setIcon(buildDriverDivIcon(driver, isSelected));
+          existing.iconSig = iconSig;
+          existing.isSelected = isSelected;
+        }
+        if (existing.popupSig !== popupSig && existing.marker.getPopup()) {
+          existing.marker.setPopupContent(buildDriverPopupElement(existing));
+          existing.popupSig = popupSig;
         }
       } else {
+        const entry = {
+          marker: null,
+          driver,
+          displayLat,
+          displayLng,
+          iconSig,
+          popupSig,
+          isSelected,
+        };
         const marker = window.L.marker(latLng, {
           icon: buildDriverDivIcon(driver, isSelected),
         })
-          .bindPopup(buildDriverPopupElement(driver), {
+          .bindPopup(buildDriverPopupElement(entry), {
             className: "atoz-leaflet-popup",
             offset: [0, -10],
           })
           .addTo(map);
 
+        entry.marker = marker;
         marker.on("click", () => {
-          selectDriver(driver.id, { openPopup: false });
+          selectDriver(entry.driver.id, { openPopup: false });
         });
 
-        driverMarkersById.set(driver.id, marker);
+        driverMarkersById.set(driver.id, entry);
       }
     });
   }
@@ -538,12 +618,18 @@
      ------------------------------------------------------------------------ */
   async function fetchAndRenderNearbyDrivers({ fitBounds = false } = {}) {
     if (!hasSearchCoordinates || customerLat === null || customerLng === null) return;
+    if (activeNearbyAbortController) {
+      activeNearbyAbortController.abort();
+    }
+    const controller = new AbortController();
+    activeNearbyAbortController = controller;
     const prevIdsKey = nearbyDrivers.map((d) => d.id).join(",");
     try {
       const url = `/api/drivers/nearby?lat=${encodeURIComponent(customerLat)}&lng=${encodeURIComponent(customerLng)}&radius=${encodeURIComponent(activeMaxMeters)}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: controller.signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t("map.failedNearby"));
+      if (activeNearbyAbortController !== controller) return;
 
       lastFinderErrorMsg = "";
       nearbyDrivers = Array.isArray(data.drivers) ? data.drivers : [];
@@ -552,34 +638,232 @@
       }
 
       const nextIdsKey = nearbyDrivers.map((d) => d.id).join(",");
-      renderDriversAndMarkers();
-      if (fitBounds || (prevIdsKey !== nextIdsKey && !hasOpenDriverPopup())) {
+      const shouldFit = fitBounds || (prevIdsKey !== nextIdsKey && !hasOpenDriverPopup());
+      renderDriversAndMarkers(lastFinderErrorMsg, { deferMarkersSync: shouldFit });
+      if (shouldFit) {
         fitMapToCustomerAndDrivers({ animate: true });
         syncDriverMarkersOnMap();
       }
     } catch (err) {
+      if (err && err.name === "AbortError") return;
       nearbyDrivers = [];
       selectedDriverId = null;
-      lastFinderErrorMsg = err.message || "";
+      lastFinderErrorMsg = (err && err.message) || "";
       renderDriversAndMarkers(lastFinderErrorMsg);
+    } finally {
+      if (activeNearbyAbortController === controller) {
+        activeNearbyAbortController = null;
+      }
     }
   }
 
-  function renderDriversAndMarkers(errorMsg = lastFinderErrorMsg) {
+  function createDriverCardEntry(driver) {
+    const card = document.createElement("article");
+    card.className = `driver-card${driver.id === selectedDriverId ? " is-selected" : ""}`;
+    card.dataset.finderCard = driver.id;
+    card.dataset.meters = String(driver.distanceMeters);
+
+    const statusLabel =
+      driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
+    const distText = formatDistance(driver.distanceMeters);
+    const callText = t("map.callDriverBtn");
+    const displayName = driver.serviceName || driver.name;
+    const vehicleText = `${driver.area} • ${driver.model} • ${driver.regNo}`;
+
+    card.innerHTML = `
+      <div class="driver-card-top">
+        <div class="driver-identity">
+          <div class="driver-icon-box">🛺</div>
+          <div>
+            <h3 class="driver-name">${escapeHtml(displayName)}</h3>
+            <span class="driver-vehicle">${escapeHtml(vehicleText)}</span>
+          </div>
+        </div>
+        <span class="status-pill">${escapeHtml(statusLabel)}</span>
+      </div>
+      <div class="driver-metrics">
+        <span class="driver-metric tabular">📍 ${escapeHtml(distText)}</span>
+        <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
+      </div>
+      <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${escapeHtml(driver.id)}">
+        ${escapeHtml(callText)}
+      </a>
+    `;
+
+    const metricsEls = card.querySelectorAll(".driver-metric");
+    const entry = {
+      el: card,
+      driver,
+      nameEl: card.querySelector(".driver-name"),
+      vehicleEl: card.querySelector(".driver-vehicle"),
+      statusEl: card.querySelector(".status-pill"),
+      distEl: metricsEls[0] || null,
+      ratingEl: metricsEls[1] || null,
+      callEl: card.querySelector("[data-finder-call]"),
+      sig: [
+        displayName,
+        vehicleText,
+        statusLabel,
+        distText,
+        driver.rating,
+        driver.phone,
+        callText,
+      ].join("\u0001"),
+      isSelected: driver.id === selectedDriverId,
+    };
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-finder-call]")) return;
+      selectDriver(entry.driver.id, { openPopup: true });
+    });
+
+    entry.callEl?.addEventListener("click", (e) => {
+      handleCallClick(e, entry.driver);
+    });
+
+    return entry;
+  }
+
+  function updateDriverCardEntry(entry, driver) {
+    entry.driver = driver;
+    const isSelected = driver.id === selectedDriverId;
+    if (entry.isSelected !== isSelected) {
+      entry.el.classList.toggle("is-selected", isSelected);
+      entry.isSelected = isSelected;
+    }
+
+    const statusLabel =
+      driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
+    const distText = formatDistance(driver.distanceMeters);
+    const callText = t("map.callDriverBtn");
+    const displayName = driver.serviceName || driver.name;
+    const vehicleText = `${driver.area} • ${driver.model} • ${driver.regNo}`;
+
+    const nextSig = [
+      displayName,
+      vehicleText,
+      statusLabel,
+      distText,
+      driver.rating,
+      driver.phone,
+      callText,
+    ].join("\u0001");
+
+    if (entry.sig === nextSig) return;
+
+    entry.sig = nextSig;
+    entry.el.dataset.meters = String(driver.distanceMeters);
+    if (entry.nameEl && entry.nameEl.textContent !== displayName) {
+      entry.nameEl.textContent = displayName;
+    }
+    if (entry.vehicleEl && entry.vehicleEl.textContent !== vehicleText) {
+      entry.vehicleEl.textContent = vehicleText;
+    }
+    if (entry.statusEl && entry.statusEl.textContent !== statusLabel) {
+      entry.statusEl.textContent = statusLabel;
+    }
+    const nextDistLabel = `📍 ${distText}`;
+    if (entry.distEl && entry.distEl.textContent !== nextDistLabel) {
+      entry.distEl.textContent = nextDistLabel;
+    }
+    const nextRatingLabel = `⭐ ${driver.rating}`;
+    if (entry.ratingEl && entry.ratingEl.textContent !== nextRatingLabel) {
+      entry.ratingEl.textContent = nextRatingLabel;
+    }
+    if (entry.callEl) {
+      const nextHref = toTelHref(driver.phone);
+      if (entry.callEl.getAttribute("href") !== nextHref) {
+        entry.callEl.href = nextHref;
+      }
+      if (entry.callEl.textContent !== callText) {
+        entry.callEl.textContent = callText;
+      }
+    }
+  }
+
+  function renderDriversListIncremental(listEl) {
+    if (!listEl) return;
+
+    if (nearbyDrivers.length === 0) {
+      for (const entry of driverCardEntriesById.values()) {
+        entry.el.remove();
+      }
+      driverCardEntriesById.clear();
+
+      const emptyTitle = t("map.noDriversTitle");
+      const emptyBody =
+        lastFinderErrorMsg ||
+        (hasSearchCoordinates ? t("map.noDriversWithGps") : t("map.noDriversNoGps"));
+      const emptyCta = t("map.driverDashArrow");
+      const nextEmptySig = [emptyTitle, emptyBody, emptyCta].join("\u0001");
+
+      if (!emptyNearbyCardEl) {
+        emptyNearbyCardEl = document.createElement("div");
+        emptyNearbyCardEl.className = "driver-card empty-nearby-card";
+        emptyNearbyCardEl.innerHTML = `
+          <h3 class="empty-card-title" style="margin:0 0 8px;font-size:1.125rem;font-weight:800;"></h3>
+          <p class="empty-card-body" style="margin:0 0 12px;color:var(--slate-600);font-size:0.9375rem;"></p>
+          <a href="driver-dashboard.html" class="btn btn-outline btn-sm empty-card-cta"></a>
+        `;
+      }
+
+      if (emptyNearbyCardSig !== nextEmptySig) {
+        emptyNearbyCardEl.querySelector(".empty-card-title").textContent = emptyTitle;
+        emptyNearbyCardEl.querySelector(".empty-card-body").textContent = emptyBody;
+        emptyNearbyCardEl.querySelector(".empty-card-cta").textContent = emptyCta;
+        emptyNearbyCardSig = nextEmptySig;
+      }
+
+      if (emptyNearbyCardEl.parentNode !== listEl) {
+        listEl.appendChild(emptyNearbyCardEl);
+      }
+      return;
+    }
+
+    if (emptyNearbyCardEl && emptyNearbyCardEl.parentNode) {
+      emptyNearbyCardEl.remove();
+      emptyNearbyCardSig = "";
+    }
+
+    const activeIds = new Set(nearbyDrivers.map((d) => d.id));
+    for (const [id, entry] of driverCardEntriesById.entries()) {
+      if (!activeIds.has(id)) {
+        entry.el.remove();
+        driverCardEntriesById.delete(id);
+      }
+    }
+
+    nearbyDrivers.forEach((driver, index) => {
+      let entry = driverCardEntriesById.get(driver.id);
+      if (!entry) {
+        entry = createDriverCardEntry(driver);
+        driverCardEntriesById.set(driver.id, entry);
+      } else {
+        updateDriverCardEntry(entry, driver);
+      }
+
+      const currentChildAtIndex = listEl.children[index];
+      if (currentChildAtIndex !== entry.el) {
+        listEl.insertBefore(entry.el, currentChildAtIndex || null);
+      }
+    });
+  }
+
+  function renderDriversAndMarkers(errorMsg = lastFinderErrorMsg, { deferMarkersSync = false } = {}) {
     lastFinderErrorMsg = errorMsg || "";
     syncFinderHeaderCopy();
 
     const activeAreaStatus = document.getElementById("activeAreaStatus");
     if (activeAreaStatus) {
-      if (hasSearchCoordinates) {
-        const prefix = t("find.deviceGpsAccuracy", { acc: customerAccuracyM });
-        activeAreaStatus.textContent = t("find.liveAreaStatus", {
-          prefix,
-          count: nearbyDrivers.length,
-          suffix: nearbyDrivers.length === 1 ? "" : "s",
-        });
-      } else {
-        activeAreaStatus.textContent = t("find.defaultAreaStatus");
+      const nextStatusText = hasSearchCoordinates
+        ? t("find.liveAreaStatus", {
+            prefix: t("find.deviceGpsAccuracy", { acc: customerAccuracyM }),
+            count: nearbyDrivers.length,
+            suffix: nearbyDrivers.length === 1 ? "" : "s",
+          })
+        : t("find.defaultAreaStatus");
+      if (activeAreaStatus.textContent !== nextStatusText) {
+        activeAreaStatus.textContent = nextStatusText;
       }
     }
 
@@ -587,79 +871,27 @@
     if (filterBar) {
       const pills = filterBar.querySelectorAll("[data-max-meters]");
       if (pills[0]) {
-        pills[0].textContent = hasSearchCoordinates
+        const pill0Text = hasSearchCoordinates
           ? t("map.within5kmCount", { count: nearbyDrivers.length })
           : t("map.within5km");
+        if (pills[0].textContent !== pill0Text) pills[0].textContent = pill0Text;
       }
-      if (pills[1]) pills[1].textContent = t("map.within1km");
-      if (pills[2]) pills[2].textContent = t("map.within2_5km");
+      if (pills[1]) {
+        const pill1Text = t("map.within1km");
+        if (pills[1].textContent !== pill1Text) pills[1].textContent = pill1Text;
+      }
+      if (pills[2]) {
+        const pill2Text = t("map.within2_5km");
+        if (pills[2].textContent !== pill2Text) pills[2].textContent = pill2Text;
+      }
     }
 
     updateCustomerMarkerOnMap();
-    syncDriverMarkersOnMap();
-
-    const listEl = document.getElementById("finderDriversList");
-    if (listEl) {
-      listEl.querySelectorAll(".driver-card, .empty-nearby-card").forEach((el) => el.remove());
-
-      if (nearbyDrivers.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "driver-card empty-nearby-card";
-        empty.innerHTML = `
-          <h3 style="margin:0 0 8px;font-size:1.125rem;font-weight:800;">${escapeHtml(t("map.noDriversTitle"))}</h3>
-          <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.9375rem;">
-            ${escapeHtml(
-              lastFinderErrorMsg ||
-                (hasSearchCoordinates ? t("map.noDriversWithGps") : t("map.noDriversNoGps"))
-            )}
-          </p>
-          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">${escapeHtml(t("map.driverDashArrow"))}</a>
-        `;
-        listEl.appendChild(empty);
-      } else {
-        nearbyDrivers.forEach((driver) => {
-          const card = document.createElement("article");
-          card.className = `driver-card${driver.id === selectedDriverId ? " is-selected" : ""}`;
-          card.dataset.finderCard = driver.id;
-          card.dataset.meters = String(driver.distanceMeters);
-
-          const statusLabel =
-            driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
-
-          card.innerHTML = `
-            <div class="driver-card-top">
-              <div class="driver-identity">
-                <div class="driver-icon-box">🛺</div>
-                <div>
-                  <h3 class="driver-name">${escapeHtml(driver.serviceName || driver.name)}</h3>
-                  <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
-                </div>
-              </div>
-              <span class="status-pill">${escapeHtml(statusLabel)}</span>
-            </div>
-            <div class="driver-metrics">
-              <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
-              <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
-            </div>
-            <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${escapeHtml(driver.id)}">
-              ${escapeHtml(t("map.callDriverBtn"))}
-            </a>
-          `;
-
-          card.addEventListener("click", (e) => {
-            if (e.target.closest("[data-finder-call]")) return;
-            selectDriver(driver.id, { openPopup: true });
-          });
-
-          card.querySelector("[data-finder-call]")?.addEventListener("click", (e) => {
-            handleCallClick(e, driver);
-          });
-
-          listEl.appendChild(card);
-        });
-      }
+    if (!deferMarkersSync) {
+      syncDriverMarkersOnMap();
     }
 
+    renderDriversListIncremental(document.getElementById("finderDriversList"));
     updateSelectedBanner();
   }
 
@@ -669,33 +901,50 @@
     const mobileStickyCallBtn = document.getElementById("mobileStickyCallBtn");
 
     if (!driver) {
-      if (banner) banner.style.display = "none";
+      selectedBannerSig = "";
+      if (banner && banner.style.display !== "none") banner.style.display = "none";
       if (mobileStickyCallBtn) {
-        mobileStickyCallBtn.style.display = "none";
+        if (mobileStickyCallBtn.style.display !== "none") mobileStickyCallBtn.style.display = "none";
         mobileStickyCallBtn.onclick = null;
       }
       return;
     }
 
-    if (banner) banner.style.display = "flex";
-    if (mobileStickyCallBtn) mobileStickyCallBtn.style.display = "inline-flex";
+    const availLabel = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
+    const bannerNameText = driver.serviceName || driver.name;
+    const bannerMetaText = `${availLabel} • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
+    const callBtnText = t("map.callDriverBtn");
+    const mobileCallText = t("find.mobileCallDriver");
+    const nextSig = [
+      driver.id,
+      bannerNameText,
+      bannerMetaText,
+      driver.phone,
+      callBtnText,
+      mobileCallText,
+    ].join("\u0001");
+
+    if (banner && banner.style.display !== "flex") banner.style.display = "flex";
+    if (mobileStickyCallBtn && mobileStickyCallBtn.style.display !== "inline-flex") {
+      mobileStickyCallBtn.style.display = "inline-flex";
+    }
+
+    if (selectedBannerSig === nextSig) return;
+    selectedBannerSig = nextSig;
 
     const bannerName = document.getElementById("bannerDriverName");
     const bannerMeta = document.getElementById("bannerDriverMeta");
     const bannerCallBtn = document.getElementById("bannerCallBtn");
 
-    if (bannerName) bannerName.textContent = driver.serviceName || driver.name;
-    if (bannerMeta) {
-      const availLabel = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
-      bannerMeta.textContent = `${availLabel} • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
-    }
+    if (bannerName) bannerName.textContent = bannerNameText;
+    if (bannerMeta) bannerMeta.textContent = bannerMetaText;
     if (bannerCallBtn) {
       bannerCallBtn.href = toTelHref(driver.phone);
-      bannerCallBtn.textContent = t("map.callDriverBtn");
+      bannerCallBtn.textContent = callBtnText;
       bannerCallBtn.onclick = (e) => handleCallClick(e, driver);
     }
     if (mobileStickyCallBtn) {
-      mobileStickyCallBtn.textContent = t("find.mobileCallDriver");
+      mobileStickyCallBtn.textContent = mobileCallText;
       mobileStickyCallBtn.onclick = (e) => handleCallClick(e, driver);
     }
   }
@@ -703,19 +952,27 @@
   function selectDriver(driverId, { openPopup = false } = {}) {
     selectedDriverId = driverId;
 
-    document.querySelectorAll("[data-finder-card]").forEach((card) => {
-      card.classList.toggle("is-selected", card.dataset.finderCard === driverId);
-    });
-
-    nearbyDrivers.forEach((d) => {
-      const marker = driverMarkersById.get(d.id);
-      if (!marker) return;
-      marker.setIcon(buildDriverDivIcon(d, d.id === driverId));
-      if (d.id === driverId && openPopup) {
-        leafletMap?.panTo(marker.getLatLng(), { animate: true });
-        marker.openPopup();
+    for (const [id, cardEntry] of driverCardEntriesById.entries()) {
+      const nextSel = id === driverId;
+      if (cardEntry.isSelected !== nextSel) {
+        cardEntry.el.classList.toggle("is-selected", nextSel);
+        cardEntry.isSelected = nextSel;
       }
-    });
+    }
+
+    for (const [id, markerEntry] of driverMarkersById.entries()) {
+      const nextSel = id === driverId;
+      const nextIconSig = getDriverIconSignature(markerEntry.driver, nextSel);
+      if (markerEntry.iconSig !== nextIconSig) {
+        markerEntry.marker.setIcon(buildDriverDivIcon(markerEntry.driver, nextSel));
+        markerEntry.iconSig = nextIconSig;
+        markerEntry.isSelected = nextSel;
+      }
+      if (nextSel && openPopup) {
+        leafletMap?.panTo(markerEntry.marker.getLatLng(), { animate: true });
+        markerEntry.marker.openPopup();
+      }
+    }
 
     updateSelectedBanner();
   }
