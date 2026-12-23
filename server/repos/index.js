@@ -1,6 +1,7 @@
 "use strict";
 
 const { createSqliteStore } = require("./sqlite");
+const { createPostgresStore, createPostgresPool, initPostgresSchema } = require("./postgres");
 const { createInMemoryRateLimiter } = require("./rate-limiter");
 
 function resolveDbDriver(driverValue) {
@@ -13,9 +14,9 @@ function resolveDbDriver(driverValue) {
 
 function assertSupportedDbDriver(driverValue) {
   const driver = resolveDbDriver(driverValue);
-  if (driver !== "sqlite") {
+  if (driver !== "sqlite" && driver !== "postgres") {
     throw new Error(
-      `Unsupported ATOZ_DB_DRIVER="${driverValue}". Only "sqlite" is supported in Phase 0.`
+      `Unsupported ATOZ_DB_DRIVER="${driverValue}". Supported drivers: "sqlite" (default), "postgres".`
     );
   }
   return driver;
@@ -29,12 +30,18 @@ function resolveRateLimitStore(storeValue) {
   return raw || "memory";
 }
 
-function createStore({ db, config = {} }) {
+function createStore({ db = null, pgPool = null, config = {} }) {
   const driver = assertSupportedDbDriver(
     config.DB_DRIVER !== undefined ? config.DB_DRIVER : process.env.ATOZ_DB_DRIVER
   );
   if (driver === "sqlite") {
     return createSqliteStore({ db });
+  }
+  if (driver === "postgres") {
+    if (!pgPool) {
+      throw new Error("PostgreSQL driver selected (ATOZ_DB_DRIVER=postgres) requires a pgPool instance.");
+    }
+    return createPostgresStore({ pool: pgPool });
   }
   throw new Error(`Unsupported database driver: ${driver}`);
 }
@@ -47,7 +54,7 @@ function createRateLimiter({ config = {} } = {}) {
   );
   if (storeName !== "memory") {
     throw new Error(
-      `Unsupported ATOZ_RATE_LIMIT_STORE="${storeName}". Only "memory" is supported in Phase 0.`
+      `Unsupported ATOZ_RATE_LIMIT_STORE="${storeName}". Only "memory" is supported currently.`
     );
   }
 
@@ -64,5 +71,8 @@ module.exports = {
   assertSupportedDbDriver,
   resolveRateLimitStore,
   createStore,
+  createPostgresStore,
+  createPostgresPool,
+  initPostgresSchema,
   createRateLimiter,
 };

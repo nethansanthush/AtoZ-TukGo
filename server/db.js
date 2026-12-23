@@ -295,4 +295,6 @@ function openDatabase(dbPath) {
 
 module.exports = {
   openDatabase,
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD_HASH,
 };

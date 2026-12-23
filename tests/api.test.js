@@ -1697,13 +1697,18 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.equal(assertSupportedDbDriver(undefined), "sqlite");
     assert.equal(assertSupportedDbDriver("sqlite"), "sqlite");
 
+    assert.equal(assertSupportedDbDriver("postgres"), "postgres");
     assert.throws(
-      () => assertSupportedDbDriver("postgres"),
-      /Unsupported ATOZ_DB_DRIVER="postgres"/
+      () => assertSupportedDbDriver("mysql"),
+      /Unsupported ATOZ_DB_DRIVER="mysql"/
     );
     assert.throws(
       () => createStore({ db, config: { DB_DRIVER: "mysql" } }),
       /Unsupported ATOZ_DB_DRIVER="mysql"/
+    );
+    assert.throws(
+      () => createStore({ db, config: { DB_DRIVER: "postgres" } }),
+      /requires a pgPool instance/
     );
     assert.throws(
       () => createRateLimiter({ config: { RATE_LIMIT_STORE: "redis" } }),
@@ -1712,8 +1717,8 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
 
     const prevDriverEnv = process.env.ATOZ_DB_DRIVER;
     try {
-      process.env.ATOZ_DB_DRIVER = "postgres";
-      assert.throws(() => openDatabase(":memory:"), /Unsupported ATOZ_DB_DRIVER="postgres"/);
+      process.env.ATOZ_DB_DRIVER = "mysql";
+      assert.throws(() => openDatabase(":memory:"), /Unsupported ATOZ_DB_DRIVER="mysql"/);
     } finally {
       if (prevDriverEnv === undefined) delete process.env.ATOZ_DB_DRIVER;
       else process.env.ATOZ_DB_DRIVER = prevDriverEnv;

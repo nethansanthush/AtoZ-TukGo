@@ -256,8 +256,8 @@ function serveStaticFile(req, res, pathname, rootDir) {
   });
 }
 
-function createApp({ db, config, store = null, rateLimiter = null, sendOtp = null }) {
-  const activeStore = store || createStore({ db, config });
+function createApp({ db = null, pgPool = null, config, store = null, rateLimiter = null, sendOtp = null }) {
+  const activeStore = store || createStore({ db, pgPool, config });
   const activeRateLimiter = rateLimiter || createRateLimiter({ config });
   const maxAgeMs = config.LOCATION_MAX_AGE_SECONDS * 1000;
   const pinChallengeTtlMs = config.PIN_CHALLENGE_TTL_MS || 15 * 60 * 1000;
@@ -1598,8 +1598,8 @@ function createApp({ db, config, store = null, rateLimiter = null, sendOtp = nul
   };
 }
 
-function createHttpServer({ db, config }) {
-  const handler = createApp({ db, config });
+function createHttpServer({ db = null, pgPool = null, config }) {
+  const handler = createApp({ db, pgPool, config });
   return http.createServer(handler);
 }
 

@@ -11,6 +11,9 @@ module.exports = {
   HOST: process.env.HOST || "127.0.0.1",
   DB_DRIVER: (process.env.ATOZ_DB_DRIVER || "sqlite").trim().toLowerCase() || "sqlite",
   DB_PATH: process.env.ATOZ_DB_PATH || path.join(ROOT_DIR, "data", "atoz-tukgo.sqlite"),
+  DATABASE_URL: process.env.DATABASE_URL || "",
+  PG_POOL_MAX: Number(process.env.PG_POOL_MAX || 20),
+  PG_SSL: process.env.PG_SSL || "",
   RATE_LIMIT_STORE:
     (process.env.ATOZ_RATE_LIMIT_STORE || "memory").trim().toLowerCase() || "memory",
   LOCATION_MAX_AGE_SECONDS: Number(process.env.LOCATION_MAX_AGE_SECONDS || 60),
