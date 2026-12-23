@@ -8,6 +8,12 @@ const baseConfig = require("../server/config");
 const { hashPassword } = require("../server/auth");
 const { openDatabase } = require("../server/db");
 const { createApp, createHttpServer } = require("../server/app");
+const {
+  resolveDbDriver,
+  assertSupportedDbDriver,
+  createStore,
+  createRateLimiter,
+} = require("../server/repos");
 
 async function jsonFetch(baseUrl, path, { method = "GET", token = null, body = null } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -1682,5 +1688,56 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
 
     await new Promise((resolve) => noSmsServer.close(resolve));
     noSmsDb.close();
+  });
+
+  it("23. Phase 0 repository & rate-limiter abstractions default to SQLite/memory and fail clearly on unsupported drivers", async () => {
+    assert.equal(resolveDbDriver(undefined), "sqlite");
+    assert.equal(resolveDbDriver(""), "sqlite");
+    assert.equal(resolveDbDriver("  SQLite "), "sqlite");
+    assert.equal(assertSupportedDbDriver(undefined), "sqlite");
+    assert.equal(assertSupportedDbDriver("sqlite"), "sqlite");
+
+    assert.throws(
+      () => assertSupportedDbDriver("postgres"),
+      /Unsupported ATOZ_DB_DRIVER="postgres"/
+    );
+    assert.throws(
+      () => createStore({ db, config: { DB_DRIVER: "mysql" } }),
+      /Unsupported ATOZ_DB_DRIVER="mysql"/
+    );
+    assert.throws(
+      () => createRateLimiter({ config: { RATE_LIMIT_STORE: "redis" } }),
+      /Unsupported ATOZ_RATE_LIMIT_STORE="redis"/
+    );
+
+    const prevDriverEnv = process.env.ATOZ_DB_DRIVER;
+    try {
+      process.env.ATOZ_DB_DRIVER = "postgres";
+      assert.throws(() => openDatabase(":memory:"), /Unsupported ATOZ_DB_DRIVER="postgres"/);
+    } finally {
+      if (prevDriverEnv === undefined) delete process.env.ATOZ_DB_DRIVER;
+      else process.env.ATOZ_DB_DRIVER = prevDriverEnv;
+    }
+
+    const memStore = createStore({ db, config: { DB_DRIVER: "sqlite" } });
+    assert.equal(memStore.driverName, "sqlite");
+    const memLimiter = createRateLimiter({ config: testConfig });
+    assert.equal(memLimiter.driverName, "memory");
+
+    // Injected store & rateLimiter work cleanly with createApp
+    const customApp = createApp({
+      db,
+      config: testConfig,
+      store: memStore,
+      rateLimiter: memLimiter,
+    });
+    const http = require("node:http");
+    const customSrv = http.createServer(customApp);
+    await new Promise((resolve) => customSrv.listen(0, "127.0.0.1", resolve));
+    const customUrl = `http://127.0.0.1:${customSrv.address().port}`;
+    const health = await jsonFetch(customUrl, "/api/health");
+    assert.equal(health.status, 200);
+    assert.equal(health.data.ok, true);
+    await new Promise((resolve) => customSrv.close(resolve));
   });
 });

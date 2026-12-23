@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { hashPassword } = require("./auth");
+const { assertSupportedDbDriver } = require("./repos");
 
 const SCHEMA_PATH = path.join(__dirname, "schema.sql");
 
@@ -265,6 +266,7 @@ function ensureAdminAccount(db) {
 }
 
 function openDatabase(dbPath) {
+  assertSupportedDbDriver(process.env.ATOZ_DB_DRIVER);
   if (dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }

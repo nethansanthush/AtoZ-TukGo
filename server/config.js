@@ -9,7 +9,10 @@ module.exports = {
   ROOT_DIR,
   PORT: Number(process.env.PORT || 4173),
   HOST: process.env.HOST || "127.0.0.1",
+  DB_DRIVER: (process.env.ATOZ_DB_DRIVER || "sqlite").trim().toLowerCase() || "sqlite",
   DB_PATH: process.env.ATOZ_DB_PATH || path.join(ROOT_DIR, "data", "atoz-tukgo.sqlite"),
+  RATE_LIMIT_STORE:
+    (process.env.ATOZ_RATE_LIMIT_STORE || "memory").trim().toLowerCase() || "memory",
   LOCATION_MAX_AGE_SECONDS: Number(process.env.LOCATION_MAX_AGE_SECONDS || 60),
   DEFAULT_RADIUS_METERS: Number(process.env.DEFAULT_RADIUS_METERS || 5000),
   MAX_RADIUS_METERS: 50000,

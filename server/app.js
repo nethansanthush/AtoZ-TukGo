@@ -18,6 +18,7 @@ const {
 } = require("./auth");
 const { validateCoordinates, haversineMeters } = require("./geo");
 const { validateLocationHierarchy } = require("../sl-locations");
+const { createStore, createRateLimiter } = require("./repos");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -93,19 +94,6 @@ function parseValidatedPhotoDataUrl(photoInput, fieldLabel) {
     };
   }
   return { provided: true, dataUrl: candidate };
-}
-
-function generateNextAppId(db) {
-  const rows = db.prepare("SELECT app_id FROM drivers").all();
-  let maxNum = 125;
-  for (const r of rows) {
-    const m = /^ATG-(\d+)$/i.exec(String(r.app_id || "").trim());
-    if (m) {
-      const n = Number.parseInt(m[1], 10);
-      if (Number.isFinite(n) && n > maxNum) maxNum = n;
-    }
-  }
-  return `ATG-${String(maxNum + 1).padStart(6, "0")}`;
 }
 
 function sendJson(res, statusCode, data) {
@@ -268,17 +256,13 @@ function serveStaticFile(req, res, pathname, rootDir) {
   });
 }
 
-function createApp({ db, config, sendOtp = null }) {
+function createApp({ db, config, store = null, rateLimiter = null, sendOtp = null }) {
+  const activeStore = store || createStore({ db, config });
+  const activeRateLimiter = rateLimiter || createRateLimiter({ config });
   const maxAgeMs = config.LOCATION_MAX_AGE_SECONDS * 1000;
-  const loginWindowMs = config.DRIVER_LOGIN_WINDOW_MS || 60000;
-  const loginMaxAttempts = config.DRIVER_LOGIN_MAX_ATTEMPTS || 15;
-  const idLockoutMs = config.DRIVER_ID_LOCKOUT_MS || 15 * 60 * 1000;
-  const idMaxAttempts = config.DRIVER_ID_MAX_ATTEMPTS || 5;
   const pinChallengeTtlMs = config.PIN_CHALLENGE_TTL_MS || 15 * 60 * 1000;
   const pinChallengeMaxAttempts = config.PIN_CHALLENGE_MAX_ATTEMPTS || 5;
 
-  const driverIpFailures = new Map();
-  const driverIdFailures = new Map();
   const dummyHash = hashPassword("000000");
 
   function getClientIp(req) {
@@ -294,85 +278,35 @@ function createApp({ db, config, sendOtp = null }) {
     return (req.socket && req.socket.remoteAddress) || "unknown";
   }
 
-  function isIpRateLimited(ip, now) {
-    const list = driverIpFailures.get(ip);
-    if (!list) return false;
-    const recent = list.filter((ts) => now - ts < loginWindowMs);
-    if (recent.length) driverIpFailures.set(ip, recent);
-    else driverIpFailures.delete(ip);
-    return recent.length >= loginMaxAttempts;
+  async function isIpRateLimited(ip, now) {
+    return activeRateLimiter.isIpRateLimited(ip, now);
   }
 
-  function isIdentifierLockedOut(normId, now) {
-    if (!normId) return { locked: false, retryAfterSeconds: 0 };
-    const entry = driverIdFailures.get(normId);
-    if (!entry) return { locked: false, retryAfterSeconds: 0 };
-
-    if (entry.lockedUntil && now < entry.lockedUntil) {
-      return {
-        locked: true,
-        retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)),
-      };
-    }
-
-    const recent = entry.timestamps.filter((ts) => now - ts < idLockoutMs);
-    if (!recent.length) {
-      driverIdFailures.delete(normId);
-      return { locked: false, retryAfterSeconds: 0 };
-    }
-    entry.timestamps = recent;
-    return { locked: false, retryAfterSeconds: 0 };
+  async function isIdentifierLockedOut(normId, now) {
+    return activeRateLimiter.isIdentifierLockedOut(normId, now);
   }
 
-  function recordAuthFailure(ip, normId, now) {
-    const ipList = (driverIpFailures.get(ip) || []).filter((ts) => now - ts < loginWindowMs);
-    ipList.push(now);
-    driverIpFailures.set(ip, ipList);
-
-    if (normId) {
-      const entry = driverIdFailures.get(normId) || {
-        timestamps: [],
-        lockedUntil: 0,
-        lockCount: 0,
-      };
-      const recent = entry.timestamps.filter((ts) => now - ts < idLockoutMs);
-      recent.push(now);
-      entry.timestamps = recent;
-      if (recent.length >= idMaxAttempts) {
-        entry.lockCount = Math.min(entry.lockCount + 1, 5);
-        const cooldownMs = Math.min(idLockoutMs, 60000 * Math.pow(2, entry.lockCount - 1));
-        entry.lockedUntil = now + cooldownMs;
-        entry.timestamps = [];
-      }
-      driverIdFailures.set(normId, entry);
-    }
+  async function recordAuthFailure(ip, normId, now) {
+    return activeRateLimiter.recordAuthFailure(ip, normId, now);
   }
 
-  function clearAuthFailures(ip, ...keys) {
-    driverIpFailures.delete(ip);
-    for (const k of keys) {
-      if (k) driverIdFailures.delete(k);
-    }
+  async function clearAuthFailures(ip, ...keys) {
+    return activeRateLimiter.clearAuthFailures(ip, ...keys);
   }
 
-  function createStoredPinChallenge(driverId, purpose, now) {
-    if (purpose === "admin_reset") {
-      db.prepare(
-        "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
-      ).run(now, driverId);
-    } else {
-      db.prepare(
-        "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL AND purpose != 'admin_reset'"
-      ).run(now, driverId);
-    }
+  async function createStoredPinChallenge(driverId, purpose, now) {
     const code = String(crypto.randomInt(100000, 1000000));
     const challengeId = `pch_${crypto.randomUUID().slice(0, 10)}`;
     const codeHash = hashPassword(code);
     const expiresAt = now + pinChallengeTtlMs;
-    db.prepare(`
-      INSERT INTO driver_pin_challenges (id, driver_id, code_hash, purpose, attempts, expires_at, used_at, created_at)
-      VALUES (?, ?, ?, ?, 0, ?, NULL, ?)
-    `).run(challengeId, driverId, codeHash, purpose, expiresAt, now);
+    await activeStore.createPinChallenge({
+      challengeId,
+      driverId,
+      codeHash,
+      purpose,
+      expiresAt,
+      now,
+    });
     return { challengeId, code, expiresAt };
   }
 
@@ -407,15 +341,8 @@ function createApp({ db, config, sendOtp = null }) {
     return typeof sendOtp === "function" || Boolean(config.SMS_WEBHOOK_URL);
   }
 
-  function hasPendingAdminResetChallenge(driverId, now) {
-    const row = db
-      .prepare(
-        `SELECT id FROM driver_pin_challenges
-         WHERE driver_id = ? AND purpose = 'admin_reset' AND used_at IS NULL AND expires_at >= ?
-         ORDER BY created_at DESC LIMIT 1`
-      )
-      .get(driverId, now);
-    return Boolean(row);
+  async function hasPendingAdminResetChallenge(driverId, now) {
+    return activeStore.hasPendingAdminResetChallenge(driverId, now);
   }
 
   function authenticate(req, requiredRole) {
@@ -429,16 +356,8 @@ function createApp({ db, config, sendOtp = null }) {
     return { ok: true, payload };
   }
 
-  function findUniqueDriverByIdOrNic(idNumberRaw) {
-    const norm = normalizeIdOrNic(idNumberRaw);
-    if (!norm || norm.length < 5) return { driver: null, ambiguous: false };
-    const rows = db.prepare("SELECT * FROM drivers").all();
-    const matches = rows.filter(
-      (r) => normalizeIdOrNic(r.nic) === norm || normalizeIdOrNic(r.app_id) === norm
-    );
-    if (matches.length === 1) return { driver: matches[0], ambiguous: false };
-    if (matches.length > 1) return { driver: null, ambiguous: true };
-    return { driver: null, ambiguous: false };
+  async function findUniqueDriverByIdOrNic(idNumberRaw) {
+    return activeStore.findUniqueDriverByIdOrNic(idNumberRaw);
   }
 
   return async function requestHandler(req, res) {
@@ -475,7 +394,7 @@ function createApp({ db, config, sendOtp = null }) {
         const now = Date.now();
         const clientIp = getClientIp(req);
 
-        if (isIpRateLimited(clientIp, now)) {
+        if (await isIpRateLimited(clientIp, now)) {
           sendJson(res, 429, {
             error: "Too many login attempts. Please wait a minute and try again.",
           });
@@ -489,7 +408,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const normId = normalizeIdOrNic(body.idNumber);
-        const lockState = isIdentifierLockedOut(normId, now);
+        const lockState = await isIdentifierLockedOut(normId, now);
         if (lockState.locked) {
           sendJson(res, 429, {
             error: "Too many failed PIN attempts for this account. Please wait and try again.",
@@ -504,16 +423,16 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        const { driver, ambiguous } = await findUniqueDriverByIdOrNic(body.idNumber);
         if (ambiguous || !driver) {
           verifyPassword(body.pin, dummyHash);
-          recordAuthFailure(clientIp, normId, now);
+          await recordAuthFailure(clientIp, normId, now);
           sendJson(res, 401, { error: "Invalid Driver ID/NIC or PIN." });
           return;
         }
 
         const driverLockKey = `drv:${driver.id}`;
-        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        const driverLockState = await isIdentifierLockedOut(driverLockKey, now);
         if (driverLockState.locked) {
           sendJson(res, 429, {
             error: "Too many failed PIN attempts for this account. Please wait and try again.",
@@ -544,8 +463,8 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         if (driver.blocked) {
-          recordAuthFailure(clientIp, normId, now);
-          recordAuthFailure(clientIp, driverLockKey, now);
+          await recordAuthFailure(clientIp, normId, now);
+          await recordAuthFailure(clientIp, driverLockKey, now);
           sendJson(res, 403, {
             error: "Your Driver Account is Blocked. Please contact Admin.",
             code: "DRIVER_BLOCKED",
@@ -555,7 +474,7 @@ function createApp({ db, config, sendOtp = null }) {
 
         if (!driver.pin_hash) {
           const selfVerifyAllowed =
-            !isSmsOtpConfigured() && !hasPendingAdminResetChallenge(driver.id, now);
+            !isSmsOtpConfigured() && !(await hasPendingAdminResetChallenge(driver.id, now));
           sendJson(res, 403, {
             error: "Please set your 6-digit Driver PIN to continue.",
             code: "PIN_SETUP_REQUIRED",
@@ -566,20 +485,16 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         if (!verifyPassword(body.pin, driver.pin_hash)) {
-          recordAuthFailure(clientIp, normId, now);
-          recordAuthFailure(clientIp, driverLockKey, now);
+          await recordAuthFailure(clientIp, normId, now);
+          await recordAuthFailure(clientIp, driverLockKey, now);
           sendJson(res, 401, { error: "Invalid Driver ID/NIC or PIN." });
           return;
         }
 
-        clearAuthFailures(clientIp, normId, driverLockKey);
+        await clearAuthFailures(clientIp, normId, driverLockKey);
 
         // Approved + Unblocked driver always starts OFFLINE after login
-        db.prepare(
-          "UPDATE drivers SET availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
-        ).run(now, driver.id);
-
-        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        const updated = await activeStore.setDriverOfflineAndClearGps(driver.id, now);
         const token = signToken(
           { sub: updated.id, role: "driver" },
           config.TOKEN_SECRET,
@@ -599,7 +514,7 @@ function createApp({ db, config, sendOtp = null }) {
         const now = Date.now();
         const clientIp = getClientIp(req);
 
-        if (isIpRateLimited(clientIp, now)) {
+        if (await isIpRateLimited(clientIp, now)) {
           sendJson(res, 429, {
             error: "Too many verification requests. Please wait a minute and try again.",
           });
@@ -613,7 +528,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const normId = normalizeIdOrNic(body.idNumber);
-        const lockState = isIdentifierLockedOut(normId, now);
+        const lockState = await isIdentifierLockedOut(normId, now);
         if (lockState.locked) {
           sendJson(res, 429, {
             error: "Too many verification attempts. Please wait and try again.",
@@ -622,9 +537,9 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        const { driver, ambiguous } = await findUniqueDriverByIdOrNic(body.idNumber);
         if (ambiguous || !driver) {
-          recordAuthFailure(clientIp, normId, now);
+          await recordAuthFailure(clientIp, normId, now);
           sendJson(res, 401, { error: "Unable to verify driver account." });
           return;
         }
@@ -659,7 +574,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const driverLockKey = `drv:${driver.id}`;
-        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        const driverLockState = await isIdentifierLockedOut(driverLockKey, now);
         if (driverLockState.locked) {
           sendJson(res, 429, {
             error: "Too many verification attempts. Please wait and try again.",
@@ -669,7 +584,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const purpose = body.purpose === "reset" ? "reset" : "setup";
-        const pendingAdminReset = hasPendingAdminResetChallenge(driver.id, now);
+        const pendingAdminReset = await hasPendingAdminResetChallenge(driver.id, now);
         if (purpose === "setup" && driver.pin_hash) {
           sendJson(res, 400, {
             error: "A 6-digit PIN is already set for this account. Please use Forgot PIN.",
@@ -696,7 +611,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const { code } = createStoredPinChallenge(driver.id, purpose, now);
+        const { code } = await createStoredPinChallenge(driver.id, purpose, now);
         const smsDelivered = await dispatchPinChallengeOtp({
           driver,
           maskedPhone,
@@ -731,7 +646,7 @@ function createApp({ db, config, sendOtp = null }) {
         const now = Date.now();
         const clientIp = getClientIp(req);
 
-        if (isIpRateLimited(clientIp, now)) {
+        if (await isIpRateLimited(clientIp, now)) {
           sendJson(res, 429, {
             error: "Too many PIN setup attempts. Please wait a minute and try again.",
           });
@@ -745,7 +660,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const normId = normalizeIdOrNic(body.idNumber);
-        const lockState = isIdentifierLockedOut(normId, now);
+        const lockState = await isIdentifierLockedOut(normId, now);
         if (lockState.locked) {
           sendJson(res, 429, {
             error: "Too many failed attempts for this account. Please wait and try again.",
@@ -767,10 +682,10 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const { driver, ambiguous } = findUniqueDriverByIdOrNic(body.idNumber);
+        const { driver, ambiguous } = await findUniqueDriverByIdOrNic(body.idNumber);
         if (ambiguous || !driver) {
           verifyPassword(rawCode || "000000", dummyHash);
-          recordAuthFailure(clientIp, normId, now);
+          await recordAuthFailure(clientIp, normId, now);
           sendJson(res, 401, { error: "Invalid Driver ID/NIC or verification details." });
           return;
         }
@@ -805,7 +720,7 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const driverLockKey = `drv:${driver.id}`;
-        const driverLockState = isIdentifierLockedOut(driverLockKey, now);
+        const driverLockState = await isIdentifierLockedOut(driverLockKey, now);
         if (driverLockState.locked) {
           sendJson(res, 429, {
             error: "Too many failed attempts for this account. Please wait and try again.",
@@ -816,6 +731,7 @@ function createApp({ db, config, sendOtp = null }) {
 
         const reqPurpose =
           body.purpose === "reset" ? "reset" : body.purpose === "setup" ? "setup" : "";
+        const hasPendingAdmin = await hasPendingAdminResetChallenge(driver.id, now);
         if (reqPurpose === "setup" && driver.pin_hash) {
           sendJson(res, 400, {
             error: "A 6-digit PIN is already set for this account. Please use Forgot PIN.",
@@ -823,7 +739,7 @@ function createApp({ db, config, sendOtp = null }) {
           });
           return;
         }
-        if (reqPurpose === "reset" && !driver.pin_hash && !hasPendingAdminResetChallenge(driver.id, now)) {
+        if (reqPurpose === "reset" && !driver.pin_hash && !hasPendingAdmin) {
           sendJson(res, 400, {
             error: "No PIN is set yet for this account. Please complete First-Time PIN Setup.",
           });
@@ -833,7 +749,7 @@ function createApp({ db, config, sendOtp = null }) {
         const canUseOwnershipFallback =
           !driver.pin_hash &&
           !isSmsOtpConfigured() &&
-          !hasPendingAdminResetChallenge(driver.id, now) &&
+          !hasPendingAdmin &&
           reqPurpose !== "reset";
 
         if (rawCode) {
@@ -844,13 +760,10 @@ function createApp({ db, config, sendOtp = null }) {
           }
 
           const allowedPurposes = driver.pin_hash ? ["reset", "admin_reset"] : ["setup", "admin_reset"];
-          const challenge = db
-            .prepare(
-              `SELECT * FROM driver_pin_challenges
-               WHERE driver_id = ? AND used_at IS NULL AND purpose IN (?, ?)
-               ORDER BY created_at DESC LIMIT 1`
-            )
-            .get(driver.id, allowedPurposes[0], allowedPurposes[1]);
+          const challenge = await activeStore.findLatestActivePinChallenge(
+            driver.id,
+            allowedPurposes
+          );
 
           if (
             !challenge ||
@@ -858,28 +771,27 @@ function createApp({ db, config, sendOtp = null }) {
             challenge.attempts >= pinChallengeMaxAttempts
           ) {
             verifyPassword(rawCode, dummyHash);
-            recordAuthFailure(clientIp, normId, now);
-            recordAuthFailure(clientIp, driverLockKey, now);
+            await recordAuthFailure(clientIp, normId, now);
+            await recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, { error: "Invalid or expired verification code." });
             return;
           }
 
           if (!verifyPassword(rawCode, challenge.code_hash)) {
             const nextAttempts = Number(challenge.attempts || 0) + 1;
-            const exhaustTs = nextAttempts >= pinChallengeMaxAttempts ? now : null;
-            db.prepare(
-              "UPDATE driver_pin_challenges SET attempts = ?, used_at = COALESCE(?, used_at) WHERE id = ?"
-            ).run(nextAttempts, exhaustTs, challenge.id);
-            recordAuthFailure(clientIp, normId, now);
-            recordAuthFailure(clientIp, driverLockKey, now);
+            const exhaustAt = nextAttempts >= pinChallengeMaxAttempts ? now : null;
+            await activeStore.recordPinChallengeFailedAttempt({
+              challengeId: challenge.id,
+              nextAttempts,
+              exhaustAt,
+            });
+            await recordAuthFailure(clientIp, normId, now);
+            await recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, { error: "Invalid or expired verification code." });
             return;
           }
 
-          db.prepare("UPDATE driver_pin_challenges SET used_at = ? WHERE id = ?").run(
-            now,
-            challenge.id
-          );
+          await activeStore.markPinChallengeUsed(challenge.id, now);
         } else if (canUseOwnershipFallback) {
           const suppliedPhone = normalizePhoneDigits(body.registeredPhone);
           const suppliedNic = normalizeIdOrNic(body.nic);
@@ -904,8 +816,8 @@ function createApp({ db, config, sendOtp = null }) {
 
           if (!detailsMatch) {
             verifyPassword("000000", dummyHash);
-            recordAuthFailure(clientIp, normId, now);
-            recordAuthFailure(clientIp, driverLockKey, now);
+            await recordAuthFailure(clientIp, normId, now);
+            await recordAuthFailure(clientIp, driverLockKey, now);
             sendJson(res, 401, {
               error: "Verification details did not match this driver account.",
             });
@@ -920,16 +832,13 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const newPinHash = hashPassword(body.pin);
-        db.prepare(
-          "UPDATE drivers SET pin_hash = ?, pin_updated_at = ?, availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
-        ).run(newPinHash, now, now, driver.id);
-        db.prepare(
-          "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
-        ).run(now, driver.id);
+        const updated = await activeStore.setDriverPinOffline({
+          driverId: driver.id,
+          pinHash: newPinHash,
+          now,
+        });
 
-        clearAuthFailures(clientIp, normId, driverLockKey);
-
-        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        await clearAuthFailures(clientIp, normId, driverLockKey);
         const token = signToken(
           { sub: updated.id, role: "driver" },
           config.TOKEN_SECRET,
@@ -959,9 +868,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const normalizedEmail = body.email.trim().toLowerCase();
-        const admin = db
-          .prepare("SELECT id, email, password_hash FROM admins WHERE lower(email) = ?")
-          .get(normalizedEmail);
+        const admin = await activeStore.findAdminByEmail(normalizedEmail);
 
         if (!admin || !verifyPassword(body.password, admin.password_hash)) {
           sendJson(res, 401, { error: "Invalid email or password." });
@@ -986,7 +893,7 @@ function createApp({ db, config, sendOtp = null }) {
           sendJson(res, auth.status, { error: auth.error });
           return;
         }
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(auth.payload.sub);
+        const driver = await activeStore.findDriverById(auth.payload.sub);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1021,7 +928,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(auth.payload.sub);
+        const driver = await activeStore.findDriverById(auth.payload.sub);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1038,21 +945,12 @@ function createApp({ db, config, sendOtp = null }) {
           }
         }
 
-        const nextStatus = body.available ? "available" : "offline";
         const now = Date.now();
-
-        if (body.available) {
-          db.prepare(
-            "UPDATE drivers SET availability_status = ?, updated_at = ? WHERE id = ?"
-          ).run(nextStatus, now, driver.id);
-        } else {
-          // Going offline stops publishing active location visibility immediately
-          db.prepare(
-            "UPDATE drivers SET availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
-          ).run(now, driver.id);
-        }
-
-        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        const updated = await activeStore.updateDriverAvailability({
+          driverId: driver.id,
+          available: body.available,
+          now,
+        });
         sendJson(res, 200, {
           ok: true,
           driver: toDriverSelfDto(updated),
@@ -1076,7 +974,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(auth.payload.sub);
+        const driver = await activeStore.findDriverById(auth.payload.sub);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1095,16 +993,13 @@ function createApp({ db, config, sendOtp = null }) {
         }
 
         const now = Date.now();
-        db.prepare(`
-          UPDATE drivers
-          SET latest_latitude = ?, latest_longitude = ?, latest_accuracy = ?, latest_location_at = ?, updated_at = ?
-          WHERE id = ?
-        `).run(check.latitude, check.longitude, check.accuracy, now, now, driver.id);
-
-        db.prepare(`
-          INSERT INTO driver_locations (driver_id, latitude, longitude, accuracy, recorded_at)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(driver.id, check.latitude, check.longitude, check.accuracy, now);
+        await activeStore.recordDriverLocation({
+          driverId: driver.id,
+          latitude: check.latitude,
+          longitude: check.longitude,
+          accuracy: check.accuracy,
+          now,
+        });
 
         sendJson(res, 200, {
           ok: true,
@@ -1150,21 +1045,7 @@ function createApp({ db, config, sendOtp = null }) {
         const now = Date.now();
         const freshCutoff = now - maxAgeMs;
 
-        const candidates = db
-          .prepare(`
-            SELECT id, first_name, name, service_name, vehicle_type, reg_no, model, colour,
-                   area, rating, phone, photo_url, availability_status,
-                   latest_latitude, latest_longitude, latest_accuracy, latest_location_at
-            FROM drivers
-            WHERE approval_status = 'approved'
-              AND blocked = 0
-              AND availability_status IN ('available', 'coming')
-              AND latest_latitude IS NOT NULL
-              AND latest_longitude IS NOT NULL
-              AND latest_location_at IS NOT NULL
-              AND latest_location_at >= ?
-          `)
-          .all(freshCutoff);
+        const candidates = await activeStore.findFreshEligibleDrivers(freshCutoff);
 
         const nearby = [];
         for (const row of candidates) {
@@ -1203,7 +1084,7 @@ function createApp({ db, config, sendOtp = null }) {
           sendJson(res, 400, { error: "driverId is required." });
           return;
         }
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(body.driverId);
+        const driver = await activeStore.findDriverById(body.driverId);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1231,10 +1112,13 @@ function createApp({ db, config, sendOtp = null }) {
 
         const requestId = `req_${crypto.randomUUID().slice(0, 8)}`;
         const now = Date.now();
-        db.prepare(`
-          INSERT INTO driver_requests (id, driver_id, customer_latitude, customer_longitude, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, 'pending', ?, ?)
-        `).run(requestId, driver.id, custLat, custLng, now, now);
+        await activeStore.createDriverRequest({
+          id: requestId,
+          driverId: driver.id,
+          customerLatitude: custLat,
+          customerLongitude: custLng,
+          now,
+        });
 
         sendJson(res, 201, {
           request: {
@@ -1260,7 +1144,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const [, requestId, action] = reqActionMatch;
-        const reqRow = db.prepare("SELECT * FROM driver_requests WHERE id = ?").get(requestId);
+        const reqRow = await activeStore.findDriverRequestById(requestId);
         if (!reqRow) {
           sendJson(res, 404, { error: "Driver request not found." });
           return;
@@ -1269,31 +1153,20 @@ function createApp({ db, config, sendOtp = null }) {
           sendJson(res, 403, { error: "Cannot modify another driver's request." });
           return;
         }
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(auth.payload.sub);
+        const driver = await activeStore.findDriverById(auth.payload.sub);
         if (!driver || driver.approval_status !== "approved" || driver.blocked) {
           sendJson(res, 403, { error: "Driver account is not eligible." });
           return;
         }
 
         const now = Date.now();
-        if (action === "accept") {
-          db.prepare(
-            "UPDATE driver_requests SET status = 'COMING_TO_CUSTOMER', updated_at = ? WHERE id = ?"
-          ).run(now, requestId);
-          db.prepare(
-            "UPDATE drivers SET availability_status = 'coming', updated_at = ? WHERE id = ?"
-          ).run(now, driver.id);
-        } else {
-          db.prepare(
-            "UPDATE driver_requests SET status = 'completed', updated_at = ? WHERE id = ?"
-          ).run(now, requestId);
-          db.prepare(
-            "UPDATE drivers SET availability_status = 'available', updated_at = ? WHERE id = ?"
-          ).run(now, driver.id);
-        }
-
-        const updatedReq = db.prepare("SELECT * FROM driver_requests WHERE id = ?").get(requestId);
-        const updatedDriver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driver.id);
+        const { request: updatedReq, driver: updatedDriver } =
+          await activeStore.updateDriverRequestStatus({
+            requestId,
+            driverId: driver.id,
+            action,
+            now,
+          });
         sendJson(res, 200, {
           ok: true,
           request: {
@@ -1312,7 +1185,7 @@ function createApp({ db, config, sendOtp = null }) {
       if (method === "POST" && pathname === "/api/drivers/register") {
         const now = Date.now();
         const clientIp = getClientIp(req);
-        if (isIpRateLimited(clientIp, now)) {
+        if (await isIpRateLimited(clientIp, now)) {
           sendJson(res, 429, {
             error: "Too many registration attempts. Please wait a minute and try again.",
           });
@@ -1417,7 +1290,7 @@ function createApp({ db, config, sendOtp = null }) {
         const normNic = normalizeIdOrNic(nicRaw);
         const normPhone = normalizePhoneDigits(phoneRaw);
         const normReg = normalizeVehicleReg(vehicleRegRaw);
-        const existingDrivers = db.prepare("SELECT nic, phone, reg_no FROM drivers").all();
+        const existingDrivers = await activeStore.getAllDriverIdentityFields();
 
         for (const existing of existingDrivers) {
           if (existing.nic && normalizeIdOrNic(existing.nic) === normNic) {
@@ -1450,49 +1323,30 @@ function createApp({ db, config, sendOtp = null }) {
         const placeholderHash = hashPassword(crypto.randomBytes(24).toString("hex"));
 
         const driverId = `drv_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
-        const appId = generateNextAppId(db);
+        const appId = await activeStore.generateNextAppId();
 
-        db.prepare(`
-          INSERT INTO drivers (
-            id, app_id, first_name, name, service_name, phone, whatsapp, nic, password_hash,
-            pin_hash, pin_updated_at,
-            vehicle_type, reg_no, model, colour, area, province, district, ds_division, town, rating, photo_url,
-            approval_status, availability_status, blocked, block_reason, blocked_date,
-            payment_status, due_date, latest_latitude, latest_longitude, latest_accuracy,
-            latest_location_at, created_at, updated_at
-          ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            NULL, NULL,
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.8, ?,
-            'pending', 'offline', 0, '', '',
-            'paid', '25 December 2026', NULL, NULL, NULL,
-            NULL, ?, ?
-          )
-        `).run(
+        const created = await activeStore.createPendingDriver({
           driverId,
           appId,
           firstName,
           fullName,
           serviceName,
-          phoneRaw,
-          whatsappRaw,
-          normalizedNicStored,
-          placeholderHash,
-          vehicleTypeRaw,
-          normalizedRegStored,
+          phone: phoneRaw,
+          whatsapp: whatsappRaw,
+          nic: normalizedNicStored,
+          passwordHash: placeholderHash,
+          vehicleType: vehicleTypeRaw,
+          regNo: normalizedRegStored,
           vehicleModel,
           vehicleColour,
           areaDisplay,
-          loc.province,
-          loc.district,
-          loc.dsDivision,
-          loc.town,
+          province: loc.province,
+          district: loc.district,
+          dsDivision: loc.dsDivision,
+          town: loc.town,
           photoUrl,
           now,
-          now
-        );
-
-        const created = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+        });
         sendJson(res, 201, {
           ok: true,
           applicationId: created.app_id,
@@ -1512,7 +1366,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const now = Date.now();
-        const rows = db.prepare("SELECT * FROM drivers ORDER BY created_at DESC").all();
+        const rows = await activeStore.listAllDriversNewestFirst();
         sendJson(res, 200, {
           drivers: rows.map((r) => toAdminDriverDto(r, now, maxAgeMs)),
         });
@@ -1529,7 +1383,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const [, driverId, action] = adminDriverAction;
-        const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+        const driver = await activeStore.findDriverById(driverId);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1538,15 +1392,12 @@ function createApp({ db, config, sendOtp = null }) {
         const body = await readJsonBody(req);
         const now = Date.now();
         let resetChallenge = null;
+        let updated = driver;
 
         if (action === "approve") {
-          db.prepare(
-            "UPDATE drivers SET approval_status = 'approved', availability_status = 'offline', updated_at = ? WHERE id = ?"
-          ).run(now, driverId);
+          updated = await activeStore.approveDriver(driverId, now);
         } else if (action === "reject") {
-          db.prepare(
-            "UPDATE drivers SET approval_status = 'rejected', availability_status = 'offline', latest_location_at = NULL, updated_at = ? WHERE id = ?"
-          ).run(now, driverId);
+          updated = await activeStore.rejectDriver(driverId, now);
         } else if (action === "block") {
           const reason =
             typeof body.reason === "string" && body.reason.trim()
@@ -1563,27 +1414,9 @@ function createApp({ db, config, sendOtp = null }) {
                   year: "numeric",
                 });
 
-          db.prepare(`
-            UPDATE drivers
-            SET blocked = 1,
-                block_reason = ?,
-                blocked_date = ?,
-                availability_status = 'offline',
-                latest_location_at = NULL,
-                updated_at = ?
-            WHERE id = ?
-          `).run(reason, blockedDate, now, driverId);
+          updated = await activeStore.blockDriver({ driverId, reason, blockedDate, now });
         } else if (action === "unblock") {
-          // Critical rule: Unblocked != Automatically Available; always remains OFFLINE
-          db.prepare(`
-            UPDATE drivers
-            SET blocked = 0,
-                block_reason = '',
-                blocked_date = '',
-                availability_status = 'offline',
-                updated_at = ?
-            WHERE id = ?
-          `).run(now, driverId);
+          updated = await activeStore.unblockDriver(driverId, now);
         } else if (action === "payment") {
           const status = body.paymentStatus;
           if (!["paid", "due", "overdue"].includes(status)) {
@@ -1596,29 +1429,35 @@ function createApp({ db, config, sendOtp = null }) {
               : status === "paid"
                 ? "25 December 2026"
                 : driver.due_date;
-          db.prepare(
-            "UPDATE drivers SET payment_status = ?, due_date = ?, updated_at = ? WHERE id = ?"
-          ).run(status, dueDate, now, driverId);
+          updated = await activeStore.updateDriverPayment({
+            driverId,
+            paymentStatus: status,
+            dueDate,
+            now,
+          });
         } else if (action === "reset-pin") {
-          // Invalidate driver's existing PIN; Admin never sets or views the driver's new PIN
-          db.prepare(
-            "UPDATE drivers SET pin_hash = NULL, pin_updated_at = NULL, updated_at = ? WHERE id = ?"
-          ).run(now, driverId);
-          db.prepare(
-            "UPDATE driver_pin_challenges SET used_at = ? WHERE driver_id = ? AND used_at IS NULL"
-          ).run(now, driverId);
-
-          if (driver.approval_status === "approved" && !driver.blocked) {
-            const created = createStoredPinChallenge(driver.id, "admin_reset", now);
+          const issueResetChallenge = driver.approval_status === "approved" && !driver.blocked;
+          let challengePayload = null;
+          if (issueResetChallenge) {
+            const code = String(crypto.randomInt(100000, 1000000));
+            const challengeId = `pch_${crypto.randomUUID().slice(0, 10)}`;
+            const codeHash = hashPassword(code);
+            const expiresAt = now + pinChallengeTtlMs;
+            challengePayload = { challengeId, codeHash, expiresAt };
             resetChallenge = {
-              verificationCode: created.code,
+              verificationCode: code,
               maskedPhone: maskPhoneNumber(driver.phone),
               expiresInSeconds: Math.round(pinChallengeTtlMs / 1000),
             };
           }
+          updated = await activeStore.resetDriverPinByAdmin({
+            driverId,
+            issueResetChallenge,
+            challenge: challengePayload,
+            now,
+          });
         }
 
-        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
         sendJson(res, 200, {
           ok: true,
           driver: toAdminDriverDto(updated, now, maxAgeMs),
@@ -1627,24 +1466,8 @@ function createApp({ db, config, sendOtp = null }) {
         return;
       }
 
-      function permanentlyDeleteDriverRecord(driverId, expectedApprovalStatus) {
-        db.exec("BEGIN IMMEDIATE");
-        try {
-          db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(driverId);
-          db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(driverId);
-          db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(driverId);
-          db.prepare(
-            "DELETE FROM drivers WHERE id = ? AND approval_status = ?"
-          ).run(driverId, expectedApprovalStatus);
-          db.exec("COMMIT");
-        } catch (delErr) {
-          try {
-            db.exec("ROLLBACK");
-          } catch {
-            // ignore rollback error
-          }
-          throw delErr;
-        }
+      async function permanentlyDeleteDriverRecord(driverId, expectedApprovalStatus) {
+        return activeStore.permanentlyDeleteDriver(driverId, expectedApprovalStatus);
       }
 
       const adminPermDeleteMatch = pathname.match(
@@ -1657,9 +1480,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const driverId = decodeURIComponent(adminPermDeleteMatch[1]);
-        const driver = db
-          .prepare("SELECT id, app_id, approval_status FROM drivers WHERE id = ?")
-          .get(driverId);
+        const driver = await activeStore.findDriverById(driverId);
         if (!driver) {
           sendJson(res, 404, { error: "Driver application not found." });
           return;
@@ -1671,7 +1492,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        permanentlyDeleteDriverRecord(driverId, "rejected");
+        await permanentlyDeleteDriverRecord(driverId, "rejected");
 
         sendJson(res, 200, {
           ok: true,
@@ -1692,9 +1513,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const driverId = decodeURIComponent(adminApprovedPermDeleteMatch[1]);
-        const driver = db
-          .prepare("SELECT id, app_id, approval_status FROM drivers WHERE id = ?")
-          .get(driverId);
+        const driver = await activeStore.findDriverById(driverId);
         if (!driver) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
@@ -1706,7 +1525,7 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
 
-        permanentlyDeleteDriverRecord(driverId, "approved");
+        await permanentlyDeleteDriverRecord(driverId, "approved");
 
         sendJson(res, 200, {
           ok: true,
@@ -1725,8 +1544,8 @@ function createApp({ db, config, sendOtp = null }) {
           return;
         }
         const driverId = decodeURIComponent(adminLocationMatch[1]);
-        const driver = db.prepare("SELECT id FROM drivers WHERE id = ?").get(driverId);
-        if (!driver) {
+        const exists = await activeStore.driverExists(driverId);
+        if (!exists) {
           sendJson(res, 404, { error: "Driver not found." });
           return;
         }
@@ -1755,23 +1574,17 @@ function createApp({ db, config, sendOtp = null }) {
         const loc = locCheck.normalized;
 
         const now = Date.now();
-        db.prepare(
-          `UPDATE drivers
-             SET province = ?, district = ?, ds_division = ?, town = ?, updated_at = ?
-           WHERE id = ?`
-        ).run(
-          loc.province,
-          loc.district,
-          loc.dsDivision,
-          loc.town,
+        const updated = await activeStore.updateDriverStructuredLocation({
+          driverId,
+          province: loc.province,
+          district: loc.district,
+          dsDivision: loc.dsDivision,
+          town: loc.town,
           now,
-          driverId
-        );
-
-        const updated = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+        });
         sendJson(res, 200, {
           ok: true,
-          driver: toAdminDriverDto(updated, now, config.gpsMaxAgeMs),
+          driver: toAdminDriverDto(updated, now, maxAgeMs),
         });
         return;
       }
