@@ -788,4 +788,102 @@ describe("AtoZ TukGo Phase 1 PostgreSQL Preparation Unit & Contract Tests", () =
 
     memDb.close();
   });
+
+  it("8. Pool SSL & lifecycle fix prevents ECONNRESET on Render/remote PostgreSQL URLs", async () => {
+    const ConnectionParameters = require("pg/lib/connection-parameters");
+
+    // A. Render external URL without PG_SSL automatically enables SSL no-verify and matches working Pool defaults (no premature timeout)
+    const renderOpts = buildPgPoolOptions({
+      DATABASE_URL: "postgres://u:p@dpg-abc123-a.oregon-postgres.render.com/atoz_tukgo_postgres",
+      PG_POOL_MAX: 1,
+      PG_SSL: "",
+    });
+    assert.deepEqual(renderOpts, {
+      connectionString: "postgres://u:p@dpg-abc123-a.oregon-postgres.render.com/atoz_tukgo_postgres",
+      max: 1,
+      ssl: { rejectUnauthorized: false },
+    });
+    assert.equal(renderOpts.connectionTimeoutMillis, undefined);
+    assert.equal(renderOpts.keepAlive, undefined);
+    assert.deepEqual(new ConnectionParameters(renderOpts).ssl, { rejectUnauthorized: false });
+
+    // B. ?sslmode=require is respected without pg-connection-string wiping rejectUnauthorized: false back to {}
+    const sslModeOpts = buildPgPoolOptions({
+      DATABASE_URL: "postgres://u:p@db.example.com/atoz_tukgo_postgres?sslmode=require",
+      PG_SSL: "",
+    });
+    assert.deepEqual(sslModeOpts.ssl, { rejectUnauthorized: false });
+    assert.deepEqual(new ConnectionParameters(sslModeOpts).ssl, { rejectUnauthorized: false });
+
+    // C. Explicit sslmode=disable or PG_SSL=disable disables SSL
+    assert.equal(
+      buildPgPoolOptions({ DATABASE_URL: "postgres://u:p@dpg-1.render.com/db?sslmode=disable", PG_SSL: "" }).ssl,
+      false
+    );
+    assert.equal(
+      buildPgPoolOptions({ DATABASE_URL: "postgres://u:p@dpg-1.render.com/db", PG_SSL: "disable" }).ssl,
+      false
+    );
+
+    // D. runCli uses max=1, attaches error listener, and retries once with no-verify if unknown remote host resets plaintext TCP (ECONNRESET)
+    const tmpSqlite = path.join(os.tmpdir(), `atoz-phase1-econnreset-${Date.now()}.sqlite`);
+    const tmpDb = openDatabase(tmpSqlite);
+    const snapshot = readSqliteSnapshot(tmpDb);
+    tmpDb.close();
+
+    const poolConfigs = [];
+    const poolEnded = [];
+    let errorListenerAttached = false;
+    const okClient = buildStatefulMockPgClient({
+      admins: snapshot.admins.map((a) => ({
+        ...toExpectedPgAdminRow(a),
+        created_at: String(a.created_at),
+        updated_at: String(a.updated_at),
+      })),
+    });
+
+    try {
+      const report = await runCli(
+        ["--sqlite", tmpSqlite, "--database-url", "postgres://u:p@custom-pg.example.internal/db", "--verify-only"],
+        {},
+        {
+          createPool(cfg) {
+            poolConfigs.push(cfg);
+            const idx = poolConfigs.length;
+            return {
+              on(evt) {
+                if (evt === "error") errorListenerAttached = true;
+              },
+              async connect() {
+                if (idx === 1) {
+                  const err = new Error("read ECONNRESET");
+                  err.code = "ECONNRESET";
+                  throw err;
+                }
+                return okClient;
+              },
+              async end() {
+                poolEnded.push(idx);
+              },
+            };
+          },
+        }
+      );
+
+      assert.equal(report.ok, true);
+      assert.equal(errorListenerAttached, true);
+      assert.equal(poolConfigs.length, 2);
+      assert.equal(poolConfigs[0].PG_POOL_MAX, 1);
+      assert.equal(poolConfigs[0].PG_SSL, "");
+      assert.equal(poolConfigs[1].PG_POOL_MAX, 1);
+      assert.equal(poolConfigs[1].PG_SSL, "no-verify");
+      assert.deepEqual(poolEnded, [1, 2]);
+    } finally {
+      try {
+        fs.unlinkSync(tmpSqlite);
+      } catch {
+        // ignore cleanup
+      }
+    }
+  });
 });

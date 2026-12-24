@@ -71,24 +71,140 @@ function formatAppId(seqNum) {
   return `ATG-${String(Number(seqNum)).padStart(6, "0")}`;
 }
 
+const MANAGED_PG_SSL_HOST_SUFFIXES = [
+  ".render.com",
+  ".supabase.co",
+  ".supabase.com",
+  ".neon.tech",
+  ".amazonaws.com",
+  ".azure.com",
+  ".aivencloud.com",
+  ".digitalocean.com",
+  ".timescale.com",
+  ".elephantsql.com",
+];
+
+function isLocalPgHost(hostname) {
+  const host = String(hostname || "").trim().toLowerCase();
+  return (
+    !host ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host.endsWith(".local")
+  );
+}
+
+function isManagedSslHost(hostname) {
+  const host = String(hostname || "").trim().toLowerCase();
+  return MANAGED_PG_SSL_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+function parsePgUrlMetadata(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return {
+      hostname: String(parsed.hostname || "").toLowerCase(),
+      sslmode: String(parsed.searchParams.get("sslmode") || "").trim().toLowerCase(),
+      sslParam: String(parsed.searchParams.get("ssl") || "").trim().toLowerCase(),
+      hasUrlSslParams:
+        parsed.searchParams.has("sslmode") ||
+        parsed.searchParams.has("ssl") ||
+        parsed.searchParams.has("uselibpqcompat"),
+    };
+  } catch {
+    return { hostname: "", sslmode: "", sslParam: "", hasUrlSslParams: false };
+  }
+}
+
+function stripUrlSslParams(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("ssl");
+    parsed.searchParams.delete("uselibpqcompat");
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+function resolvePgSslConfig(config, rawUrl, meta, env = process.env) {
+  const sslRaw = String(config.PG_SSL || "").trim().toLowerCase();
+  if (["0", "false", "no", "off", "disable"].includes(sslRaw)) {
+    return false;
+  }
+  if (sslRaw === "no-verify") {
+    return { rejectUnauthorized: false };
+  }
+  if (["1", "true", "yes", "require", "on", "verify-full", "verify-ca"].includes(sslRaw)) {
+    return { rejectUnauthorized: true };
+  }
+
+  // Respect URL ?sslmode= / ?ssl= when PG_SSL is not explicitly set
+  if (meta.sslmode === "disable" || meta.sslParam === "false" || meta.sslParam === "0") {
+    return false;
+  }
+  if (meta.sslmode === "verify-full" || meta.sslmode === "verify-ca") {
+    return { rejectUnauthorized: true };
+  }
+  if (
+    ["no-verify", "require", "prefer", "allow"].includes(meta.sslmode) ||
+    ["true", "1"].includes(meta.sslParam)
+  ) {
+    return { rejectUnauthorized: false };
+  }
+
+  // Respect PGSSLMODE environment variable if set
+  const pgSslMode = String((env && env.PGSSLMODE) || "").trim().toLowerCase();
+  if (pgSslMode === "disable") return false;
+  if (pgSslMode === "verify-full" || pgSslMode === "verify-ca") {
+    return { rejectUnauthorized: true };
+  }
+  if (["no-verify", "require", "prefer", "allow"].includes(pgSslMode)) {
+    return { rejectUnauthorized: false };
+  }
+
+  // Cloud-managed external hosts (e.g. Render *.render.com) reject plaintext TCP with ECONNRESET
+  if (!isLocalPgHost(meta.hostname) && isManagedSslHost(meta.hostname)) {
+    return { rejectUnauthorized: false };
+  }
+
+  return false;
+}
+
 function buildPgPoolOptions(config) {
   if (!config || !config.DATABASE_URL || !String(config.DATABASE_URL).trim()) {
     throw new Error("DATABASE_URL is required when ATOZ_DB_DRIVER=postgres.");
   }
 
-  const sslRaw = String(config.PG_SSL || "").trim().toLowerCase();
-  let ssl = false;
-  if (["1", "true", "yes", "require", "on"].includes(sslRaw)) {
-    ssl = { rejectUnauthorized: true };
-  } else if (sslRaw === "no-verify") {
-    ssl = { rejectUnauthorized: false };
-  }
+  const rawUrl = String(config.DATABASE_URL).trim();
+  const meta = parsePgUrlMetadata(rawUrl);
+  const ssl = resolvePgSslConfig(config, rawUrl, meta);
 
-  return {
-    connectionString: String(config.DATABASE_URL).trim(),
+  // pg-connection-string re-parses connectionString and overwrites config.ssl if ?sslmode= / ?ssl= remain.
+  // Strip conflicting URL SSL query parameters once we have resolved the exact SSL configuration.
+  const connectionString = meta.hasUrlSslParams ? stripUrlSslParams(rawUrl) : rawUrl;
+
+  const opts = {
+    connectionString,
     max: Number(config.PG_POOL_MAX || 20),
     ssl,
   };
+
+  // Preserve pg defaults unless explicitly requested (prevents premature 15s timeout on slow/cold cloud Postgres connects)
+  const connectTimeoutMs = Number(config.PG_CONNECT_TIMEOUT_MS || 0);
+  if (Number.isFinite(connectTimeoutMs) && connectTimeoutMs > 0) {
+    opts.connectionTimeoutMillis = connectTimeoutMs;
+  }
+  if (config.PG_KEEP_ALIVE === "1" || config.PG_KEEP_ALIVE === true) {
+    opts.keepAlive = true;
+  } else if (config.PG_KEEP_ALIVE === "0" || config.PG_KEEP_ALIVE === false) {
+    opts.keepAlive = false;
+  }
+
+  return opts;
 }
 
 function createPostgresPool(config, pgModule = null) {

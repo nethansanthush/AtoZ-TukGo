@@ -638,6 +638,69 @@ async function verifySqliteVsPostgres(client, snapshot, { includeLocations = tru
   };
 }
 
+function isRemotePgHost(rawUrl) {
+  try {
+    const h = String(new URL(rawUrl).hostname || "").trim().toLowerCase();
+    return Boolean(h && h !== "localhost" && h !== "127.0.0.1" && h !== "::1" && h !== "[::1]");
+  } catch {
+    return false;
+  }
+}
+
+function isSslOrResetError(err) {
+  const msg = String((err && err.message) || "").toLowerCase();
+  const code = String((err && err.code) || "").toUpperCase();
+  return (
+    code === "ECONNRESET" ||
+    msg.includes("econnreset") ||
+    msg.includes("connection terminated unexpectedly") ||
+    msg.includes("no pg_hba.conf entry") ||
+    msg.includes("ssl")
+  );
+}
+
+async function connectWithSafePool({ createPool, databaseUrl, pgSsl }) {
+  const initialOpts = {
+    DATABASE_URL: databaseUrl,
+    PG_POOL_MAX: 1,
+    PG_SSL: pgSsl,
+  };
+  let pool = createPool(initialOpts);
+  if (pool && typeof pool.on === "function") {
+    pool.on("error", () => {});
+  }
+
+  try {
+    const client = await pool.connect();
+    return { pool, client };
+  } catch (err) {
+    if (pool && typeof pool.end === "function") {
+      await pool.end().catch(() => {});
+    }
+    const resolvedSsl = buildPgPoolOptions(initialOpts).ssl;
+    if (!pgSsl && resolvedSsl === false && isRemotePgHost(databaseUrl) && isSslOrResetError(err)) {
+      const retryPool = createPool({
+        DATABASE_URL: databaseUrl,
+        PG_POOL_MAX: 1,
+        PG_SSL: "no-verify",
+      });
+      if (retryPool && typeof retryPool.on === "function") {
+        retryPool.on("error", () => {});
+      }
+      try {
+        const retryClient = await retryPool.connect();
+        return { pool: retryPool, client: retryClient };
+      } catch (retryErr) {
+        if (retryPool && typeof retryPool.end === "function") {
+          await retryPool.end().catch(() => {});
+        }
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
+}
+
 async function runCli(
   argv = process.argv.slice(2),
   env = process.env,
@@ -672,13 +735,11 @@ async function runCli(
     sqliteDb.close();
   }
 
-  const pool = createPool({
-    DATABASE_URL: opts.databaseUrl,
-    PG_POOL_MAX: 5,
-    PG_SSL: opts.pgSsl,
+  const { pool, client } = await connectWithSafePool({
+    createPool,
+    databaseUrl: opts.databaseUrl,
+    pgSsl: opts.pgSsl,
   });
-
-  const client = await pool.connect();
   try {
     let migration = null;
     if (!opts.verifyOnly) {
@@ -727,14 +788,18 @@ async function runCli(
     }
     return out;
   } catch (err) {
-    try {
-      await client.query("ROLLBACK");
-    } catch {
-      // ignore
+    if (!opts.verifyOnly) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // ignore
+      }
     }
     throw err;
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
     await pool.end();
   }
 }
