@@ -15,6 +15,8 @@
 
   const DRIVER_TOKEN_KEY = "atoz_driver_token";
   const GPS_MIN_SEND_INTERVAL_MS = 5000; // Throttle updates to max 1 per 5s
+  const GPS_HEARTBEAT_CHECK_MS = 5000; // Check foreground staleness every 5s
+  const GPS_HEARTBEAT_STALE_MS = 20000; // Refresh GPS if no update sent for ~20s
   const LOW_ACCURACY_THRESHOLD_M = 150;
 
   // Mobile Menu Drawer
@@ -51,7 +53,14 @@
 
   // Real GPS Watcher State
   let gpsWatchId = null;
+  let gpsHeartbeatTimer = null;
+  let gpsHeartbeatInFlight = false;
   let lastGpsSentAt = 0;
+  let gpsPermissionDenied = false;
+  let isForcingOfflineForPermission = false;
+  let geoPermissionStatus = null;
+  let wakeLockSentinel = null;
+  let wakeLockRequestInFlight = false;
   let gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
   let gpsWarnState = { type: "", acc: 0, customMsg: "" };
   let currentPinMode = "setup";
@@ -246,18 +255,150 @@
   }
 
   /* ------------------------------------------------------------------------
-     Real Browser GPS Watcher (watchPosition / clearWatch + Throttling)
+     Real Browser GPS Watcher + Screen Wake Lock + Foreground Heartbeat
      ------------------------------------------------------------------------ */
-  function stopGpsWatcher() {
+  function isDriverActivelySharing() {
+    return Boolean(
+      driverToken &&
+        activeDriver &&
+        !activeDriver.blocked &&
+        activeDriver.availabilityStatus !== "offline"
+    );
+  }
+
+  async function requestWakeLock() {
+    if (
+      !("wakeLock" in navigator) ||
+      !navigator.wakeLock ||
+      typeof navigator.wakeLock.request !== "function"
+    ) {
+      return;
+    }
+    if (document.visibilityState !== "visible" || !isDriverActivelySharing() || gpsPermissionDenied) {
+      return;
+    }
+    if ((wakeLockSentinel && !wakeLockSentinel.released) || wakeLockRequestInFlight) {
+      return;
+    }
+
+    wakeLockRequestInFlight = true;
+    try {
+      const sentinel = await navigator.wakeLock.request("screen");
+      if (!isDriverActivelySharing() || document.visibilityState !== "visible" || gpsPermissionDenied) {
+        if (sentinel && !sentinel.released && typeof sentinel.release === "function") {
+          await sentinel.release().catch(() => {});
+        }
+        return;
+      }
+      wakeLockSentinel = sentinel;
+      sentinel.addEventListener("release", () => {
+        if (wakeLockSentinel === sentinel) {
+          wakeLockSentinel = null;
+        }
+      });
+    } catch {
+      // Ignore unsupported/power-saver wake lock errors cleanly
+    } finally {
+      wakeLockRequestInFlight = false;
+    }
+  }
+
+  async function releaseWakeLock() {
+    const sentinel = wakeLockSentinel;
+    wakeLockSentinel = null;
+    if (sentinel && !sentinel.released && typeof sentinel.release === "function") {
+      await sentinel.release().catch(() => {});
+    }
+  }
+
+  function clearGpsWatchHandle() {
     if (gpsWatchId !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(gpsWatchId);
       gpsWatchId = null;
     }
+  }
+
+  function stopGpsHeartbeat() {
+    if (gpsHeartbeatTimer !== null) {
+      clearInterval(gpsHeartbeatTimer);
+      gpsHeartbeatTimer = null;
+    }
+    gpsHeartbeatInFlight = false;
+  }
+
+  function stopGpsWatcher() {
+    clearGpsWatchHandle();
+    stopGpsHeartbeat();
     lastGpsSentAt = 0;
+    releaseWakeLock();
+  }
+
+  async function checkGeoPermissionState() {
+    if (!navigator.permissions || typeof navigator.permissions.query !== "function") {
+      return "unknown";
+    }
+    try {
+      const status = await navigator.permissions.query({ name: "geolocation" });
+      if (geoPermissionStatus !== status) {
+        geoPermissionStatus = status;
+        status.onchange = () => {
+          if (status.state === "denied") {
+            gpsPermissionDenied = true;
+            if (isDriverActivelySharing()) {
+              handleLocationPermissionDenied();
+            }
+          } else if (status.state === "granted") {
+            gpsPermissionDenied = false;
+          }
+        };
+      }
+      gpsPermissionDenied = status.state === "denied";
+      return status.state;
+    } catch {
+      return "unknown";
+    }
+  }
+
+  async function handleLocationPermissionDenied() {
+    gpsPermissionDenied = true;
+    stopGpsWatcher();
+    gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
+    gpsWarnState = { type: "denied", acc: 0, customMsg: "" };
+
+    if (availabilityFeedback) {
+      availabilityFeedback.style.display = "block";
+      availabilityFeedback.dataset.i18nNotice = "permDeniedOffline";
+      availabilityFeedback.textContent = t("dash.gpsPermDeniedOffline");
+    }
+
+    if (isDriverActivelySharing() && !isForcingOfflineForPermission) {
+      isForcingOfflineForPermission = true;
+      try {
+        const data = await apiRequest("/api/drivers/availability", {
+          method: "POST",
+          body: JSON.stringify({ available: false }),
+        });
+        if (data && data.driver) {
+          activeDriver = data.driver;
+        }
+      } catch (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          showLoginGate(err.message);
+          return;
+        }
+        if (activeDriver) {
+          activeDriver.availabilityStatus = "offline";
+        }
+      } finally {
+        isForcingOfflineForPermission = false;
+      }
+    }
+
+    render();
   }
 
   async function publishGpsFix(position) {
-    if (!activeDriver || activeDriver.blocked || activeDriver.availabilityStatus === "offline") {
+    if (!isDriverActivelySharing() || gpsPermissionDenied) {
       return;
     }
     const { latitude, longitude, accuracy } = position.coords;
@@ -302,8 +443,10 @@
   function handleGpsError(error) {
     if (!error) return;
     if (error.code === 1) {
-      gpsWarnState = { type: "denied", acc: 0, customMsg: "" };
-    } else if (error.code === 2) {
+      handleLocationPermissionDenied();
+      return;
+    }
+    if (error.code === 2) {
       gpsWarnState = { type: "unavailable", acc: 0, customMsg: "" };
     } else if (error.code === 3) {
       gpsWarnState = { type: "timeout", acc: 0, customMsg: "" };
@@ -313,24 +456,92 @@
     render();
   }
 
-  function startGpsWatcher() {
-    if (!("geolocation" in navigator)) {
-      gpsWarnState = { type: "unsupported", acc: 0, customMsg: "" };
-      render();
+  function triggerForegroundGpsHeartbeat() {
+    if (
+      document.visibilityState !== "visible" ||
+      !isDriverActivelySharing() ||
+      gpsPermissionDenied ||
+      isForcingOfflineForPermission ||
+      gpsHeartbeatInFlight ||
+      !("geolocation" in navigator)
+    ) {
       return;
     }
-    if (gpsWatchId !== null) return;
+    if (lastGpsSentAt > 0 && Date.now() - lastGpsSentAt < GPS_HEARTBEAT_STALE_MS) {
+      return;
+    }
 
-    gpsState = { type: "waiting", lat: 0, lng: 0, acc: 0 };
-    gpsWarnState = { type: "", acc: 0, customMsg: "" };
-    render();
+    gpsHeartbeatInFlight = true;
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        gpsHeartbeatInFlight = false;
+        publishGpsFix(position);
+      },
+      (error) => {
+        gpsHeartbeatInFlight = false;
+        handleGpsError(error);
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 10000,
+        timeout: 15000,
+      }
+    );
+  }
 
+  function startGpsHeartbeat() {
+    stopGpsHeartbeat();
+    gpsHeartbeatTimer = setInterval(() => {
+      triggerForegroundGpsHeartbeat();
+    }, GPS_HEARTBEAT_CHECK_MS);
+  }
+
+  function attachGeolocationWatch() {
+    if (!("geolocation" in navigator) || gpsPermissionDenied || !isDriverActivelySharing()) {
+      return;
+    }
+    clearGpsWatchHandle();
     gpsWatchId = navigator.geolocation.watchPosition(publishGpsFix, handleGpsError, {
       enableHighAccuracy: true,
       maximumAge: 10000,
       timeout: 15000,
     });
   }
+
+  async function startGpsWatcher({ preserveStatus = false } = {}) {
+    if (!("geolocation" in navigator)) {
+      gpsWarnState = { type: "unsupported", acc: 0, customMsg: "" };
+      render();
+      return;
+    }
+
+    const permState = await checkGeoPermissionState();
+    if (permState === "denied" || gpsPermissionDenied) {
+      await handleLocationPermissionDenied();
+      return;
+    }
+    if (!isDriverActivelySharing()) {
+      return;
+    }
+
+    if (!preserveStatus && gpsWatchId === null) {
+      gpsState = { type: "waiting", lat: 0, lng: 0, acc: 0 };
+      gpsWarnState = { type: "", acc: 0, customMsg: "" };
+      render();
+    }
+
+    attachGeolocationWatch();
+    startGpsHeartbeat();
+    requestWakeLock();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && isDriverActivelySharing()) {
+      startGpsWatcher({ preserveStatus: true }).then(() => {
+        triggerForegroundGpsHeartbeat();
+      });
+    }
+  });
 
   /* ------------------------------------------------------------------------
      Render UI from Server Driver State
@@ -815,16 +1026,28 @@
       if (!activeDriver || activeDriver.blocked) return;
       const goAvailable = activeDriver.availabilityStatus === "offline";
       mainBtn.disabled = true;
-      if (availabilityFeedback) availabilityFeedback.style.display = "none";
+      if (availabilityFeedback) {
+        availabilityFeedback.style.display = "none";
+        delete availabilityFeedback.dataset.i18nNotice;
+      }
 
       try {
+        if (goAvailable) {
+          const permState = await checkGeoPermissionState();
+          if (permState === "denied") {
+            await handleLocationPermissionDenied();
+            return;
+          }
+          gpsPermissionDenied = false;
+        }
+
         const data = await apiRequest("/api/drivers/availability", {
           method: "POST",
           body: JSON.stringify({ available: goAvailable }),
         });
         activeDriver = data.driver;
         if (goAvailable) {
-          startGpsWatcher();
+          await startGpsWatcher();
         } else {
           stopGpsWatcher();
           gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
@@ -859,6 +1082,13 @@
       }
       if (loginBtn) loginBtn.textContent = isLoggingIn ? t("dash.signingIn") : t("dash.loginBtn");
       if (savePinBtn) savePinBtn.textContent = isSavingPin ? t("dash.savingPinBtn") : t("dash.savePinBtn");
+      if (
+        availabilityFeedback &&
+        availabilityFeedback.style.display !== "none" &&
+        availabilityFeedback.dataset.i18nNotice === "permDeniedOffline"
+      ) {
+        availabilityFeedback.textContent = t("dash.gpsPermDeniedOffline");
+      }
       applyVerifyMethodUI(currentVerifyMethod);
       render();
     });

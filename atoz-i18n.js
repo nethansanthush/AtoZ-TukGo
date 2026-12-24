@@ -465,6 +465,8 @@
       "dash.gpsSendErr": "Could not send GPS location to server.",
       "dash.gpsPermDenied":
         "Location permission denied. Enable browser location permission to appear to nearby customers.",
+      "dash.gpsPermDeniedOffline":
+        "Location permission was denied. Your status is OFFLINE—allow browser location permission and tap Go Available again.",
       "dash.gpsUnavailable": "GPS signal unavailable on this device right now.",
       "dash.gpsTimeout": "GPS request timed out. Retrying when signal improves...",
       "dash.gpsReadErr": "Unable to read device GPS.",
@@ -1183,6 +1185,8 @@
       "dash.gpsSendErr": "සර්වරයට GPS ස්ථානය යැවීමට නොහැකි විය.",
       "dash.gpsPermDenied":
         "ස්ථාන අවසරය ප්‍රතික්ෂේප විය. අසල පාරිභෝගිකයින්ට දිස්වීමට බ්‍රව්සර් ස්ථාන අවසරය සක්‍රීය කරන්න.",
+      "dash.gpsPermDeniedOffline":
+        "ස්ථාන අවසරය ප්‍රතික්ෂේප වූ බැවින් ඔබ OFFLINE තත්ත්වයට මාරු කර ඇත. බ්‍රව්සර් ස්ථාන අවසරය සක්‍රීය කර නැවත Go Available ඔබන්න.",
       "dash.gpsUnavailable": "මෙම උපාංගයේ GPS සංඥාව දැනට නොමැත.",
       "dash.gpsTimeout": "GPS ඉල්ලීමේ කාලය ඉකුත් විය. සංඥාව ලැබුණු විට නැවත උත්සාහ කෙරේ...",
       "dash.gpsReadErr": "උපාංග GPS කියවීමට නොහැක.",
