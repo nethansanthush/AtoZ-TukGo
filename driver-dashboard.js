@@ -206,6 +206,7 @@
   }
 
   function showLoginGate(message = "", notice = "") {
+    notifyAndroidBridgeStop();
     stopGpsWatcher();
     driverToken = null;
     activeDriver = null;
@@ -252,6 +253,58 @@
     const data = await apiRequest("/api/drivers/me");
     activeDriver = data.driver;
     return activeDriver;
+  }
+
+  /* ------------------------------------------------------------------------
+     Optional Native Android Wrapper Bridge Hook (Phase B / Step 1)
+     ------------------------------------------------------------------------ */
+  function getAndroidDriverBridge() {
+    try {
+      const bridge = window && window.AtoZAndroidDriver;
+      return bridge && typeof bridge === "object" ? bridge : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isNativeAndroidLocationOwned() {
+    const bridge = getAndroidDriverBridge();
+    return Boolean(
+      bridge &&
+        typeof bridge.startTracking === "function" &&
+        typeof bridge.stopTracking === "function"
+    );
+  }
+
+  function getApiBaseUrl() {
+    try {
+      return window.location && window.location.origin ? window.location.origin : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function notifyAndroidBridgeStart() {
+    try {
+      const bridge = getAndroidDriverBridge();
+      if (!bridge || typeof bridge.startTracking !== "function") return;
+      if (!driverToken || !isDriverActivelySharing()) return;
+      const apiBaseUrl = getApiBaseUrl();
+      if (!apiBaseUrl) return;
+      bridge.startTracking(driverToken, apiBaseUrl);
+    } catch {
+      // Bridge failure must never expose tokens or disrupt web dashboard/GPS
+    }
+  }
+
+  function notifyAndroidBridgeStop() {
+    try {
+      const bridge = getAndroidDriverBridge();
+      if (!bridge || typeof bridge.stopTracking !== "function") return;
+      bridge.stopTracking();
+    } catch {
+      // Bridge failure must never disrupt web dashboard/GPS
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -361,6 +414,7 @@
 
   async function handleLocationPermissionDenied() {
     gpsPermissionDenied = true;
+    notifyAndroidBridgeStop();
     stopGpsWatcher();
     gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
     gpsWarnState = { type: "denied", acc: 0, customMsg: "" };
@@ -509,6 +563,9 @@
   }
 
   async function startGpsWatcher({ preserveStatus = false } = {}) {
+    if (isNativeAndroidLocationOwned()) {
+      return;
+    }
     if (!("geolocation" in navigator)) {
       gpsWarnState = { type: "unsupported", acc: 0, customMsg: "" };
       render();
@@ -536,10 +593,29 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && isDriverActivelySharing()) {
-      startGpsWatcher({ preserveStatus: true }).then(() => {
-        triggerForegroundGpsHeartbeat();
-      });
+    if (document.visibilityState === "visible") {
+      if (isNativeAndroidLocationOwned()) {
+        if (driverToken) {
+          refreshDriverProfile()
+            .then(() => {
+              if (!isDriverActivelySharing()) {
+                notifyAndroidBridgeStop();
+              }
+              render();
+            })
+            .catch((err) => {
+              if (err && (err.status === 401 || err.status === 403)) {
+                showLoginGate(err.message);
+              }
+            });
+        }
+        return;
+      }
+      if (isDriverActivelySharing()) {
+        startGpsWatcher({ preserveStatus: true }).then(() => {
+          triggerForegroundGpsHeartbeat();
+        });
+      }
     }
   });
 
@@ -1008,6 +1084,7 @@
 
   if (logoutBtn) {
     logoutBtn.addEventListener("click", () => {
+      notifyAndroidBridgeStop();
       if (driverToken && activeDriver && activeDriver.availabilityStatus !== "offline") {
         apiRequest("/api/drivers/availability", {
           method: "POST",
@@ -1032,7 +1109,7 @@
       }
 
       try {
-        if (goAvailable) {
+        if (goAvailable && !isNativeAndroidLocationOwned()) {
           const permState = await checkGeoPermissionState();
           if (permState === "denied") {
             await handleLocationPermissionDenied();
@@ -1047,8 +1124,21 @@
         });
         activeDriver = data.driver;
         if (goAvailable) {
-          await startGpsWatcher();
+          if (isNativeAndroidLocationOwned()) {
+            gpsWarnState = { type: "", acc: 0, customMsg: "" };
+            gpsState =
+              activeDriver.latestLatitude != null
+                ? { type: "live", lat: activeDriver.latestLatitude, lng: activeDriver.latestLongitude, acc: Math.round(activeDriver.latestAccuracy || 0) }
+                : { type: "waiting", lat: 0, lng: 0, acc: 0 };
+            notifyAndroidBridgeStart();
+          } else {
+            await startGpsWatcher();
+            if (isDriverActivelySharing()) {
+              notifyAndroidBridgeStart();
+            }
+          }
         } else {
+          notifyAndroidBridgeStop();
           stopGpsWatcher();
           gpsState = { type: "", lat: 0, lng: 0, acc: 0 };
           gpsWarnState = { type: "", acc: 0, customMsg: "" };
@@ -1101,8 +1191,23 @@
     refreshDriverProfile()
       .then(() => {
         showDashboardShell();
-        if (!activeDriver.blocked && activeDriver.availabilityStatus !== "offline") {
-          startGpsWatcher();
+        if (isDriverActivelySharing()) {
+          if (isNativeAndroidLocationOwned()) {
+            gpsWarnState = { type: "", acc: 0, customMsg: "" };
+            gpsState =
+              activeDriver.latestLatitude != null
+                ? { type: "live", lat: activeDriver.latestLatitude, lng: activeDriver.latestLongitude, acc: Math.round(activeDriver.latestAccuracy || 0) }
+                : { type: "waiting", lat: 0, lng: 0, acc: 0 };
+            notifyAndroidBridgeStart();
+          } else {
+            startGpsWatcher().then(() => {
+              if (isDriverActivelySharing()) {
+                notifyAndroidBridgeStart();
+              }
+            });
+          }
+        } else {
+          notifyAndroidBridgeStop();
         }
         render();
       })
