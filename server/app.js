@@ -30,6 +30,7 @@ const MIME_TYPES = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".apk": "application/vnd.android.package-archive",
 };
 
 const BLOCKED_STATIC_PREFIXES = ["/server/", "/data/", "/tests/", "/docs/", "/.git/"];
@@ -221,7 +222,12 @@ function toCustomerNearbyDto(row, distanceMeters, nowMs) {
 }
 
 function serveStaticFile(req, res, pathname, rootDir) {
-  let targetPath = pathname === "/" ? "/index.html" : pathname;
+  let targetPath =
+    pathname === "/"
+      ? "/index.html"
+      : pathname === "/install" || pathname === "/install/"
+        ? "/install.html"
+        : pathname;
   try {
     targetPath = decodeURIComponent(targetPath);
   } catch {
@@ -251,8 +257,16 @@ function serveStaticFile(req, res, pathname, rootDir) {
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
-    res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
-    res.end(data);
+    const headers = {
+      "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "Content-Length": String(data.length),
+    };
+    if (ext === ".apk") {
+      headers["Content-Disposition"] = 'attachment; filename="atoz-tukgo-driver.apk"';
+      headers["X-Content-Type-Options"] = "nosniff";
+    }
+    res.writeHead(200, headers);
+    res.end(req.method.toUpperCase() === "HEAD" ? undefined : data);
   });
 }
 
