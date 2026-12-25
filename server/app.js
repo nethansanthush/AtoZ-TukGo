@@ -30,6 +30,7 @@ const MIME_TYPES = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".apk": "application/vnd.android.package-archive",
 };
 
@@ -264,6 +265,8 @@ function serveStaticFile(req, res, pathname, rootDir) {
     if (ext === ".apk") {
       headers["Content-Disposition"] = 'attachment; filename="atoz-tukgo-driver.apk"';
       headers["X-Content-Type-Options"] = "nosniff";
+    } else if (ext === ".webmanifest" || targetPath === "/service-worker.js") {
+      headers["Cache-Control"] = "no-cache";
     }
     res.writeHead(200, headers);
     res.end(req.method.toUpperCase() === "HEAD" ? undefined : data);

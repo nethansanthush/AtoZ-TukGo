@@ -15,6 +15,14 @@
   <meta name="twitter:title" content="AtoZ TukGo Driver App" />
   <meta name="twitter:description" content="Download and install the official AtoZ TukGo Driver App." />
   <meta name="twitter:image" content="https://atoztukgo.com/assets/atoz-logo.jpg" />
+  <meta name="theme-color" content="#0D9448" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AtoZ TukGo" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -79,48 +87,99 @@
           />
           <span class="eyebrow" style="margin-bottom:0;">Official Android Driver App</span>
           <h1 id="installAppHeading" class="section-title" style="font-size:1.75rem;margin:0;">
-            AtoZ TukGo Driver App
+            AtoZ TukGo Driver App &amp; Web App
           </h1>
           <p style="margin:0;color:var(--slate-600);font-size:0.975rem;line-height:1.55;max-width:480px;">
-            This is the official Android Driver App for AtoZ TukGo drivers. It keeps your live GPS sharing active while you drive and when your phone screen is locked — no Google Play Store account required.
+            Choose how you want to install AtoZ TukGo on your Android phone: install the <strong>AtoZ TukGo Web App (PWA)</strong> to your Home Screen, or download the <strong>Driver APK</strong> for approved drivers using background GPS.
           </p>
-          <div class="app-id-box tabular" style="margin-top:2px;">
-            Android 8.0+ &bull; Direct HTTPS APK &bull; ~4.2 MB
+        </div>
+
+        <!-- Option A: PWA Web App Install -->
+        <div style="padding:18px;border-radius:var(--radius-md);border:1px solid var(--green-border);background:var(--green-soft);margin-bottom:20px;">
+          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--green-darker);margin-bottom:4px;">
+            Option 1 &bull; Website App (PWA)
+          </div>
+          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);">
+            Install AtoZ TukGo App
+          </h2>
+          <p style="margin:0 0 14px;color:var(--slate-700);font-size:0.925rem;line-height:1.5;">
+            Adds AtoZ TukGo to your Android Home Screen as a standalone app (opens without browser bars; does <strong>not</strong> download an APK file).
+          </p>
+          <button
+            type="button"
+            id="installPwaBtn"
+            class="btn btn-primary btn-lg btn-block"
+            style="font-size:1.0625rem;min-height:54px;"
+          >
+            Install App
+          </button>
+          <div
+            id="pwaInstallStatus"
+            role="status"
+            aria-live="polite"
+            style="display:none;margin-top:12px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;line-height:1.45;"
+          ></div>
+          <div
+            id="pwaInstallHelp"
+            style="display:none;margin-top:12px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--white);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);line-height:1.5;"
+          >
+            <strong>Add to Home screen in Chrome:</strong>
+            <ol style="margin:6px 0 0;padding-left:18px;">
+              <li>Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</li>
+              <li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
+              <li>Confirm <strong>Install</strong> / <strong>Add</strong> to place AtoZ TukGo on your Home Screen.</li>
+            </ol>
           </div>
         </div>
 
-        <a
-          href="/downloads/atoz-tukgo-driver.apk"
-          download="atoz-tukgo-driver.apk"
-          id="downloadApkBtn"
-          class="btn btn-primary btn-lg btn-block"
-          style="font-size:1.0625rem;min-height:56px;"
-        >
-          ⬇️ Download &amp; Install APK
-        </a>
-
-        <div style="margin-top:26px;">
-          <h2 style="font-size:1.0625rem;font-weight:700;margin:0 0 12px;color:var(--black);">
-            How to install on Android
+        <!-- Option B: Native Android Driver APK -->
+        <div style="padding:18px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--white);">
+          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--slate-500);margin-bottom:4px;">
+            Option 2 &bull; Native Android Driver GPS Application
+          </div>
+          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);">
+            AtoZ TukGo Driver App (APK)
           </h2>
-          <ol class="timeline-list" style="margin:0;padding:0;list-style:none;">
-            <li class="timeline-item is-current" style="align-items:flex-start;font-weight:500;">
-              <span style="flex-shrink:0;font-weight:700;">1.</span>
-              <span style="min-width:0;"><strong>Download APK</strong> — Tap <strong>Download &amp; Install APK</strong> above.</span>
-            </li>
-            <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
-              <span style="flex-shrink:0;font-weight:700;color:var(--black);">2.</span>
-              <span style="min-width:0;word-break:break-word;"><strong>Open the downloaded APK</strong> — Tap the download notification or open <code>atoz-tukgo-driver.apk</code> from Downloads.</span>
-            </li>
-            <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
-              <span style="flex-shrink:0;font-weight:700;color:var(--black);">3.</span>
-              <span style="min-width:0;"><strong>Allow installation from this source</strong> — If Android asks, tap <strong>Settings</strong> and allow your browser to install apps.</span>
-            </li>
-            <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
-              <span style="flex-shrink:0;font-weight:700;color:var(--black);">4.</span>
-              <span style="min-width:0;"><strong>Install AtoZ TukGo Driver App</strong> — Tap <strong>Install</strong>, open the app, and sign in with your Driver ID / NIC and 6-digit PIN.</span>
-            </li>
-          </ol>
+          <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.925rem;line-height:1.5;">
+            For approved drivers: keeps live GPS location sharing active while driving and when your phone screen is locked — no Google Play Store account required.
+          </p>
+          <div class="app-id-box tabular" style="margin:0 0 14px;">
+            Android 8.0+ &bull; Direct HTTPS APK &bull; ~4.2 MB
+          </div>
+
+          <a
+            href="/downloads/atoz-tukgo-driver.apk"
+            download="atoz-tukgo-driver.apk"
+            id="downloadApkBtn"
+            class="btn btn-outline btn-lg btn-block"
+            style="font-size:1.0625rem;min-height:54px;"
+          >
+            ⬇️ Download Driver APK
+          </a>
+
+          <div style="margin-top:20px;">
+            <h3 style="font-size:1rem;font-weight:700;margin:0 0 12px;color:var(--black);">
+              How to install the Driver APK on Android
+            </h3>
+            <ol class="timeline-list" style="margin:0;padding:0;list-style:none;">
+              <li class="timeline-item is-current" style="align-items:flex-start;font-weight:500;">
+                <span style="flex-shrink:0;font-weight:700;">1.</span>
+                <span style="min-width:0;"><strong>Download APK</strong> — Tap <strong>Download Driver APK</strong> above.</span>
+              </li>
+              <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
+                <span style="flex-shrink:0;font-weight:700;color:var(--black);">2.</span>
+                <span style="min-width:0;word-break:break-word;"><strong>Open the downloaded APK</strong> — Tap the download notification or open <code>atoz-tukgo-driver.apk</code> from Downloads.</span>
+              </li>
+              <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
+                <span style="flex-shrink:0;font-weight:700;color:var(--black);">3.</span>
+                <span style="min-width:0;"><strong>Allow installation from this source</strong> — If Android asks, tap <strong>Settings</strong> and allow your browser to install apps.</span>
+              </li>
+              <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
+                <span style="flex-shrink:0;font-weight:700;color:var(--black);">4.</span>
+                <span style="min-width:0;"><strong>Install AtoZ TukGo Driver App</strong> — Tap <strong>Install</strong>, open the app, and sign in with your Driver ID / NIC and 6-digit PIN.</span>
+              </li>
+            </ol>
+          </div>
         </div>
 
         <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
@@ -141,6 +200,7 @@
   </footer>
 
   <script src="atoz-i18n.js"></script>
+  <script src="pwa.js"></script>
   <script>
     (() => {
       const mobileMenuBtn = document.getElementById("mobileMenuBtn");
