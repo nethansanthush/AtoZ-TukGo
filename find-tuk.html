@@ -168,9 +168,9 @@
           </div>
         </div>
 
-        <!-- Unified Location, Online/Offline Status & Vehicle Type Filters -->
+        <!-- Unified Location Primary Filter, Status Pills, Vehicle Type & Compact Search -->
         <div class="finder-filters-card" aria-label="Driver Search Filters">
-          <div class="finder-filter-controls-grid">
+          <div class="finder-filter-controls-grid finder-location-primary-grid">
             <div class="finder-filter-field">
               <label for="finderFilterProvince" data-i18n="admin.filterProvince">Province</label>
               <select id="finderFilterProvince" class="finder-select">
@@ -195,18 +195,14 @@
                 <option value="" data-i18n="admin.allTowns">All Towns</option>
               </select>
             </div>
-            <div class="finder-filter-field">
-              <label for="finderFilterStatus" data-i18n="find.statusLabel">Status</label>
-              <select id="finderFilterStatus" class="finder-select">
-                <option value="all" selected data-i18n="find.statusAll">All</option>
-                <option value="online" data-i18n="find.statusOnlineOpt">🟢 Online</option>
-                <option value="offline" data-i18n="find.statusOfflineOpt">⚪ Offline</option>
-              </select>
-            </div>
-            <div class="finder-filter-field finder-filter-actions">
-              <button type="button" id="finderClearFiltersBtn" class="btn btn-outline btn-sm finder-clear-btn" data-i18n="admin.clearFilters" disabled>
-                Clear Filters
-              </button>
+          </div>
+
+          <div class="finder-status-bar">
+            <span class="vehicle-filter-label" data-i18n="find.statusLabel">Status</span>
+            <div class="vehicle-filter-pills" id="finderStatusFilter" role="group" data-i18n-aria="find.statusAria" aria-label="Filter by Online or Offline status">
+              <button type="button" class="distance-pill status-filter-pill is-active" data-status-filter="all" data-i18n="find.statusAll">All</button>
+              <button type="button" class="distance-pill status-filter-pill" data-status-filter="online" data-i18n="find.statusOnlineOpt">🟢 Online</button>
+              <button type="button" class="distance-pill status-filter-pill" data-status-filter="offline" data-i18n="find.statusOfflineOpt">⚪ Offline</button>
             </div>
           </div>
 
@@ -220,6 +216,47 @@
               <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="van">🚐 <span data-i18n="vehicle.van">Van</span></button>
               <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="lorry">🚚 <span data-i18n="vehicle.lorry">Transport Lorry</span></button>
             </div>
+          </div>
+
+          <div class="finder-search-actions-row">
+            <button
+              type="button"
+              id="finderSearchToggleBtn"
+              class="btn btn-outline btn-sm finder-search-toggle-btn"
+              aria-expanded="false"
+              aria-controls="finderSearchBox"
+              data-i18n-aria="find.searchBtnAria"
+              aria-label="Search"
+            >
+              🔍 <span data-i18n="find.searchToggle">Search</span>
+            </button>
+            <button type="button" id="finderClearFiltersBtn" class="btn btn-outline btn-sm finder-clear-btn" data-i18n="admin.clearFilters" disabled>
+              Clear Filters
+            </button>
+          </div>
+
+          <div class="finder-search-box" id="finderSearchBox" role="search" hidden>
+            <input
+              type="search"
+              id="finderSearchInput"
+              class="finder-search-input"
+              data-i18n-placeholder="find.searchPh"
+              placeholder="Search by driver name, vehicle type, phone, town or area..."
+              data-i18n-aria="find.searchAria"
+              aria-label="Search drivers or vehicles"
+            />
+            <button
+              type="button"
+              id="finderSearchBtn"
+              class="finder-search-btn"
+              data-i18n-aria="find.searchBtnAria"
+              aria-label="Search"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -267,16 +304,23 @@
             </div>
           </div>
 
-          <!-- Drivers Panel (Online GPS + Registered Offline Drivers) -->
+          <!-- Drivers Panel (Online GPS + Registered Offline Vehicles) -->
           <div class="finder-drivers-list" id="finderDriversList">
             <div class="drivers-panel-header">
               <h2 style="margin:0;font-size:1.3125rem;font-weight:800;" data-i18n="map.nearbyDriversHeading">Nearby Drivers</h2>
               <span class="call-only-badge" data-i18n="map.phoneCallOnly">📞 Phone Call Only</span>
             </div>
-            <div id="finderOnlineCards" class="finder-cards-stack"></div>
+            <div id="finderEmptyContainer"></div>
+            <div id="finderOnlineSection" class="online-drivers-section" style="display:none;">
+              <div class="offline-drivers-header">
+                <span class="offline-drivers-heading online-drivers-heading" data-i18n="find.onlineVehiclesHeading">🟢 Online Vehicles</span>
+                <span class="offline-drivers-count online-drivers-count" id="finderOnlineCount">0</span>
+              </div>
+              <div id="finderOnlineCards" class="finder-cards-stack"></div>
+            </div>
             <div id="finderOfflineSection" class="offline-drivers-section" style="display:none;">
               <div class="offline-drivers-header">
-                <span class="offline-drivers-heading" data-i18n="find.offlineDriversHeading">⚪ Offline Drivers</span>
+                <span class="offline-drivers-heading" data-i18n="find.offlineVehiclesHeading">⚪ Offline Vehicles</span>
                 <span class="offline-drivers-count" id="finderOfflineCount">0</span>
               </div>
               <div id="finderOfflineCards" class="finder-cards-stack"></div>

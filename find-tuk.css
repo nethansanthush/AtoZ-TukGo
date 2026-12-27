@@ -391,11 +391,111 @@
   max-width: 100%;
 }
 
+.finder-search-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.finder-search-toggle-btn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.finder-search-toggle-btn.is-active {
+  background-color: var(--green-soft);
+  border-color: var(--green-primary);
+  color: var(--green-darker, #064E26);
+}
+
+.finder-search-box {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--white);
+  overflow: hidden;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.finder-search-box[hidden] {
+  display: none;
+}
+
+.finder-search-box:focus-within {
+  border-color: var(--green-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 72, 0.12);
+}
+
+.finder-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--black);
+  font-family: inherit;
+  font-size: 0.90625rem;
+  font-weight: 600;
+}
+
+.finder-search-input:focus {
+  outline: none;
+}
+
+.finder-search-btn {
+  flex-shrink: 0;
+  width: 42px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--green-dark);
+  background-color: var(--green-soft);
+  border-left: 1px solid var(--green-border);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.finder-search-btn:hover {
+  background-color: var(--green-primary);
+  color: var(--white);
+}
+
+.finder-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.status-filter-pill.is-active {
+  background-color: var(--black);
+  color: var(--white);
+}
+
 .finder-filter-controls-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   align-items: end;
+}
+
+.finder-location-primary-grid {
+  padding-top: 0;
+  border-top: none;
 }
 
 .finder-filter-field {
@@ -433,13 +533,9 @@
   cursor: not-allowed;
 }
 
-.finder-filter-actions {
-  justify-content: flex-end;
-}
-
 .finder-clear-btn {
   min-height: 40px;
-  width: 100%;
+  flex: 0 0 auto;
 }
 
 .vehicle-filter-bar {
@@ -480,6 +576,21 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.online-drivers-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.online-drivers-heading {
+  color: var(--green-darker, #064E26);
+}
+
+.online-drivers-count {
+  background-color: var(--green-soft);
+  color: var(--green-darker, #064E26);
 }
 
 .offline-drivers-section {

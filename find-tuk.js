@@ -40,23 +40,30 @@
   let activeMaxMeters = 5000;
   let activeStatusFilter = "all";
   let activeVehicleType = "all";
+  let searchQuery = "";
   let locationFilters = {
     province: "",
     district: "",
     dsDivision: "",
     town: "",
   };
+  let rawNearbyDrivers = [];
+  let rawOfflineDrivers = [];
   let nearbyDrivers = [];
   let offlineDrivers = [];
   let selectedDriverId = null;
   let pollTimer = null;
   let activeNearbyAbortController = null;
 
+  const searchToggleBtnEl = document.getElementById("finderSearchToggleBtn");
+  const searchBoxEl = document.getElementById("finderSearchBox");
+  const searchInputEl = document.getElementById("finderSearchInput");
+  const searchBtnEl = document.getElementById("finderSearchBtn");
   const filterProvinceEl = document.getElementById("finderFilterProvince");
   const filterDistrictEl = document.getElementById("finderFilterDistrict");
   const filterDsDivisionEl = document.getElementById("finderFilterDsDivision");
   const filterTownEl = document.getElementById("finderFilterTown");
-  const filterStatusEl = document.getElementById("finderFilterStatus");
+  const statusFilterButtons = document.querySelectorAll("#finderStatusFilter [data-status-filter]");
   const clearFiltersBtn = document.getElementById("finderClearFiltersBtn");
 
   function hasLocationFilter() {
@@ -72,12 +79,74 @@
     return (
       hasLocationFilter() ||
       activeStatusFilter !== "all" ||
-      activeVehicleType !== "all"
+      activeVehicleType !== "all" ||
+      Boolean(searchQuery.trim())
     );
   }
 
   function canFetchDrivers() {
-    return hasSearchCoordinates || hasLocationFilter() || activeStatusFilter === "offline";
+    return (
+      hasSearchCoordinates ||
+      hasLocationFilter() ||
+      activeStatusFilter === "offline" ||
+      activeStatusFilter === "all"
+    );
+  }
+
+  function matchesSearchFilter(driver) {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const digitsQuery = q.replace(/\D/g, "");
+    const phoneDigits = String(driver.phone || "").replace(/\D/g, "");
+    const fields = [
+      driver.serviceName,
+      driver.name,
+      driver.fullName,
+      driver.id,
+      driver.regNo,
+      driver.model,
+      driver.colour,
+      getVehicleCode(driver),
+      getVehicleLabel(driver),
+      formatVehicleDisplay(driver),
+      driver.phone,
+      driver.town,
+      driver.dsDivision,
+      driver.district,
+      driver.province,
+      driver.district ? tDistrict(driver.district) : "",
+      driver.province ? tProvince(driver.province) : "",
+      driver.area,
+      driver.registeredArea,
+    ];
+    if (
+      fields.some(
+        (val) => typeof val === "string" && val.trim().toLowerCase().includes(q)
+      )
+    ) {
+      return true;
+    }
+    return Boolean(digitsQuery && digitsQuery.length >= 2 && phoneDigits.includes(digitsQuery));
+  }
+
+  function applyClientSearchAndSync() {
+    nearbyDrivers = rawNearbyDrivers.filter(matchesSearchFilter);
+    offlineDrivers = rawOfflineDrivers.filter(matchesSearchFilter);
+    if (!nearbyDrivers.some((d) => d.id === selectedDriverId)) {
+      selectedDriverId = null;
+    }
+  }
+
+  function formatOfflineLocationDetails(driver) {
+    const parts = [
+      driver.town,
+      driver.dsDivision,
+      driver.district ? tDistrict(driver.district) : "",
+      driver.province ? tProvince(driver.province) : "",
+    ]
+      .map((val) => (typeof val === "string" ? val.trim() : ""))
+      .filter(Boolean);
+    return parts.length > 0 ? parts.join(", ") : driver.registeredArea || driver.area || "—";
   }
 
   function fillFilterSelect(selectEl, items, placeholderText, labelFn, selectedVal, enabled) {
@@ -649,6 +718,8 @@
     if (canFetchDrivers()) {
       await fetchAndRenderNearbyDrivers({ fitBounds: false });
     } else {
+      rawNearbyDrivers = [];
+      rawOfflineDrivers = [];
       nearbyDrivers = [];
       offlineDrivers = [];
       selectedDriverId = null;
@@ -785,6 +856,8 @@
      ------------------------------------------------------------------------ */
   async function fetchAndRenderNearbyDrivers({ fitBounds = false } = {}) {
     if (!canFetchDrivers()) {
+      rawNearbyDrivers = [];
+      rawOfflineDrivers = [];
       nearbyDrivers = [];
       offlineDrivers = [];
       selectedDriverId = null;
@@ -805,7 +878,12 @@
         params.set("lng", String(customerLng));
         params.set("radius", String(activeMaxMeters));
       }
-      params.set("status", activeStatusFilter || "all");
+      // Without GPS or Location, 'all' still loads registered eligible Offline drivers seamlessly
+      const effectiveApiStatus =
+        activeStatusFilter === "all" && !hasSearchCoordinates && !hasLocationFilter()
+          ? "offline"
+          : activeStatusFilter || "all";
+      params.set("status", effectiveApiStatus);
       if (activeVehicleType && activeVehicleType !== "all") {
         params.set("vehicleType", activeVehicleType);
       }
@@ -823,16 +901,14 @@
       lastFinderErrorMsg = "";
       const returnedDrivers = Array.isArray(data.drivers) ? data.drivers : [];
       if (Array.isArray(data.onlineDrivers) || Array.isArray(data.offlineDrivers)) {
-        nearbyDrivers = Array.isArray(data.onlineDrivers) ? data.onlineDrivers : [];
-        offlineDrivers = Array.isArray(data.offlineDrivers) ? data.offlineDrivers : [];
+        rawNearbyDrivers = Array.isArray(data.onlineDrivers) ? data.onlineDrivers : [];
+        rawOfflineDrivers = Array.isArray(data.offlineDrivers) ? data.offlineDrivers : [];
       } else {
-        nearbyDrivers = returnedDrivers.filter((d) => d.isOnline !== false);
-        offlineDrivers = returnedDrivers.filter((d) => d.isOnline === false);
+        rawNearbyDrivers = returnedDrivers.filter((d) => d.isOnline !== false);
+        rawOfflineDrivers = returnedDrivers.filter((d) => d.isOnline === false);
       }
 
-      if (!nearbyDrivers.some((d) => d.id === selectedDriverId)) {
-        selectedDriverId = null;
-      }
+      applyClientSearchAndSync();
 
       const nextIdsKey = nearbyDrivers.map((d) => d.id).join(",");
       const shouldFit = fitBounds || (prevIdsKey !== nextIdsKey && !hasOpenDriverPopup());
@@ -843,6 +919,8 @@
       }
     } catch (err) {
       if (err && err.name === "AbortError") return;
+      rawNearbyDrivers = [];
+      rawOfflineDrivers = [];
       nearbyDrivers = [];
       offlineDrivers = [];
       selectedDriverId = null;
@@ -857,12 +935,12 @@
 
   function getDriverLocationMetric(driver) {
     if (driver.isOnline === false) {
-      return `📍 ${t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })}`;
+      return `📍 ${t("find.registeredAreaValue", { area: formatOfflineLocationDetails(driver) })}`;
     }
     if (typeof driver.distanceMeters === "number" && Number.isFinite(driver.distanceMeters)) {
       return `📍 ${formatDistance(driver.distanceMeters)}`;
     }
-    return `📍 ${t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })}`;
+    return `📍 ${t("find.registeredAreaValue", { area: formatOfflineLocationDetails(driver) })}`;
   }
 
   function getDriverStatusLabel(driver) {
@@ -885,7 +963,7 @@
     const displayName = driver.serviceName || driver.name;
     const vehicleIcon = getVehicleIcon(driver);
     const vehicleTypeText = formatVehicleDisplay(driver);
-    const subArea = isOffline ? driver.registeredArea || driver.area || "—" : driver.area || "—";
+    const subArea = isOffline ? formatOfflineLocationDetails(driver) : driver.area || "—";
     const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
     const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
@@ -969,7 +1047,7 @@
     const displayName = driver.serviceName || driver.name;
     const vehicleIcon = getVehicleIcon(driver);
     const vehicleTypeText = formatVehicleDisplay(driver);
-    const subArea = isOffline ? driver.registeredArea || driver.area || "—" : driver.area || "—";
+    const subArea = isOffline ? formatOfflineLocationDetails(driver) : driver.area || "—";
     const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
     const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
@@ -1058,7 +1136,10 @@
   }
 
   function renderDriversListIncremental(listEl) {
+    const emptyContainer = document.getElementById("finderEmptyContainer");
+    const onlineSection = document.getElementById("finderOnlineSection");
     const onlineStack = document.getElementById("finderOnlineCards") || listEl;
+    const onlineCountEl = document.getElementById("finderOnlineCount");
     const offlineSection = document.getElementById("finderOfflineSection");
     const offlineStack = document.getElementById("finderOfflineCards");
     const offlineCountEl = document.getElementById("finderOfflineCount");
@@ -1069,16 +1150,19 @@
     if (totalCount === 0) {
       syncCardStack(onlineStack, [], "on");
       syncCardStack(offlineStack, [], "off");
+      if (onlineSection) onlineSection.style.display = "none";
       if (offlineSection) offlineSection.style.display = "none";
 
-      const emptyTitle = t("map.noDriversTitle");
+      const emptyTitle = t("find.noVehiclesFound");
       const emptyBody =
         lastFinderErrorMsg ||
-        (hasLocationFilter() || activeStatusFilter === "offline"
-          ? t("find.noDriversFiltered")
-          : hasSearchCoordinates
-            ? t("map.noDriversWithGps")
-            : t("map.noDriversNoGps"));
+        (activeStatusFilter === "online" && !hasSearchCoordinates && !hasLocationFilter()
+          ? t("find.noOnlineNoLocationGps")
+          : searchQuery.trim() || hasLocationFilter() || activeStatusFilter === "offline" || activeVehicleType !== "all"
+            ? t("find.noDriversFiltered")
+            : hasSearchCoordinates
+              ? t("map.noDriversWithGps")
+              : t("map.noDriversNoGps"));
       const emptyCta = t("map.driverDashArrow");
       const nextEmptySig = [emptyTitle, emptyBody, emptyCta].join("\u0001");
 
@@ -1099,8 +1183,9 @@
         emptyNearbyCardSig = nextEmptySig;
       }
 
-      if (emptyNearbyCardEl.parentNode !== onlineStack) {
-        onlineStack.appendChild(emptyNearbyCardEl);
+      const targetEmptyHost = emptyContainer || onlineStack;
+      if (emptyNearbyCardEl.parentNode !== targetEmptyHost) {
+        targetEmptyHost.appendChild(emptyNearbyCardEl);
       }
       return;
     }
@@ -1110,7 +1195,18 @@
       emptyNearbyCardSig = "";
     }
 
-    syncCardStack(onlineStack, nearbyDrivers, "on");
+    if (onlineSection) {
+      if (nearbyDrivers.length > 0 && (activeStatusFilter === "online" || activeStatusFilter === "all")) {
+        onlineSection.style.display = "flex";
+        if (onlineCountEl) onlineCountEl.textContent = String(nearbyDrivers.length);
+        syncCardStack(onlineStack, nearbyDrivers, "on");
+      } else {
+        syncCardStack(onlineStack, [], "on");
+        onlineSection.style.display = "none";
+      }
+    } else {
+      syncCardStack(onlineStack, nearbyDrivers, "on");
+    }
 
     if (offlineSection && offlineStack) {
       if (offlineDrivers.length > 0 && (activeStatusFilter === "offline" || activeStatusFilter === "all")) {
@@ -1311,26 +1407,69 @@
     pill.addEventListener("click", () => {
       activeVehicleType = pill.dataset.vehicleType || "all";
       vehicleFilterButtons.forEach((p) => p.classList.toggle("is-active", p === pill));
-      if (canFetchDrivers()) {
-        fetchAndRenderNearbyDrivers({ fitBounds: true });
-        startPolling();
-      } else {
-        renderDriversAndMarkers();
-      }
+      triggerFilterFetch();
     });
+  });
+
+  // Collapsible search icon button + live search input
+  function setSearchBoxOpen(open) {
+    if (!searchBoxEl || !searchToggleBtnEl) return;
+    searchBoxEl.hidden = !open;
+    searchToggleBtnEl.classList.toggle("is-active", open);
+    searchToggleBtnEl.setAttribute("aria-expanded", String(open));
+    if (open && searchInputEl) {
+      searchInputEl.focus();
+    }
+  }
+
+  function handleSearchUpdate() {
+    searchQuery = searchInputEl ? searchInputEl.value : "";
+    applyClientSearchAndSync();
+    renderDriversAndMarkers();
+    if (hasSearchCoordinates || hasLocationFilter()) {
+      fitMapToCustomerAndDrivers({ animate: false });
+      syncDriverMarkersOnMap();
+    }
+  }
+
+  searchToggleBtnEl?.addEventListener("click", () => {
+    const currentlyOpen = Boolean(searchBoxEl && !searchBoxEl.hidden);
+    setSearchBoxOpen(!currentlyOpen);
+  });
+
+  searchInputEl?.addEventListener("input", handleSearchUpdate);
+  searchInputEl?.addEventListener("search", handleSearchUpdate);
+  searchInputEl?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSearchUpdate();
+    } else if (e.key === "Escape" && !searchInputEl.value) {
+      setSearchBoxOpen(false);
+    }
+  });
+  searchBtnEl?.addEventListener("click", () => {
+    handleSearchUpdate();
+    searchInputEl?.focus();
   });
 
   // Location & Status filters
   function triggerFilterFetch() {
     syncLocationFilterDropdowns();
+    statusFilterButtons.forEach((pill) => {
+      pill.classList.toggle("is-active", pill.dataset.statusFilter === activeStatusFilter);
+    });
     if (canFetchDrivers()) {
       fetchAndRenderNearbyDrivers({ fitBounds: true });
       startPolling();
     } else {
+      rawNearbyDrivers = [];
+      rawOfflineDrivers = [];
       nearbyDrivers = [];
       offlineDrivers = [];
       selectedDriverId = null;
+      lastFinderErrorMsg = "";
       renderDriversAndMarkers();
+      syncDriverMarkersOnMap();
     }
   }
 
@@ -1360,16 +1499,20 @@
     triggerFilterFetch();
   });
 
-  filterStatusEl?.addEventListener("change", () => {
-    activeStatusFilter = filterStatusEl.value || "all";
-    triggerFilterFetch();
+  statusFilterButtons.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      activeStatusFilter = pill.dataset.statusFilter || "all";
+      triggerFilterFetch();
+    });
   });
 
   clearFiltersBtn?.addEventListener("click", () => {
     locationFilters = { province: "", district: "", dsDivision: "", town: "" };
     activeStatusFilter = "all";
     activeVehicleType = "all";
-    if (filterStatusEl) filterStatusEl.value = "all";
+    searchQuery = "";
+    if (searchInputEl) searchInputEl.value = "";
+    setSearchBoxOpen(false);
     vehicleFilterButtons.forEach((p) => p.classList.toggle("is-active", p.dataset.vehicleType === "all"));
     triggerFilterFetch();
   });
@@ -1472,6 +1615,7 @@
   if (window.AtoZI18n) {
     window.AtoZI18n.onChange(() => {
       syncLocationFilterDropdowns();
+      applyClientSearchAndSync();
       renderDriversAndMarkers();
     });
   }
