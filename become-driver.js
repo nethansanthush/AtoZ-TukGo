@@ -6,9 +6,12 @@
   "use strict";
 
   const i18n = window.AtoZI18n;
+  const vehicleApi = window.AtoZVehicleTypes;
   const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
   const tProvince = (name) => (i18n ? i18n.tProvince(name) : name);
   const tDistrict = (name) => (i18n ? i18n.tDistrict(name) : name);
+  const formatVehicleDisplay = (code) =>
+    vehicleApi ? vehicleApi.formatVehicleDisplay(code, t) : String(code || "Three Wheel / Tuk");
 
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
@@ -244,6 +247,7 @@
 
   let isSubmitting = false;
   let submittedAppId = "";
+  let submittedVehicleType = "";
 
   function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -291,13 +295,24 @@
 
   function renderSubmittedAppId() {
     const box = document.getElementById("submittedAppIdBox");
-    if (!box) return;
-    if (submittedAppId) {
-      box.textContent = `${t("reg.appIdPrefix")} ${submittedAppId}`;
-      box.style.display = "inline-block";
-    } else {
-      box.textContent = "";
-      box.style.display = "none";
+    if (box) {
+      if (submittedAppId) {
+        box.textContent = `${t("reg.appIdPrefix")} ${submittedAppId}`;
+        box.style.display = "inline-block";
+      } else {
+        box.textContent = "";
+        box.style.display = "none";
+      }
+    }
+    const vehBox = document.getElementById("submittedVehicleTypeBox");
+    if (vehBox) {
+      if (submittedVehicleType) {
+        vehBox.textContent = `${t("vehicle.label")}: ${formatVehicleDisplay(submittedVehicleType)}`;
+        vehBox.style.display = "inline-block";
+      } else {
+        vehBox.textContent = "";
+        vehBox.style.display = "none";
+      }
     }
   }
 
@@ -346,7 +361,7 @@
         whatsapp: document.getElementById("whatsappNumber")?.value?.trim() || "",
         email: document.getElementById("emailOptional")?.value?.trim() || "",
         vehicleReg: document.getElementById("vehicleReg")?.value?.trim() || "",
-        vehicleType: document.getElementById("vehicleType")?.value || "Tuk / Three-Wheeler",
+        vehicle_type: document.getElementById("vehicleType")?.value || "",
         vehicleModel: document.getElementById("vehicleModel")?.value?.trim() || "",
         vehicleColour: document.getElementById("vehicleColour")?.value?.trim() || "",
         province: provinceSelect?.value || "",
@@ -383,6 +398,21 @@
         }
 
         submittedAppId = data.applicationId;
+        submittedVehicleType =
+          (data.driver && (data.driver.vehicle_type || data.driver.vehicleType)) ||
+          payload.vehicle_type;
+        try {
+          sessionStorage.setItem(
+            "atoz_last_driver_application",
+            JSON.stringify({
+              applicationId: submittedAppId,
+              vehicleType: submittedVehicleType,
+              updatedAt: Date.now(),
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
         renderSubmittedAppId();
         if (wizardView) wizardView.style.display = "none";
         if (successView) successView.style.display = "block";

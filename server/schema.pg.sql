@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS drivers (
   password_hash TEXT NOT NULL,
   pin_hash TEXT,
   pin_updated_at BIGINT,
-  vehicle_type TEXT NOT NULL DEFAULT 'Tuk',
+  vehicle_type TEXT NOT NULL DEFAULT 'three_wheel',
   reg_no TEXT NOT NULL,
   reg_no_norm TEXT NOT NULL,
   model TEXT NOT NULL,
@@ -73,6 +73,9 @@ CREATE INDEX IF NOT EXISTS idx_drivers_availability_status
 
 CREATE INDEX IF NOT EXISTS idx_drivers_visibility
   ON drivers (approval_status, blocked, availability_status, latest_location_at);
+
+CREATE INDEX IF NOT EXISTS idx_drivers_vehicle_type
+  ON drivers (vehicle_type);
 
 CREATE INDEX IF NOT EXISTS idx_drivers_created_at_desc
   ON drivers (created_at DESC);

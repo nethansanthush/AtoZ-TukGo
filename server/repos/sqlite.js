@@ -171,7 +171,7 @@ function createSqliteStore({ db }) {
       return db
         .prepare(`
           SELECT id, first_name, name, service_name, vehicle_type, reg_no, model, colour,
-                 area, rating, phone, photo_url, availability_status,
+                 area, province, district, ds_division, town, rating, phone, photo_url, availability_status,
                  latest_latitude, latest_longitude, latest_accuracy, latest_location_at
           FROM drivers
           WHERE approval_status = 'approved'
@@ -183,6 +183,20 @@ function createSqliteStore({ db }) {
             AND latest_location_at >= ?
         `)
         .all(freshCutoff);
+    },
+
+    async findApprovedOfflineDrivers() {
+      return db
+        .prepare(`
+          SELECT id, first_name, name, service_name, vehicle_type, reg_no, model, colour,
+                 area, province, district, ds_division, town, rating, phone, photo_url,
+                 availability_status, updated_at
+          FROM drivers
+          WHERE approval_status = 'approved'
+            AND blocked = 0
+            AND availability_status = 'offline'
+        `)
+        .all();
     },
 
     // ------------------------------------------------------------------

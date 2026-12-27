@@ -12,6 +12,9 @@
   "use strict";
 
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+  const vehicleApi = window.AtoZVehicleTypes;
+  const formatVehicleDisplay = (code) =>
+    vehicleApi ? vehicleApi.formatVehicleDisplay(code, t) : String(code || "Three Wheel / Tuk");
 
   const DRIVER_TOKEN_KEY = "atoz_driver_token";
   const GPS_MIN_SEND_INTERVAL_MS = 5000; // Throttle updates to max 1 per 5s
@@ -628,9 +631,10 @@
       if (el) el.textContent = txt;
     };
 
+    const vehicleDisplay = formatVehicleDisplay(driver.vehicle_type || driver.vehicleType);
     setTxt("welcomeGreeting", t("dash.welcomeNamed", { name: driver.firstName }));
     setTxt("welcomeFullName", driver.name);
-    setTxt("welcomeVehicleReg", `🛺 ${driver.vehicleType} • ${driver.regNo}`);
+    setTxt("welcomeVehicleReg", `${vehicleDisplay} • ${driver.regNo}`);
     setTxt("welcomeRating", t("dash.ratingSuffix", { rating: driver.rating }));
     setTxt(
       "welcomeApprovedBadge",
@@ -641,7 +645,7 @@
 
     setTxt("profileNameHeading", driver.name);
     setTxt("profileRating", `⭐ ${driver.rating}`);
-    setTxt("profileVehicleType", driver.vehicleType || "Tuk");
+    setTxt("profileVehicleType", vehicleDisplay);
     setTxt("profileReg", driver.regNo);
     setTxt("profileColour", driver.colour);
     setTxt("profileArea", driver.area);

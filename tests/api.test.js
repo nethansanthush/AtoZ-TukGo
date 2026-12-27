@@ -668,7 +668,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
       whatsapp: "0771239988",
       email: "ruwan@example.com",
       vehicleReg: "SP CAB-9012",
-      vehicleType: "Tuk / Three-Wheeler",
+      vehicleType: "three_wheel",
       vehicleModel: "Bajaj RE 4S",
       vehicleColour: "Green",
       province: "Southern Province",
@@ -769,7 +769,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         phone: "0714455667",
         whatsapp: "0714455667",
         vehicleReg: "CP KDU-5544",
-        vehicleType: "Tuk / Three-Wheeler",
+        vehicleType: "three_wheel",
         vehicleModel: "Bajaj RE",
         vehicleColour: "Blue",
         province: "Central Province",
@@ -863,7 +863,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         phone: "0775544332",
         whatsapp: "0775544332",
         vehicleReg: "WP DEL-9090",
-        vehicleType: "Tuk / Three-Wheeler",
+        vehicleType: "three_wheel",
         vehicleModel: "Bajaj RE",
         vehicleColour: "Black",
         province: "Western Province",
@@ -1004,7 +1004,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
           phone,
           whatsapp: phone,
           vehicleReg,
-          vehicleType: "Tuk / Three-Wheeler",
+          vehicleType: "three_wheel",
           vehicleModel: "Bajaj RE",
           vehicleColour: "Green",
           province: "Western Province",
@@ -1174,7 +1174,7 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
         phone: "0778899001",
         whatsapp: "0778899001",
         vehicleReg: "WP FST-2026",
-        vehicleType: "Tuk / Three-Wheeler",
+        vehicleType: "three_wheel",
         vehicleModel: "Bajaj RE",
         vehicleColour: "Green",
         province: "Western Province",
@@ -1744,5 +1744,543 @@ describe("AtoZ TukGo Real API + GPS + Driver ID/NIC Auth Integration Tests", () 
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
     await new Promise((resolve) => customSrv.close(resolve));
+  });
+
+  it("24. Multi-vehicle registration validates canonical vehicle types, rejects invalid ones, and keeps legacy 'Tuk' rows compatible", async () => {
+    const baseReg = {
+      fullName: "Vehicle Validation Driver",
+      nic: "199511122233",
+      phone: "0771002001",
+      whatsapp: "0771002001",
+      vehicleReg: "WP VEH-0001",
+      vehicleModel: "Test Vehicle",
+      vehicleColour: "White",
+      province: "Western Province",
+      district: "Colombo District",
+      dsDivision: "Thimbirigasyaya",
+      town: "Bambalapitiya",
+      nearbyAreas: true,
+      agreeTerms: true,
+    };
+
+    for (const invalidType of ["", "helicopter", "Tuk / Three-Wheeler", "suv"]) {
+      const bad = await jsonFetch(baseUrl, "/api/drivers/register", {
+        method: "POST",
+        body: { ...baseReg, vehicleType: invalidType },
+      });
+      assert.equal(bad.status, 400, `Expected 400 for vehicleType="${invalidType}"`);
+    }
+
+    const specs = [
+      { type: "three_wheel", nic: "199500000001", phone: "0773100001", reg: "WP MV-1001", label: "Three Wheel / Tuk" },
+      { type: "bike", nic: "199500000002", phone: "0773100002", reg: "WP MV-1002", label: "Bike / Motorcycle" },
+      { type: "car", nic: "199500000003", phone: "0773100003", reg: "WP MV-1003", label: "Car" },
+      { type: "van", nic: "199500000004", phone: "0773100004", reg: "WP MV-1004", label: "Van" },
+      { type: "lorry", nic: "199500000005", phone: "0773100005", reg: "WP MV-1005", label: "Transport Lorry" },
+    ];
+
+    const createdIds = [];
+    try {
+      for (const spec of specs) {
+        const res = await jsonFetch(baseUrl, "/api/drivers/register", {
+          method: "POST",
+          body: {
+            ...baseReg,
+            fullName: `Driver ${spec.type}`,
+            nic: spec.nic,
+            phone: spec.phone,
+            whatsapp: spec.phone,
+            vehicleReg: spec.reg,
+            vehicleType: spec.type,
+          },
+        });
+        assert.equal(res.status, 201);
+        assert.equal(res.data.driver.vehicleType, spec.type);
+        assert.equal(res.data.driver.vehicle_type, spec.type);
+        assert.ok(res.data.driver.serviceName);
+        createdIds.push(res.data.driver.id);
+      }
+
+      // Legacy seed row 'nimal' (stored as 'Tuk') remains backward-compatible as three_wheel
+      const adminList = await jsonFetch(baseUrl, "/api/admin/drivers", {
+        token: adminToken,
+      });
+      assert.equal(adminList.status, 200);
+      const nimal = adminList.data.drivers.find((d) => d.id === "nimal");
+      assert.ok(nimal);
+      assert.equal(nimal.vehicleType, "three_wheel");
+      assert.equal(nimal.vehicle_type, "three_wheel");
+    } finally {
+      for (const id of createdIds) {
+        db.prepare("DELETE FROM drivers WHERE id = ?").run(id);
+      }
+    }
+  });
+
+  it("25. Nearby drivers API filters accurately by vehicleType (three_wheel, bike, car, van, lorry), handles legacy 'Tuk', rejects invalid filter (400), and enforces eligibility", async () => {
+    const specs = [
+      { type: "bike", nic: "199600000011", phone: "0774100011", reg: "WP NF-2001", pin: "112233", lat: 6.9150, lng: 79.8615 },
+      { type: "car", nic: "199600000012", phone: "0774100012", reg: "WP NF-2002", pin: "223344", lat: 6.9152, lng: 79.8618 },
+      { type: "van", nic: "199600000013", phone: "0774100013", reg: "WP NF-2003", pin: "334455", lat: 6.9155, lng: 79.8620 },
+      { type: "lorry", nic: "199600000014", phone: "0774100014", reg: "WP NF-2004", pin: "445566", lat: 6.9158, lng: 79.8622 },
+      { type: "car", nic: "199600000015", phone: "0774100015", reg: "WP NF-2005", pin: "556677", lat: 6.9160, lng: 79.8625, blockAfter: true },
+    ];
+
+    const createdIds = [];
+    try {
+      // Ensure nimal (legacy 'Tuk' row) is approved, unblocked, available with fresh GPS
+      await jsonFetch(baseUrl, "/api/admin/drivers/nimal/unblock", { method: "POST", token: adminToken });
+      await jsonFetch(baseUrl, "/api/drivers/availability", {
+        method: "POST",
+        token: nimalToken,
+        body: { available: true },
+      });
+      await jsonFetch(baseUrl, "/api/drivers/location", {
+        method: "POST",
+        token: nimalToken,
+        body: { latitude: 6.9174, longitude: 79.8612, accuracy: 10 },
+      });
+
+      const tokensById = {};
+      for (const spec of specs) {
+        const regRes = await jsonFetch(baseUrl, "/api/drivers/register", {
+          method: "POST",
+          body: {
+            fullName: `Nearby ${spec.type} ${spec.reg}`,
+            nic: spec.nic,
+            phone: spec.phone,
+            whatsapp: spec.phone,
+            vehicleReg: spec.reg,
+            vehicle_type: spec.type,
+            vehicleModel: `Model ${spec.type}`,
+            vehicleColour: "Silver",
+            province: "Western Province",
+            district: "Colombo District",
+            dsDivision: "Thimbirigasyaya",
+            town: "Bambalapitiya",
+            nearbyAreas: true,
+            agreeTerms: true,
+          },
+        });
+        assert.equal(regRes.status, 201);
+        const id = regRes.data.driver.id;
+        createdIds.push(id);
+
+        const appRes = await jsonFetch(baseUrl, `/api/admin/drivers/${id}/approve`, {
+          method: "POST",
+          token: adminToken,
+        });
+        assert.equal(appRes.status, 200);
+
+        const setupRes = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+          method: "POST",
+          body: {
+            idNumber: spec.nic,
+            registeredPhone: spec.phone,
+            nic: spec.nic,
+            vehicleReg: spec.reg,
+            pin: spec.pin,
+            confirmPin: spec.pin,
+            purpose: "setup",
+          },
+        });
+        assert.equal(setupRes.status, 200);
+        const token = setupRes.data.token;
+        tokensById[id] = token;
+
+        await jsonFetch(baseUrl, "/api/drivers/availability", {
+          method: "POST",
+          token,
+          body: { available: true },
+        });
+        await jsonFetch(baseUrl, "/api/drivers/location", {
+          method: "POST",
+          token,
+          body: { latitude: spec.lat, longitude: spec.lng, accuracy: 12 },
+        });
+
+        if (spec.blockAfter) {
+          await jsonFetch(baseUrl, `/api/admin/drivers/${id}/block`, {
+            method: "POST",
+            token: adminToken,
+            body: { reason: "Blocked vehicle check" },
+          });
+        }
+      }
+
+      // 1. Unfiltered nearby query returns nimal + bike + eligible car + van + lorry (not blocked car)
+      const allRes = await jsonFetch(baseUrl, "/api/drivers/nearby?lat=6.9147&lng=79.8612&radius=5000");
+      assert.equal(allRes.status, 200);
+      assert.equal(allRes.data.drivers.some((d) => d.id === "nimal"), true);
+      for (let i = 0; i < 4; i++) {
+        assert.equal(allRes.data.drivers.some((d) => d.id === createdIds[i]), true);
+      }
+      assert.equal(allRes.data.drivers.some((d) => d.id === createdIds[4]), false);
+
+      // 2. Filter by three_wheel matches nimal (legacy 'Tuk') and excludes bike/car/van/lorry
+      const tukRes = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?lat=6.9147&lng=79.8612&radius=5000&vehicleType=three_wheel"
+      );
+      assert.equal(tukRes.status, 200);
+      const nimalNearby = tukRes.data.drivers.find((d) => d.id === "nimal");
+      assert.ok(nimalNearby);
+      assert.equal(nimalNearby.vehicleType, "three_wheel");
+      assert.equal(nimalNearby.vehicle_type, "three_wheel");
+      assert.equal(nimalNearby.vehicle, "three_wheel");
+      assert.equal(
+        tukRes.data.drivers.every((d) => d.vehicleType === "three_wheel"),
+        true
+      );
+
+      // 3. Filter each new vehicle type individually
+      const filterTargets = [
+        { type: "bike", expectedId: createdIds[0] },
+        { type: "car", expectedId: createdIds[1], excludedId: createdIds[4] },
+        { type: "van", expectedId: createdIds[2] },
+        { type: "lorry", expectedId: createdIds[3] },
+      ];
+      for (const target of filterTargets) {
+        const res = await jsonFetch(
+          baseUrl,
+          `/api/drivers/nearby?lat=6.9147&lng=79.8612&radius=5000&vehicleType=${target.type}`
+        );
+        assert.equal(res.status, 200);
+        assert.equal(res.data.drivers.length, 1, `Expected 1 driver for vehicleType=${target.type}`);
+        assert.equal(res.data.drivers[0].id, target.expectedId);
+        assert.equal(res.data.drivers[0].vehicleType, target.type);
+        if (target.excludedId) {
+          assert.equal(res.data.drivers.some((d) => d.id === target.excludedId), false);
+        }
+      }
+
+      // 4. Invalid vehicleType query parameter rejected cleanly
+      const badFilter = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?lat=6.9147&lng=79.8612&radius=5000&vehicleType=spaceship"
+      );
+      assert.equal(badFilter.status, 400);
+    } finally {
+      for (const id of createdIds) {
+        db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM drivers WHERE id = ?").run(id);
+      }
+    }
+  });
+
+  it("26. Customer filters support Province/District/DS Division/Town, Status (all/online/offline), Vehicle Type, combined queries without fake offline GPS, and hide blocked/rejected/pending/stale drivers", async () => {
+    const specs = [
+      // Colombo online Car (eligible)
+      {
+        key: "colomboOnlineCar",
+        fullName: "Nimal Car",
+        nic: "199700000101",
+        phone: "0775100101",
+        reg: "WP CB-1001",
+        type: "car",
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+        approve: true,
+        online: true,
+        lat: 6.8935,
+        lng: 79.8552,
+      },
+      // Colombo offline Van (eligible offline — NO fake GPS)
+      {
+        key: "colomboOfflineVan",
+        fullName: "Amal Colombo Van",
+        nic: "199700000102",
+        phone: "0775100102",
+        reg: "WP CB-1002",
+        type: "van",
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Kesbewa",
+        town: "Bokundara",
+        approve: true,
+        online: false,
+      },
+      // Kandy offline Van (Example 2: Location = Kandy, Status = Offline, Vehicle = Van)
+      {
+        key: "kandyOfflineVan",
+        fullName: "Kamal Kandy Van",
+        nic: "199700000103",
+        phone: "0775100103",
+        reg: "CP KY-2001",
+        type: "van",
+        province: "Central Province",
+        district: "Kandy District",
+        dsDivision: "Kandy Four Gravets & Gangawata Korale",
+        town: "Ampitiya North",
+        approve: true,
+        online: false,
+      },
+      // Galle online Three Wheel + Galle offline Three Wheel (Example 3: Status = All, Vehicle = Three Wheel)
+      {
+        key: "galleOnlineTuk",
+        fullName: "Ruwan Galle Tuk",
+        nic: "199700000104",
+        phone: "0775100104",
+        reg: "SP GL-3001",
+        type: "three_wheel",
+        province: "Southern Province",
+        district: "Galle District",
+        dsDivision: "Galle Four Gravets",
+        town: "China Garden",
+        approve: true,
+        online: true,
+        lat: 6.0535,
+        lng: 80.221,
+      },
+      {
+        key: "galleOfflineTuk",
+        fullName: "Channa Galle Tuk",
+        nic: "199700000105",
+        phone: "0775100105",
+        reg: "SP GL-3002",
+        type: "three_wheel",
+        province: "Southern Province",
+        district: "Galle District",
+        dsDivision: "Galle Four Gravets",
+        town: "China Garden",
+        approve: true,
+        online: false,
+      },
+      // Colombo online Car with STALE GPS -> must be hidden from online results
+      {
+        key: "colomboStaleCar",
+        fullName: "Stale GPS Car",
+        nic: "199700000106",
+        phone: "0775100106",
+        reg: "WP CB-1006",
+        type: "car",
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+        approve: true,
+        online: true,
+        lat: 6.894,
+        lng: 79.856,
+        staleGps: true,
+      },
+      // Blocked Car -> hidden from online, offline, and all
+      {
+        key: "colomboBlockedCar",
+        fullName: "Blocked Car",
+        nic: "199700000107",
+        phone: "0775100107",
+        reg: "WP CB-1007",
+        type: "car",
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+        approve: true,
+        online: false,
+        block: true,
+      },
+      // Rejected Van in Kandy -> hidden from online, offline, and all
+      {
+        key: "kandyRejectedVan",
+        fullName: "Rejected Kandy Van",
+        nic: "199700000108",
+        phone: "0775100108",
+        reg: "CP KY-2008",
+        type: "van",
+        province: "Central Province",
+        district: "Kandy District",
+        dsDivision: "Kandy Four Gravets & Gangawata Korale",
+        town: "Ampitiya North",
+        reject: true,
+      },
+      // Pending Bike in Colombo -> hidden from online, offline, and all
+      {
+        key: "colomboPendingBike",
+        fullName: "Pending Bike",
+        nic: "199700000109",
+        phone: "0775100109",
+        reg: "WP CB-1009",
+        type: "bike",
+        province: "Western Province",
+        district: "Colombo District",
+        dsDivision: "Thimbirigasyaya",
+        town: "Bambalapitiya",
+      },
+    ];
+
+    const idsByKey = {};
+    const allIds = [];
+    try {
+      for (const spec of specs) {
+        const reg = await jsonFetch(baseUrl, "/api/drivers/register", {
+          method: "POST",
+          body: {
+            fullName: spec.fullName,
+            nic: spec.nic,
+            phone: spec.phone,
+            whatsapp: spec.phone,
+            vehicleReg: spec.reg,
+            vehicleType: spec.type,
+            vehicleModel: `Model ${spec.type}`,
+            vehicleColour: "White",
+            province: spec.province,
+            district: spec.district,
+            dsDivision: spec.dsDivision,
+            town: spec.town,
+            nearbyAreas: true,
+            agreeTerms: true,
+          },
+        });
+        assert.equal(reg.status, 201);
+        const id = reg.data.driver.id;
+        idsByKey[spec.key] = id;
+        allIds.push(id);
+
+        if (spec.reject) {
+          await jsonFetch(baseUrl, `/api/admin/drivers/${id}/reject`, {
+            method: "POST",
+            token: adminToken,
+          });
+          continue;
+        }
+        if (!spec.approve) continue;
+
+        await jsonFetch(baseUrl, `/api/admin/drivers/${id}/approve`, {
+          method: "POST",
+          token: adminToken,
+        });
+
+        const setup = await jsonFetch(baseUrl, "/api/auth/driver/pin/setup", {
+          method: "POST",
+          body: {
+            idNumber: spec.nic,
+            registeredPhone: spec.phone,
+            nic: spec.nic,
+            vehicleReg: spec.reg,
+            pin: "135790",
+            confirmPin: "135790",
+            purpose: "setup",
+          },
+        });
+        assert.equal(setup.status, 200);
+        const token = setup.data.token;
+
+        if (spec.online) {
+          await jsonFetch(baseUrl, "/api/drivers/availability", {
+            method: "POST",
+            token,
+            body: { available: true },
+          });
+          await jsonFetch(baseUrl, "/api/drivers/location", {
+            method: "POST",
+            token,
+            body: { latitude: spec.lat, longitude: spec.lng, accuracy: 10 },
+          });
+          if (spec.staleGps) {
+            const staleAt = Date.now() - (testConfig.LOCATION_MAX_AGE_SECONDS + 30) * 1000;
+            db.prepare("UPDATE drivers SET latest_location_at = ? WHERE id = ?").run(staleAt, id);
+          }
+        }
+        if (spec.block) {
+          await jsonFetch(baseUrl, `/api/admin/drivers/${id}/block`, {
+            method: "POST",
+            token: adminToken,
+            body: { reason: "Suspended" },
+          });
+        }
+      }
+
+      // Invalid status filter rejected (400)
+      const badStatus = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?lat=6.9147&lng=79.8612&radius=5000&status=bogus"
+      );
+      assert.equal(badStatus.status, 400);
+
+      // Example 1: Location = Colombo District, Status = Online, Vehicle = Car (with customer GPS + location filter)
+      const ex1 = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?lat=6.8930&lng=79.8550&radius=5000&status=online&vehicleType=car&province=Western%20Province&district=Colombo%20District&dsDivision=Thimbirigasyaya&town=Bambalapitiya"
+      );
+      assert.equal(ex1.status, 200);
+      assert.equal(ex1.data.onlineDrivers.some((d) => d.id === idsByKey.colomboOnlineCar), true);
+      assert.equal(ex1.data.onlineDrivers.some((d) => d.id === idsByKey.colomboStaleCar), false);
+      assert.equal(ex1.data.onlineDrivers.some((d) => d.id === idsByKey.colomboBlockedCar), false);
+      assert.equal(ex1.data.offlineDrivers.length, 0);
+      const carDto = ex1.data.onlineDrivers.find((d) => d.id === idsByKey.colomboOnlineCar);
+      assert.equal(carDto.isOnline, true);
+      assert.equal(carDto.phone, "0775100101");
+      assert.equal(carDto.pinHash, undefined);
+      assert.equal(carDto.nic, undefined);
+      assert.equal(carDto.passwordHash, undefined);
+
+      // Example 2: Location = Kandy District, Status = Offline, Vehicle = Van (no customer GPS required!)
+      const ex2 = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?status=offline&vehicleType=van&province=Central%20Province&district=Kandy%20District"
+      );
+      assert.equal(ex2.status, 200);
+      assert.equal(ex2.data.onlineDrivers.length, 0);
+      assert.equal(ex2.data.offlineDrivers.length, 1);
+      const kandyVan = ex2.data.offlineDrivers[0];
+      assert.equal(kandyVan.id, idsByKey.kandyOfflineVan);
+      assert.equal(kandyVan.isOnline, false);
+      assert.equal(kandyVan.status, "offline");
+      assert.equal(kandyVan.latitude, null);
+      assert.equal(kandyVan.longitude, null);
+      assert.equal(kandyVan.distanceMeters, null);
+      assert.equal(kandyVan.phone, "0775100103");
+      assert.ok(kandyVan.registeredArea);
+      assert.equal(kandyVan.nic, undefined);
+      assert.equal(kandyVan.pinHash, undefined);
+
+      // Example 3: Location = Galle District, Status = All, Vehicle = Three Wheel -> returns BOTH online + offline Galle tuks
+      const ex3 = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?status=all&vehicleType=three_wheel&province=Southern%20Province&district=Galle%20District"
+      );
+      assert.equal(ex3.status, 200);
+      assert.equal(ex3.data.onlineDrivers.some((d) => d.id === idsByKey.galleOnlineTuk), true);
+      assert.equal(ex3.data.offlineDrivers.some((d) => d.id === idsByKey.galleOfflineTuk), true);
+      assert.equal(
+        ex3.data.offlineDrivers.every((d) => d.latitude === null && d.longitude === null && d.isOnline === false),
+        true
+      );
+
+      // Example 4: Location = Colombo District, Status = All, Vehicle = All -> includes eligible online + offline Colombo drivers across vehicle types; excludes blocked/rejected/pending/stale
+      const ex4 = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?status=all&province=Western%20Province&district=Colombo%20District"
+      );
+      assert.equal(ex4.status, 200);
+      assert.equal(ex4.data.onlineDrivers.some((d) => d.id === idsByKey.colomboOnlineCar), true);
+      assert.equal(ex4.data.offlineDrivers.some((d) => d.id === idsByKey.colomboOfflineVan), true);
+      const allReturnedIds = new Set(ex4.data.drivers.map((d) => d.id));
+      assert.equal(allReturnedIds.has(idsByKey.colomboStaleCar), false);
+      assert.equal(allReturnedIds.has(idsByKey.colomboBlockedCar), false);
+      assert.equal(allReturnedIds.has(idsByKey.colomboPendingBike), false);
+      assert.equal(allReturnedIds.has(idsByKey.kandyRejectedVan), false);
+
+      // Narrower DS Division + Town filters: Kesbewa/Bokundara includes colomboOfflineVan and excludes colomboOnlineCar
+      const kesbewa = await jsonFetch(
+        baseUrl,
+        "/api/drivers/nearby?status=all&province=Western%20Province&district=Colombo%20District&dsDivision=Kesbewa&town=Bokundara"
+      );
+      assert.equal(kesbewa.status, 200);
+      assert.equal(kesbewa.data.drivers.some((d) => d.id === idsByKey.colomboOfflineVan), true);
+      assert.equal(kesbewa.data.drivers.some((d) => d.id === idsByKey.colomboOnlineCar), false);
+    } finally {
+      for (const id of allIds) {
+        db.prepare("DELETE FROM driver_requests WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM driver_pin_challenges WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM driver_locations WHERE driver_id = ?").run(id);
+        db.prepare("DELETE FROM drivers WHERE id = ?").run(id);
+      }
+    }
   });
 });

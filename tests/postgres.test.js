@@ -392,6 +392,9 @@ describe("AtoZ TukGo Phase 1 PostgreSQL Preparation Unit & Contract Tests", () =
       if (sql.includes("WHERE approval_status = 'approved'") && sql.includes("latest_location_at >= $1")) {
         return { rows: [sampleRow], rowCount: 1 };
       }
+      if (sql.includes("WHERE approval_status = 'approved'") && sql.includes("availability_status = 'offline'")) {
+        return { rows: [{ ...sampleRow, availability_status: "offline", latest_latitude: null, latest_longitude: null, latest_location_at: null }], rowCount: 1 };
+      }
       if (sql.startsWith("SELECT id, approval_status FROM drivers WHERE id = $1 FOR UPDATE")) {
         if (!driverExistsInDb) return { rows: [], rowCount: 0 };
         return { rows: [{ id: params[0], approval_status: driverApprovalState }], rowCount: 1 };
@@ -408,6 +411,15 @@ describe("AtoZ TukGo Phase 1 PostgreSQL Preparation Unit & Contract Tests", () =
     assert.equal(found.ambiguous, false);
     assert.equal(found.driver.id, "drv_pg1");
     assert.strictEqual(found.driver.blocked, 0);
+
+    const freshRows = await pgStore.findFreshEligibleDrivers(Date.now() - 60000);
+    assert.equal(freshRows.length, 1);
+    assert.equal(freshRows[0].province, "Western Province");
+
+    const offlineRows = await pgStore.findApprovedOfflineDrivers();
+    assert.equal(offlineRows.length, 1);
+    assert.equal(offlineRows[0].availability_status, "offline");
+    assert.strictEqual(offlineRows[0].blocked, 0);
 
     const reg = await pgStore.createPendingDriver({
       driverId: "drv_pg1",

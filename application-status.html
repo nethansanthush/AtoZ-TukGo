@@ -98,7 +98,8 @@
           <div>
             <span class="eyebrow" style="margin-bottom:10px;" data-i18n="status.eyebrow">Driver Onboarding Tracker</span>
             <h1 class="section-title" style="font-size:1.75rem;margin-bottom:4px;" data-i18n="status.heading">AtoZ TukGo Driver Application</h1>
-            <div class="app-id-box tabular" style="margin-top:8px;" data-i18n="status.sampleId">Application ID: ATG-000124</div>
+            <div class="app-id-box tabular" id="statusAppIdBox" style="margin-top:8px;" data-i18n="status.sampleId">Application ID: ATG-000124</div>
+            <div class="app-id-box" id="statusVehicleTypeBox" style="margin-top:8px;"></div>
           </div>
           <div>
             <span class="status-badge-lg" id="appStatusBadge">🟡 Pending Review</span>
@@ -143,6 +144,7 @@
     </div>
   </footer>
 
+  <script src="vehicle-types.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="pwa.js"></script>
   <script>
@@ -158,16 +160,45 @@
         });
       }
 
-      const t = (key) => (window.AtoZI18n ? window.AtoZI18n.t(key) : key);
+      const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+      const vehicleApi = window.AtoZVehicleTypes;
       const btn = document.getElementById("toggleApprovedPreviewBtn");
       const badge = document.getElementById("appStatusBadge");
       const hint = document.getElementById("appStatusHint");
       const stepReview = document.getElementById("stepReviewItem");
       const stepApproved = document.getElementById("stepApprovedItem");
       const stepActivated = document.getElementById("stepActivatedItem");
+      const statusAppIdBox = document.getElementById("statusAppIdBox");
+      const statusVehicleTypeBox = document.getElementById("statusVehicleTypeBox");
       let approved = false;
 
+      function readStoredApplicationSummary() {
+        try {
+          const raw = sessionStorage.getItem("atoz_last_driver_application");
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === "object" ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function renderApplicationVehicleDetails() {
+        const stored = readStoredApplicationSummary();
+        if (statusAppIdBox && stored && stored.applicationId) {
+          statusAppIdBox.textContent = `${t("reg.appIdPrefix")} ${stored.applicationId}`;
+        }
+        if (statusVehicleTypeBox) {
+          const vCode = (stored && stored.vehicleType) || "three_wheel";
+          const vDisplay = vehicleApi
+            ? vehicleApi.formatVehicleDisplay(vCode, t)
+            : "🛺 Three Wheel / Tuk";
+          statusVehicleTypeBox.textContent = `${t("status.vehicleTypeLabel")}: ${vDisplay}`;
+        }
+      }
+
       function renderStatusPreview() {
+        renderApplicationVehicleDetails();
         if (!badge || !hint || !stepReview || !stepApproved || !stepActivated || !btn) return;
         if (approved) {
           badge.textContent = t("status.approvedBadge");

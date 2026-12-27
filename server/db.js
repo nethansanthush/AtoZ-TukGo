@@ -275,6 +275,7 @@ function openDatabase(dbPath) {
   db.exec(schemaSql);
 
   // Additive migration safety if an existing SQLite DB existed without GPS, PIN, or structured location columns
+  ensureColumn(db, "drivers", "vehicle_type", "TEXT NOT NULL DEFAULT 'three_wheel'");
   ensureColumn(db, "drivers", "latest_latitude", "REAL");
   ensureColumn(db, "drivers", "latest_longitude", "REAL");
   ensureColumn(db, "drivers", "latest_accuracy", "REAL");

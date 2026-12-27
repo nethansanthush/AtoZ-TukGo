@@ -452,7 +452,7 @@ function createPostgresStore({ pool }) {
     async findFreshEligibleDrivers(freshCutoff) {
       const res = await pool.query(
         `SELECT id, first_name, name, service_name, vehicle_type, reg_no, model, colour,
-                area, rating, phone, photo_url, availability_status,
+                area, province, district, ds_division, town, rating, phone, photo_url, availability_status,
                 latest_latitude, latest_longitude, latest_accuracy, latest_location_at
          FROM drivers
          WHERE approval_status = 'approved'
@@ -463,6 +463,19 @@ function createPostgresStore({ pool }) {
            AND latest_location_at IS NOT NULL
            AND latest_location_at >= $1`,
         [freshCutoff]
+      );
+      return res.rows.map(normalizeDriverRow);
+    },
+
+    async findApprovedOfflineDrivers() {
+      const res = await pool.query(
+        `SELECT id, first_name, name, service_name, vehicle_type, reg_no, model, colour,
+                area, province, district, ds_division, town, rating, phone, photo_url,
+                availability_status, updated_at
+         FROM drivers
+         WHERE approval_status = 'approved'
+           AND blocked = FALSE
+           AND availability_status = 'offline'`
       );
       return res.rows.map(normalizeDriverRow);
     },

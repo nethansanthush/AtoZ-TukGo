@@ -11,6 +11,19 @@
   "use strict";
 
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+  const tProvince = (name) => (window.AtoZI18n ? window.AtoZI18n.tProvince(name) : name);
+  const tDistrict = (name) => (window.AtoZI18n ? window.AtoZI18n.tDistrict(name) : name);
+  const locApi = window.AtoZSriLankaLocations || null;
+  const vehicleApi = window.AtoZVehicleTypes;
+  const getVehicleCode = (d) =>
+    vehicleApi
+      ? vehicleApi.normalizeStoredVehicleType(d && (d.vehicleType || d.vehicle_type || d.vehicle))
+      : "three_wheel";
+  const getVehicleIcon = (d) =>
+    vehicleApi ? vehicleApi.getVehicleIcon(getVehicleCode(d)) : "🛺";
+  const getVehicleLabel = (d) =>
+    vehicleApi ? vehicleApi.getVehicleLabel(getVehicleCode(d), t) : "Three Wheel / Tuk";
+  const formatVehicleDisplay = (d) => `${getVehicleIcon(d)} ${getVehicleLabel(d)}`;
 
   const SRI_LANKA_CENTER = [7.8731, 80.7718];
   const SRI_LANKA_OVERVIEW_ZOOM = 7;
@@ -25,10 +38,133 @@
   let geoNoticeKey = "";
   let isRequestingGps = false;
   let activeMaxMeters = 5000;
+  let activeStatusFilter = "all";
+  let activeVehicleType = "all";
+  let locationFilters = {
+    province: "",
+    district: "",
+    dsDivision: "",
+    town: "",
+  };
   let nearbyDrivers = [];
+  let offlineDrivers = [];
   let selectedDriverId = null;
   let pollTimer = null;
   let activeNearbyAbortController = null;
+
+  const filterProvinceEl = document.getElementById("finderFilterProvince");
+  const filterDistrictEl = document.getElementById("finderFilterDistrict");
+  const filterDsDivisionEl = document.getElementById("finderFilterDsDivision");
+  const filterTownEl = document.getElementById("finderFilterTown");
+  const filterStatusEl = document.getElementById("finderFilterStatus");
+  const clearFiltersBtn = document.getElementById("finderClearFiltersBtn");
+
+  function hasLocationFilter() {
+    return Boolean(
+      locationFilters.province ||
+        locationFilters.district ||
+        locationFilters.dsDivision ||
+        locationFilters.town
+    );
+  }
+
+  function hasAnyNonDefaultFilter() {
+    return (
+      hasLocationFilter() ||
+      activeStatusFilter !== "all" ||
+      activeVehicleType !== "all"
+    );
+  }
+
+  function canFetchDrivers() {
+    return hasSearchCoordinates || hasLocationFilter() || activeStatusFilter === "offline";
+  }
+
+  function fillFilterSelect(selectEl, items, placeholderText, labelFn, selectedVal, enabled) {
+    if (!selectEl) return;
+    selectEl.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = placeholderText;
+    selectEl.appendChild(placeholder);
+    items.forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item;
+      opt.textContent = labelFn ? labelFn(item) : item;
+      selectEl.appendChild(opt);
+    });
+    selectEl.disabled = !enabled;
+    selectEl.value = selectedVal && items.includes(selectedVal) ? selectedVal : "";
+  }
+
+  function syncLocationFilterDropdowns() {
+    if (!locApi || !filterProvinceEl) return;
+    const provinces = locApi.getProvinces();
+    if (!provinces.includes(locationFilters.province)) {
+      locationFilters.province = "";
+    }
+    fillFilterSelect(
+      filterProvinceEl,
+      provinces,
+      t("admin.allProvinces"),
+      tProvince,
+      locationFilters.province,
+      provinces.length > 0
+    );
+
+    const districts = locationFilters.province ? locApi.getDistricts(locationFilters.province) : [];
+    if (!districts.includes(locationFilters.district)) {
+      locationFilters.district = "";
+    }
+    fillFilterSelect(
+      filterDistrictEl,
+      districts,
+      t("admin.allDistricts"),
+      tDistrict,
+      locationFilters.district,
+      Boolean(locationFilters.province) && districts.length > 0
+    );
+
+    const dsDivisions =
+      locationFilters.province && locationFilters.district
+        ? locApi.getDsDivisions(locationFilters.province, locationFilters.district)
+        : [];
+    if (!dsDivisions.includes(locationFilters.dsDivision)) {
+      locationFilters.dsDivision = "";
+    }
+    fillFilterSelect(
+      filterDsDivisionEl,
+      dsDivisions,
+      t("admin.allDsDivisions"),
+      null,
+      locationFilters.dsDivision,
+      Boolean(locationFilters.district) && dsDivisions.length > 0
+    );
+
+    const towns =
+      locationFilters.province && locationFilters.district && locationFilters.dsDivision
+        ? locApi.getTowns(
+            locationFilters.province,
+            locationFilters.district,
+            locationFilters.dsDivision
+          )
+        : [];
+    if (!towns.includes(locationFilters.town)) {
+      locationFilters.town = "";
+    }
+    fillFilterSelect(
+      filterTownEl,
+      towns,
+      t("admin.allTowns"),
+      null,
+      locationFilters.town,
+      Boolean(locationFilters.dsDivision) && towns.length > 0
+    );
+
+    if (clearFiltersBtn) {
+      clearFiltersBtn.disabled = !hasAnyNonDefaultFilter();
+    }
+  }
 
   // Leaflet State & Incremental Caches (avoid unnecessary marker/DOM rebuilds)
   let leafletMap = null;
@@ -159,12 +295,13 @@
   }
 
   function buildDriverDivIcon(driver, isSelected) {
+    const icon = getVehicleIcon(driver);
     const label = `${escapeHtml(driver.name)} • ${escapeHtml(formatShortDist(driver.distanceMeters))}`;
     return window.L.divIcon({
       className: "atoz-leaflet-div-icon",
       html: `
         <button type="button" class="pin-tuk-btn${isSelected ? " is-selected" : ""}">
-          🛺 <span class="tabular">${label}</span>
+          ${icon} <span class="tabular">${label}</span>
         </button>
       `,
       iconSize: [148, 36],
@@ -177,10 +314,12 @@
     const wrap = document.createElement("div");
     wrap.className = "tuk-popup-card";
     const statusText = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
+    const vehicleDisplay = formatVehicleDisplay(driver);
 
     wrap.innerHTML = `
       <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
       <div class="tuk-popup-meta">
+        <span>${escapeHtml(vehicleDisplay)}</span>
         <span>${escapeHtml(statusText)}</span>
         <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
         <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
@@ -307,18 +446,32 @@
 
   function fitMapToCustomerAndDrivers({ animate = true } = {}) {
     const map = ensureLeafletMap();
-    if (!map || !hasSearchCoordinates || customerLat === null || customerLng === null) return;
+    if (!map) return;
 
-    if (nearbyDrivers.length === 0) {
-      map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate });
+    const mappableDrivers = nearbyDrivers.filter(
+      (driver) =>
+        driver &&
+        driver.isOnline !== false &&
+        typeof driver.latitude === "number" &&
+        typeof driver.longitude === "number"
+    );
+
+    if (mappableDrivers.length === 0) {
+      if (hasSearchCoordinates && customerLat !== null && customerLng !== null) {
+        map.setView([customerLat, customerLng], CUSTOMER_FOCUS_ZOOM, { animate });
+      } else {
+        map.setView(SRI_LANKA_CENTER, SRI_LANKA_OVERVIEW_ZOOM, { animate });
+      }
       return;
     }
 
-    const bounds = window.L.latLngBounds([[customerLat, customerLng]]);
-    nearbyDrivers.forEach((driver) => {
-      if (typeof driver.latitude === "number" && typeof driver.longitude === "number") {
-        bounds.extend([driver.latitude, driver.longitude]);
-      }
+    const initialPoints =
+      hasSearchCoordinates && customerLat !== null && customerLng !== null
+        ? [[customerLat, customerLng]]
+        : [];
+    const bounds = window.L.latLngBounds(initialPoints);
+    mappableDrivers.forEach((driver) => {
+      bounds.extend([driver.latitude, driver.longitude]);
     });
 
     map.fitBounds(bounds, {
@@ -330,12 +483,13 @@
   }
 
   function getDriverIconSignature(driver, isSelected) {
-    return `${driver.name || ""}\u0001${formatShortDist(driver.distanceMeters)}\u0001${isSelected ? "1" : "0"}`;
+    return `${getVehicleCode(driver)}\u0001${driver.name || ""}\u0001${formatShortDist(driver.distanceMeters)}\u0001${isSelected ? "1" : "0"}`;
   }
 
   function getDriverPopupSignature(driver) {
     return [
       driver.serviceName || driver.name || "",
+      formatVehicleDisplay(driver),
       driver.status || "",
       formatDistance(driver.distanceMeters),
       driver.rating ?? "",
@@ -350,10 +504,18 @@
     const map = ensureLeafletMap();
     if (!map) return;
 
-    const activeIds = new Set(nearbyDrivers.map((d) => d.id));
-    const displayCoords = computeDisplayCoordsMap(nearbyDrivers, map);
+    // Offline drivers never get live map markers
+    const mappableDrivers = nearbyDrivers.filter(
+      (d) =>
+        d &&
+        d.isOnline !== false &&
+        typeof d.latitude === "number" &&
+        typeof d.longitude === "number"
+    );
+    const activeIds = new Set(mappableDrivers.map((d) => d.id));
+    const displayCoords = computeDisplayCoordsMap(mappableDrivers, map);
 
-    // Remove markers ONLY for drivers no longer returned by API
+    // Remove markers ONLY for drivers no longer returned as online
     for (const [id, entry] of driverMarkersById.entries()) {
       if (!activeIds.has(id)) {
         entry.marker.remove();
@@ -362,7 +524,7 @@
     }
 
     // Reuse existing markers and update ONLY when coords, icon label/selection, or popup changed
-    nearbyDrivers.forEach((driver) => {
+    mappableDrivers.forEach((driver) => {
       const isSelected = driver.id === selectedDriverId;
       const latLng = displayCoords.get(driver.id) || [driver.latitude, driver.longitude];
       const displayLat = latLng[0];
@@ -431,8 +593,12 @@
 
   function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
-    if (hasSearchCoordinates) {
-      pollTimer = setInterval(fetchAndRenderNearbyDrivers, POLL_INTERVAL_MS);
+    if (canFetchDrivers()) {
+      pollTimer = setInterval(() => {
+        if (canFetchDrivers()) {
+          fetchAndRenderNearbyDrivers();
+        }
+      }, POLL_INTERVAL_MS);
     }
   }
 
@@ -480,10 +646,11 @@
       if (locatingOverlay) locatingOverlay.classList.add("is-active");
     }
 
-    if (hasSearchCoordinates) {
+    if (canFetchDrivers()) {
       await fetchAndRenderNearbyDrivers({ fitBounds: false });
     } else {
       nearbyDrivers = [];
+      offlineDrivers = [];
       selectedDriverId = null;
       lastFinderErrorMsg = "";
       renderDriversAndMarkers();
@@ -614,10 +781,17 @@
   }
 
   /* ------------------------------------------------------------------------
-     Real API Fetch: GET /api/drivers/nearby?lat=...&lng=...&radius=...
+     Real API Fetch: GET /api/drivers/nearby (GPS + Location + Status + Vehicle)
      ------------------------------------------------------------------------ */
   async function fetchAndRenderNearbyDrivers({ fitBounds = false } = {}) {
-    if (!hasSearchCoordinates || customerLat === null || customerLng === null) return;
+    if (!canFetchDrivers()) {
+      nearbyDrivers = [];
+      offlineDrivers = [];
+      selectedDriverId = null;
+      lastFinderErrorMsg = "";
+      renderDriversAndMarkers();
+      return;
+    }
     if (activeNearbyAbortController) {
       activeNearbyAbortController.abort();
     }
@@ -625,14 +799,37 @@
     activeNearbyAbortController = controller;
     const prevIdsKey = nearbyDrivers.map((d) => d.id).join(",");
     try {
-      const url = `/api/drivers/nearby?lat=${encodeURIComponent(customerLat)}&lng=${encodeURIComponent(customerLng)}&radius=${encodeURIComponent(activeMaxMeters)}`;
+      const params = new URLSearchParams();
+      if (hasSearchCoordinates && customerLat !== null && customerLng !== null) {
+        params.set("lat", String(customerLat));
+        params.set("lng", String(customerLng));
+        params.set("radius", String(activeMaxMeters));
+      }
+      params.set("status", activeStatusFilter || "all");
+      if (activeVehicleType && activeVehicleType !== "all") {
+        params.set("vehicleType", activeVehicleType);
+      }
+      if (locationFilters.province) params.set("province", locationFilters.province);
+      if (locationFilters.district) params.set("district", locationFilters.district);
+      if (locationFilters.dsDivision) params.set("dsDivision", locationFilters.dsDivision);
+      if (locationFilters.town) params.set("town", locationFilters.town);
+
+      const url = `/api/drivers/nearby?${params.toString()}`;
       const res = await fetch(url, { signal: controller.signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t("map.failedNearby"));
       if (activeNearbyAbortController !== controller) return;
 
       lastFinderErrorMsg = "";
-      nearbyDrivers = Array.isArray(data.drivers) ? data.drivers : [];
+      const returnedDrivers = Array.isArray(data.drivers) ? data.drivers : [];
+      if (Array.isArray(data.onlineDrivers) || Array.isArray(data.offlineDrivers)) {
+        nearbyDrivers = Array.isArray(data.onlineDrivers) ? data.onlineDrivers : [];
+        offlineDrivers = Array.isArray(data.offlineDrivers) ? data.offlineDrivers : [];
+      } else {
+        nearbyDrivers = returnedDrivers.filter((d) => d.isOnline !== false);
+        offlineDrivers = returnedDrivers.filter((d) => d.isOnline === false);
+      }
+
       if (!nearbyDrivers.some((d) => d.id === selectedDriverId)) {
         selectedDriverId = null;
       }
@@ -647,6 +844,7 @@
     } catch (err) {
       if (err && err.name === "AbortError") return;
       nearbyDrivers = [];
+      offlineDrivers = [];
       selectedDriverId = null;
       lastFinderErrorMsg = (err && err.message) || "";
       renderDriversAndMarkers(lastFinderErrorMsg);
@@ -657,32 +855,55 @@
     }
   }
 
-  function createDriverCardEntry(driver) {
-    const card = document.createElement("article");
-    card.className = `driver-card${driver.id === selectedDriverId ? " is-selected" : ""}`;
-    card.dataset.finderCard = driver.id;
-    card.dataset.meters = String(driver.distanceMeters);
+  function getDriverLocationMetric(driver) {
+    if (driver.isOnline === false) {
+      return `📍 ${t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })}`;
+    }
+    if (typeof driver.distanceMeters === "number" && Number.isFinite(driver.distanceMeters)) {
+      return `📍 ${formatDistance(driver.distanceMeters)}`;
+    }
+    return `📍 ${t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })}`;
+  }
 
-    const statusLabel =
-      driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
-    const distText = formatDistance(driver.distanceMeters);
+  function getDriverStatusLabel(driver) {
+    if (driver.isOnline === false || driver.status === "offline") {
+      return t("find.statusOfflineBadge");
+    }
+    return driver.status === "coming" ? t("map.statusComing") : t("find.statusOnlineBadge");
+  }
+
+  function createDriverCardEntry(driver) {
+    const isOffline = driver.isOnline === false;
+    const card = document.createElement("article");
+    card.className = `driver-card${!isOffline && driver.id === selectedDriverId ? " is-selected" : ""}`;
+    card.dataset.finderCard = driver.id;
+    card.dataset.meters = String(driver.distanceMeters ?? "");
+
+    const statusLabel = getDriverStatusLabel(driver);
+    const locationMetric = getDriverLocationMetric(driver);
     const callText = t("map.callDriverBtn");
     const displayName = driver.serviceName || driver.name;
-    const vehicleText = `${driver.area} • ${driver.model} • ${driver.regNo}`;
+    const vehicleIcon = getVehicleIcon(driver);
+    const vehicleTypeText = formatVehicleDisplay(driver);
+    const subArea = isOffline ? driver.registeredArea || driver.area || "—" : driver.area || "—";
+    const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
+    const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
     card.innerHTML = `
       <div class="driver-card-top">
         <div class="driver-identity">
-          <div class="driver-icon-box">🛺</div>
+          <div class="driver-icon-box">${vehicleIcon}</div>
           <div>
             <h3 class="driver-name">${escapeHtml(displayName)}</h3>
             <span class="driver-vehicle">${escapeHtml(vehicleText)}</span>
           </div>
         </div>
-        <span class="status-pill">${escapeHtml(statusLabel)}</span>
+        <span class="status-pill${isOffline ? " status-pill--offline" : ""}">${escapeHtml(statusLabel)}</span>
       </div>
       <div class="driver-metrics">
-        <span class="driver-metric tabular">📍 ${escapeHtml(distText)}</span>
+        <span class="driver-metric driver-vehicle-type-metric">${escapeHtml(vehicleTypeText)}</span>
+        <span class="driver-metric tabular">${escapeHtml(locationMetric)}</span>
+        <span class="driver-metric driver-phone-metric tabular">${escapeHtml(phoneText)}</span>
         <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
       </div>
       <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-finder-call="${escapeHtml(driver.id)}">
@@ -694,27 +915,36 @@
     const entry = {
       el: card,
       driver,
+      iconBoxEl: card.querySelector(".driver-icon-box"),
       nameEl: card.querySelector(".driver-name"),
       vehicleEl: card.querySelector(".driver-vehicle"),
       statusEl: card.querySelector(".status-pill"),
-      distEl: metricsEls[0] || null,
-      ratingEl: metricsEls[1] || null,
+      vehicleTypeEl: metricsEls[0] || null,
+      distEl: metricsEls[1] || null,
+      phoneEl: metricsEls[2] || null,
+      ratingEl: metricsEls[3] || null,
       callEl: card.querySelector("[data-finder-call]"),
       sig: [
+        isOffline ? "off" : "on",
         displayName,
+        vehicleIcon,
+        vehicleTypeText,
         vehicleText,
         statusLabel,
-        distText,
+        locationMetric,
+        phoneText,
         driver.rating,
         driver.phone,
         callText,
       ].join("\u0001"),
-      isSelected: driver.id === selectedDriverId,
+      isSelected: !isOffline && driver.id === selectedDriverId,
     };
 
     card.addEventListener("click", (e) => {
       if (e.target.closest("[data-finder-call]")) return;
-      selectDriver(entry.driver.id, { openPopup: true });
+      if (!isOffline) {
+        selectDriver(entry.driver.id, { openPopup: true });
+      }
     });
 
     entry.callEl?.addEventListener("click", (e) => {
@@ -726,24 +956,32 @@
 
   function updateDriverCardEntry(entry, driver) {
     entry.driver = driver;
-    const isSelected = driver.id === selectedDriverId;
+    const isOffline = driver.isOnline === false;
+    const isSelected = !isOffline && driver.id === selectedDriverId;
     if (entry.isSelected !== isSelected) {
       entry.el.classList.toggle("is-selected", isSelected);
       entry.isSelected = isSelected;
     }
 
-    const statusLabel =
-      driver.status === "coming" ? t("map.statusComing") : t("map.statusAvailable");
-    const distText = formatDistance(driver.distanceMeters);
+    const statusLabel = getDriverStatusLabel(driver);
+    const locationMetric = getDriverLocationMetric(driver);
     const callText = t("map.callDriverBtn");
     const displayName = driver.serviceName || driver.name;
-    const vehicleText = `${driver.area} • ${driver.model} • ${driver.regNo}`;
+    const vehicleIcon = getVehicleIcon(driver);
+    const vehicleTypeText = formatVehicleDisplay(driver);
+    const subArea = isOffline ? driver.registeredArea || driver.area || "—" : driver.area || "—";
+    const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
+    const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
     const nextSig = [
+      isOffline ? "off" : "on",
       displayName,
+      vehicleIcon,
+      vehicleTypeText,
       vehicleText,
       statusLabel,
-      distText,
+      locationMetric,
+      phoneText,
       driver.rating,
       driver.phone,
       callText,
@@ -752,19 +990,30 @@
     if (entry.sig === nextSig) return;
 
     entry.sig = nextSig;
-    entry.el.dataset.meters = String(driver.distanceMeters);
+    entry.el.dataset.meters = String(driver.distanceMeters ?? "");
+    if (entry.iconBoxEl && entry.iconBoxEl.textContent !== vehicleIcon) {
+      entry.iconBoxEl.textContent = vehicleIcon;
+    }
     if (entry.nameEl && entry.nameEl.textContent !== displayName) {
       entry.nameEl.textContent = displayName;
     }
     if (entry.vehicleEl && entry.vehicleEl.textContent !== vehicleText) {
       entry.vehicleEl.textContent = vehicleText;
     }
-    if (entry.statusEl && entry.statusEl.textContent !== statusLabel) {
-      entry.statusEl.textContent = statusLabel;
+    if (entry.statusEl) {
+      entry.statusEl.className = `status-pill${isOffline ? " status-pill--offline" : ""}`;
+      if (entry.statusEl.textContent !== statusLabel) {
+        entry.statusEl.textContent = statusLabel;
+      }
     }
-    const nextDistLabel = `📍 ${distText}`;
-    if (entry.distEl && entry.distEl.textContent !== nextDistLabel) {
-      entry.distEl.textContent = nextDistLabel;
+    if (entry.vehicleTypeEl && entry.vehicleTypeEl.textContent !== vehicleTypeText) {
+      entry.vehicleTypeEl.textContent = vehicleTypeText;
+    }
+    if (entry.distEl && entry.distEl.textContent !== locationMetric) {
+      entry.distEl.textContent = locationMetric;
+    }
+    if (entry.phoneEl && entry.phoneEl.textContent !== phoneText) {
+      entry.phoneEl.textContent = phoneText;
     }
     const nextRatingLabel = `⭐ ${driver.rating}`;
     if (entry.ratingEl && entry.ratingEl.textContent !== nextRatingLabel) {
@@ -781,19 +1030,55 @@
     }
   }
 
-  function renderDriversListIncremental(listEl) {
-    if (!listEl) return;
-
-    if (nearbyDrivers.length === 0) {
-      for (const entry of driverCardEntriesById.values()) {
+  function syncCardStack(stackEl, driversList, cacheKeyPrefix) {
+    if (!stackEl) return;
+    const activeKeys = new Set(driversList.map((d) => `${cacheKeyPrefix}:${d.id}`));
+    for (const [key, entry] of driverCardEntriesById.entries()) {
+      if (key.startsWith(`${cacheKeyPrefix}:`) && !activeKeys.has(key)) {
         entry.el.remove();
+        driverCardEntriesById.delete(key);
       }
-      driverCardEntriesById.clear();
+    }
+
+    driversList.forEach((driver, index) => {
+      const key = `${cacheKeyPrefix}:${driver.id}`;
+      let entry = driverCardEntriesById.get(key);
+      if (!entry) {
+        entry = createDriverCardEntry(driver);
+        driverCardEntriesById.set(key, entry);
+      } else {
+        updateDriverCardEntry(entry, driver);
+      }
+
+      const currentChildAtIndex = stackEl.children[index];
+      if (currentChildAtIndex !== entry.el) {
+        stackEl.insertBefore(entry.el, currentChildAtIndex || null);
+      }
+    });
+  }
+
+  function renderDriversListIncremental(listEl) {
+    const onlineStack = document.getElementById("finderOnlineCards") || listEl;
+    const offlineSection = document.getElementById("finderOfflineSection");
+    const offlineStack = document.getElementById("finderOfflineCards");
+    const offlineCountEl = document.getElementById("finderOfflineCount");
+    if (!onlineStack) return;
+
+    const totalCount = nearbyDrivers.length + offlineDrivers.length;
+
+    if (totalCount === 0) {
+      syncCardStack(onlineStack, [], "on");
+      syncCardStack(offlineStack, [], "off");
+      if (offlineSection) offlineSection.style.display = "none";
 
       const emptyTitle = t("map.noDriversTitle");
       const emptyBody =
         lastFinderErrorMsg ||
-        (hasSearchCoordinates ? t("map.noDriversWithGps") : t("map.noDriversNoGps"));
+        (hasLocationFilter() || activeStatusFilter === "offline"
+          ? t("find.noDriversFiltered")
+          : hasSearchCoordinates
+            ? t("map.noDriversWithGps")
+            : t("map.noDriversNoGps"));
       const emptyCta = t("map.driverDashArrow");
       const nextEmptySig = [emptyTitle, emptyBody, emptyCta].join("\u0001");
 
@@ -814,8 +1099,8 @@
         emptyNearbyCardSig = nextEmptySig;
       }
 
-      if (emptyNearbyCardEl.parentNode !== listEl) {
-        listEl.appendChild(emptyNearbyCardEl);
+      if (emptyNearbyCardEl.parentNode !== onlineStack) {
+        onlineStack.appendChild(emptyNearbyCardEl);
       }
       return;
     }
@@ -825,28 +1110,18 @@
       emptyNearbyCardSig = "";
     }
 
-    const activeIds = new Set(nearbyDrivers.map((d) => d.id));
-    for (const [id, entry] of driverCardEntriesById.entries()) {
-      if (!activeIds.has(id)) {
-        entry.el.remove();
-        driverCardEntriesById.delete(id);
+    syncCardStack(onlineStack, nearbyDrivers, "on");
+
+    if (offlineSection && offlineStack) {
+      if (offlineDrivers.length > 0 && (activeStatusFilter === "offline" || activeStatusFilter === "all")) {
+        offlineSection.style.display = "flex";
+        if (offlineCountEl) offlineCountEl.textContent = String(offlineDrivers.length);
+        syncCardStack(offlineStack, offlineDrivers, "off");
+      } else {
+        syncCardStack(offlineStack, [], "off");
+        offlineSection.style.display = "none";
       }
     }
-
-    nearbyDrivers.forEach((driver, index) => {
-      let entry = driverCardEntriesById.get(driver.id);
-      if (!entry) {
-        entry = createDriverCardEntry(driver);
-        driverCardEntriesById.set(driver.id, entry);
-      } else {
-        updateDriverCardEntry(entry, driver);
-      }
-
-      const currentChildAtIndex = listEl.children[index];
-      if (currentChildAtIndex !== entry.el) {
-        listEl.insertBefore(entry.el, currentChildAtIndex || null);
-      }
-    });
   }
 
   function renderDriversAndMarkers(errorMsg = lastFinderErrorMsg, { deferMarkersSync = false } = {}) {
@@ -855,16 +1130,37 @@
 
     const activeAreaStatus = document.getElementById("activeAreaStatus");
     if (activeAreaStatus) {
-      const nextStatusText = hasSearchCoordinates
-        ? t("find.liveAreaStatus", {
-            prefix: t("find.deviceGpsAccuracy", { acc: customerAccuracyM }),
-            count: nearbyDrivers.length,
-            suffix: nearbyDrivers.length === 1 ? "" : "s",
-          })
-        : t("find.defaultAreaStatus");
+      const selectedLocParts = [
+        locationFilters.town,
+        locationFilters.dsDivision,
+        locationFilters.district ? tDistrict(locationFilters.district) : "",
+        locationFilters.province ? tProvince(locationFilters.province) : "",
+      ].filter(Boolean);
+      const areaLabel = selectedLocParts.length
+        ? selectedLocParts.join(" • ")
+        : hasSearchCoordinates
+          ? t("find.deviceGpsAccuracy", { acc: customerAccuracyM })
+          : t("find.sriLankaMap");
+
+      let nextStatusText;
+      if (canFetchDrivers()) {
+        const total = nearbyDrivers.length + offlineDrivers.length;
+        nextStatusText = t("find.combinedSummaryStatus", {
+          area: areaLabel,
+          online: nearbyDrivers.length,
+          offline: offlineDrivers.length,
+          total,
+        });
+      } else {
+        nextStatusText = t("find.defaultAreaStatus");
+      }
       if (activeAreaStatus.textContent !== nextStatusText) {
         activeAreaStatus.textContent = nextStatusText;
       }
+    }
+
+    if (clearFiltersBtn) {
+      clearFiltersBtn.disabled = !hasAnyNonDefaultFilter();
     }
 
     const filterBar = document.querySelector(".distance-pills");
@@ -910,9 +1206,15 @@
       return;
     }
 
-    const availLabel = driver.status === "coming" ? t("map.statusComingShort") : t("map.statusAvailable");
+    const availLabel = driver.status === "coming" ? t("map.statusComingShort") : t("find.statusOnlineShort");
+    const vehicleIcon = getVehicleIcon(driver);
+    const vehicleTypeText = formatVehicleDisplay(driver);
     const bannerNameText = driver.serviceName || driver.name;
-    const bannerMetaText = `${availLabel} • ${formatDistance(driver.distanceMeters)} • ⭐ ${driver.rating}`;
+    const bannerDistText =
+      typeof driver.distanceMeters === "number"
+        ? formatDistance(driver.distanceMeters)
+        : driver.registeredArea || driver.area || "—";
+    const bannerMetaText = `${vehicleTypeText} • ${availLabel} • ${bannerDistText} • 📞 ${driver.phone || ""}`;
     const callBtnText = t("map.callDriverBtn");
     const mobileCallText = t("find.mobileCallDriver");
     const nextSig = [
@@ -932,9 +1234,12 @@
     if (selectedBannerSig === nextSig) return;
     selectedBannerSig = nextSig;
 
+    const bannerAvatar = document.getElementById("bannerVehicleAvatar");
     const bannerName = document.getElementById("bannerDriverName");
     const bannerMeta = document.getElementById("bannerDriverMeta");
     const bannerCallBtn = document.getElementById("bannerCallBtn");
+
+    if (bannerAvatar) bannerAvatar.textContent = vehicleIcon;
 
     if (bannerName) bannerName.textContent = bannerNameText;
     if (bannerMeta) bannerMeta.textContent = bannerMetaText;
@@ -952,8 +1257,8 @@
   function selectDriver(driverId, { openPopup = false } = {}) {
     selectedDriverId = driverId;
 
-    for (const [id, cardEntry] of driverCardEntriesById.entries()) {
-      const nextSel = id === driverId;
+    for (const [key, cardEntry] of driverCardEntriesById.entries()) {
+      const nextSel = key.startsWith("on:") && cardEntry.driver && cardEntry.driver.id === driverId;
       if (cardEntry.isSelected !== nextSel) {
         cardEntry.el.classList.toggle("is-selected", nextSel);
         cardEntry.isSelected = nextSel;
@@ -1000,6 +1305,75 @@
     });
   });
 
+  // Vehicle type filter pills
+  const vehicleFilterButtons = document.querySelectorAll("#finderVehicleFilter [data-vehicle-type]");
+  vehicleFilterButtons.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      activeVehicleType = pill.dataset.vehicleType || "all";
+      vehicleFilterButtons.forEach((p) => p.classList.toggle("is-active", p === pill));
+      if (canFetchDrivers()) {
+        fetchAndRenderNearbyDrivers({ fitBounds: true });
+        startPolling();
+      } else {
+        renderDriversAndMarkers();
+      }
+    });
+  });
+
+  // Location & Status filters
+  function triggerFilterFetch() {
+    syncLocationFilterDropdowns();
+    if (canFetchDrivers()) {
+      fetchAndRenderNearbyDrivers({ fitBounds: true });
+      startPolling();
+    } else {
+      nearbyDrivers = [];
+      offlineDrivers = [];
+      selectedDriverId = null;
+      renderDriversAndMarkers();
+    }
+  }
+
+  filterProvinceEl?.addEventListener("change", () => {
+    locationFilters.province = filterProvinceEl.value || "";
+    locationFilters.district = "";
+    locationFilters.dsDivision = "";
+    locationFilters.town = "";
+    triggerFilterFetch();
+  });
+
+  filterDistrictEl?.addEventListener("change", () => {
+    locationFilters.district = filterDistrictEl.value || "";
+    locationFilters.dsDivision = "";
+    locationFilters.town = "";
+    triggerFilterFetch();
+  });
+
+  filterDsDivisionEl?.addEventListener("change", () => {
+    locationFilters.dsDivision = filterDsDivisionEl.value || "";
+    locationFilters.town = "";
+    triggerFilterFetch();
+  });
+
+  filterTownEl?.addEventListener("change", () => {
+    locationFilters.town = filterTownEl.value || "";
+    triggerFilterFetch();
+  });
+
+  filterStatusEl?.addEventListener("change", () => {
+    activeStatusFilter = filterStatusEl.value || "all";
+    triggerFilterFetch();
+  });
+
+  clearFiltersBtn?.addEventListener("click", () => {
+    locationFilters = { province: "", district: "", dsDivision: "", town: "" };
+    activeStatusFilter = "all";
+    activeVehicleType = "all";
+    if (filterStatusEl) filterStatusEl.value = "all";
+    vehicleFilterButtons.forEach((p) => p.classList.toggle("is-active", p.dataset.vehicleType === "all"));
+    triggerFilterFetch();
+  });
+
   /* ------------------------------------------------------------------------
      Direct Phone Call Modal (tel: link ONLY — zero WhatsApp chat)
      ------------------------------------------------------------------------ */
@@ -1044,17 +1418,23 @@
 
   function handleCallClick(e, driver) {
     if (e) e.preventDefault();
-    selectDriver(driver.id);
+    const isOffline = driver.isOnline === false;
+    if (!isOffline) {
+      selectDriver(driver.id);
+      fetch("/api/driver-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          driverId: driver.id,
+          customerLatitude: customerLat,
+          customerLongitude: customerLng,
+        }),
+      }).catch(() => {});
+    }
 
-    fetch("/api/driver-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        driverId: driver.id,
-        customerLatitude: customerLat,
-        customerLongitude: customerLng,
-      }),
-    }).catch(() => {});
+    const detailLine = isOffline
+      ? `${t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })} • ⭐ ${driver.rating}`
+      : `${driver.area || "—"} • ${typeof driver.distanceMeters === "number" ? formatDistance(driver.distanceMeters) : t("find.registeredAreaValue", { area: driver.registeredArea || driver.area || "—" })} • ⭐ ${driver.rating}`;
 
     openModal({
       title: t("map.callModalTitle", { name: driver.serviceName || driver.name }),
@@ -1062,7 +1442,7 @@
         <p>${t("map.callModalBody")}</p>
         <div class="modal-call-box">
           <strong>📞 ${escapeHtml(driver.phone)}</strong>
-          <span>${escapeHtml(driver.area)} • ${escapeHtml(formatDistance(driver.distanceMeters))} • ⭐ ${escapeHtml(driver.rating)}</span>
+          <span>${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(detailLine)}</span>
         </div>
       `,
       actions: [
@@ -1080,7 +1460,8 @@
     });
   }
 
-  // Boot immediately with real Sri Lanka OpenStreetMap view (zero fake location or fake drivers)
+  // Boot immediately with real Sri Lanka OpenStreetMap view and location dropdowns
+  syncLocationFilterDropdowns();
   enterFinderWorkspace({
     lat: null,
     lng: null,
@@ -1090,6 +1471,7 @@
 
   if (window.AtoZI18n) {
     window.AtoZI18n.onChange(() => {
+      syncLocationFilterDropdowns();
       renderDriversAndMarkers();
     });
   }

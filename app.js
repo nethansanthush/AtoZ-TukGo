@@ -116,13 +116,35 @@
     });
   }
 
+  function getDriverVehicleCode(driver) {
+    if (window.AtoZVehicleTypes) {
+      return window.AtoZVehicleTypes.normalizeStoredVehicleType(
+        driver && (driver.vehicleType || driver.vehicle_type || driver.vehicle)
+      );
+    }
+    return "three_wheel";
+  }
+
+  function getDriverVehicleIcon(driver) {
+    return window.AtoZVehicleTypes
+      ? window.AtoZVehicleTypes.getVehicleIcon(getDriverVehicleCode(driver))
+      : "🛺";
+  }
+
+  function getDriverVehicleDisplay(driver) {
+    return window.AtoZVehicleTypes
+      ? window.AtoZVehicleTypes.formatVehicleDisplay(getDriverVehicleCode(driver), t)
+      : "🛺 Three Wheel / Tuk";
+  }
+
   function buildHomeDriverIcon(driver, isSelected) {
+    const icon = getDriverVehicleIcon(driver);
     const label = `${escapeHtml(driver.name)} • ${escapeHtml(formatShortDist(driver.distanceMeters))}`;
     return window.L.divIcon({
       className: "atoz-leaflet-div-icon",
       html: `
         <button type="button" class="pin-tuk-btn${isSelected ? " is-selected" : ""}">
-          🛺 <span class="tabular">${label}</span>
+          ${icon} <span class="tabular">${label}</span>
         </button>
       `,
       iconSize: [148, 36],
@@ -138,6 +160,7 @@
     wrap.innerHTML = `
       <strong>${escapeHtml(driver.serviceName || driver.name)}</strong>
       <div class="tuk-popup-meta">
+        <span>${escapeHtml(getDriverVehicleDisplay(driver))}</span>
         <span>${escapeHtml(statusText)}</span>
         <span class="tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
         <span class="tabular">⭐ ${escapeHtml(driver.rating)}</span>
@@ -277,7 +300,7 @@
       card.innerHTML = `
         <div class="driver-card-top">
           <div class="driver-identity">
-            <div class="driver-icon-box">🛺</div>
+            <div class="driver-icon-box">${getDriverVehicleIcon(driver)}</div>
             <div>
               <h4 class="driver-name">${escapeHtml(driver.serviceName || driver.name)}</h4>
               <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
@@ -286,7 +309,9 @@
           <span class="status-pill">${escapeHtml(statusLabel)}</span>
         </div>
         <div class="driver-metrics">
+          <span class="driver-metric">${escapeHtml(getDriverVehicleDisplay(driver))}</span>
           <span class="driver-metric tabular">📍 ${escapeHtml(formatDistance(driver.distanceMeters))}</span>
+          <span class="driver-metric tabular">📞 ${escapeHtml(driver.phone || "")}</span>
           <span class="driver-metric tabular">⭐ ${escapeHtml(driver.rating)}</span>
         </div>
         <a href="${toTelHref(driver.phone)}" class="btn btn-primary call-driver-btn" data-home-call="${escapeHtml(driver.id)}">

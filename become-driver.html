@@ -204,9 +204,14 @@
                   <input class="form-input" id="vehicleReg" type="text" data-i18n-placeholder="reg.vehicleRegPh" placeholder="e.g. WP ABC-1234" required />
                 </div>
                 <div class="form-field">
-                  <label for="vehicleType" data-i18n="reg.vehicleType">Vehicle Type</label>
-                  <select class="form-select" id="vehicleType">
-                    <option value="Tuk / Three-Wheeler" selected data-i18n="reg.vehicleTypeTuk">Tuk / Three-Wheeler</option>
+                  <label for="vehicleType"><span data-i18n="reg.vehicleType">Vehicle Type</span> <span aria-hidden="true">*</span></label>
+                  <select class="form-select" id="vehicleType" required>
+                    <option value="" selected disabled data-i18n="reg.selectVehicleType">Select Vehicle Type</option>
+                    <option value="three_wheel" data-i18n="vehicle.three_wheel">Three Wheel / Tuk</option>
+                    <option value="bike" data-i18n="vehicle.bike">Bike / Motorcycle</option>
+                    <option value="car" data-i18n="vehicle.car">Car</option>
+                    <option value="van" data-i18n="vehicle.van">Van</option>
+                    <option value="lorry" data-i18n="vehicle.lorry">Transport Lorry</option>
                   </select>
                 </div>
                 <div class="form-field">
@@ -359,6 +364,7 @@
         </p>
 
         <div class="app-id-box tabular" id="submittedAppIdBox" style="display:none;"></div>
+        <div class="app-id-box" id="submittedVehicleTypeBox" style="display:none;margin-top:8px;"></div>
 
         <div style="display:flex;flex-direction:column;gap:12px;max-width:340px;margin:18px auto 0;">
           <a href="application-status.html" class="btn btn-primary btn-lg btn-block" data-i18n="reg.viewStatusBtn">View Application Status</a>
@@ -412,6 +418,7 @@
   </footer>
 
   <script src="sl-locations.js"></script>
+  <script src="vehicle-types.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="pwa.js"></script>
   <script src="become-driver.js"></script>

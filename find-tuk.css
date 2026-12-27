@@ -378,6 +378,152 @@
   color: var(--white);
 }
 
+.finder-filters-card {
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.finder-filter-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.finder-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.finder-filter-field label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--slate-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.finder-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--white);
+  color: var(--black);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.finder-select:disabled {
+  background-color: var(--slate-50, #F8FAFC);
+  color: var(--slate-400, #94A3B8);
+  cursor: not-allowed;
+}
+
+.finder-filter-actions {
+  justify-content: flex-end;
+}
+
+.finder-clear-btn {
+  min-height: 40px;
+  width: 100%;
+}
+
+.vehicle-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.vehicle-filter-label {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--slate-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vehicle-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+
+.vehicle-pill.is-active {
+  background-color: var(--green-primary);
+  color: var(--white);
+}
+
+.finder-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.offline-drivers-section {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.offline-drivers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.offline-drivers-heading {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--slate-700, #334155);
+}
+
+.offline-drivers-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--slate-100, #F1F5F9);
+  color: var(--slate-700, #334155);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.status-pill--offline {
+  background-color: #F1F5F9;
+  color: #475569;
+  border-color: #CBD5E1;
+}
+
 /* Large Modern Sri Lanka Map Layout */
 .finder-split-grid {
   display: grid;

@@ -1056,6 +1056,30 @@
   border: 1px solid var(--border);
 }
 
+.mgmt-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+
+.mgmt-search-row .mgmt-search-input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.mgmt-vehicle-filter-field {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
+
+@media (max-width: 600px) {
+  .mgmt-vehicle-filter-field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
 .mgmt-filter-field {
   display: flex;
   flex-direction: column;

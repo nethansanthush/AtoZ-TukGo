@@ -3,6 +3,15 @@
   const tProvince = (name) => (window.AtoZI18n ? window.AtoZI18n.tProvince(name) : name);
   const tDistrict = (name) => (window.AtoZI18n ? window.AtoZI18n.tDistrict(name) : name);
   const locApi = window.AtoZSriLankaLocations || null;
+  const vehicleApi = window.AtoZVehicleTypes || null;
+  const getVehicleCode = (d) =>
+    vehicleApi
+      ? vehicleApi.normalizeStoredVehicleType(d && (d.vehicleType || d.vehicle_type))
+      : "three_wheel";
+  const formatVehicleDisplay = (d) =>
+    vehicleApi ? vehicleApi.formatVehicleDisplay(getVehicleCode(d), t) : "🛺 Three Wheel / Tuk";
+  const getVehicleLabel = (d) =>
+    vehicleApi ? vehicleApi.getVehicleLabel(getVehicleCode(d), t) : "Three Wheel / Tuk";
 
   // Mobile Menu Drawer
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
@@ -107,6 +116,7 @@
   const mgmtFilterDsDivision = document.getElementById("mgmtFilterDsDivision");
   const mgmtFilterTown = document.getElementById("mgmtFilterTown");
   const mgmtClearLocationFiltersBtn = document.getElementById("mgmtClearLocationFiltersBtn");
+  const mgmtFilterVehicleType = document.getElementById("mgmtFilterVehicleType");
   const mgmtFilterPills = document.getElementById("mgmtFilterPills");
   const mgmtListCount = document.getElementById("mgmtListCount");
 
@@ -148,6 +158,7 @@
 
   let activeSection = "dashboard";
   let activeFilter = "all";
+  let activeVehicleTypeFilter = "";
   let searchQuery = "";
   let locationFilters = {
     province: "",
@@ -431,7 +442,8 @@
         locationFilters.province ||
           locationFilters.district ||
           locationFilters.dsDivision ||
-          locationFilters.town
+          locationFilters.town ||
+          activeVehicleTypeFilter
       );
       mgmtClearLocationFiltersBtn.disabled = !hasAnyLocationFilter;
     }
@@ -439,6 +451,8 @@
 
   function clearLocationFilters(shouldRender = true) {
     locationFilters = { province: "", district: "", dsDivision: "", town: "" };
+    activeVehicleTypeFilter = "";
+    if (mgmtFilterVehicleType) mgmtFilterVehicleType.value = "";
     syncLocationFilterDropdowns();
     if (shouldRender) {
       renderDriverList();
@@ -451,6 +465,7 @@
     if (locationFilters.district && driver.district !== locationFilters.district) return false;
     if (locationFilters.dsDivision && driver.dsDivision !== locationFilters.dsDivision) return false;
     if (locationFilters.town && driver.town !== locationFilters.town) return false;
+    if (activeVehicleTypeFilter && getVehicleCode(driver) !== activeVehicleTypeFilter) return false;
     return true;
   }
 
@@ -463,6 +478,8 @@
       driver.name,
       driver.phone,
       driver.regNo,
+      driver.vehicleType,
+      getVehicleLabel(driver),
       driver.area,
       driver.province,
       driver.district,
@@ -514,7 +531,7 @@
             <div class="mgmt-driver-head">
               <div>
                 <strong>${escapeHtml(driver.name)}</strong>
-                <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")}</div>
+                <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")}</div>
               </div>
               <button type="button" class="btn btn-primary btn-sm" data-view-driver="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewBtn"))}</button>
             </div>
@@ -643,7 +660,7 @@
         </div>
         <div class="detail-block">
           <h4>${escapeHtml(t("admin.vehicleGpsHeading"))}</h4>
-          <p><strong>${escapeHtml(t("admin.vehicleLabel"))}</strong> ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")}</p>
+          <p><strong>${escapeHtml(t("admin.vehicleLabel"))}</strong> ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")}</p>
           <p><strong>${escapeHtml(t("admin.modelColour"))}</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
           <p><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
           <p><strong>${escapeHtml(t("admin.filterProvince"))}:</strong> ${escapeHtml(driver.province || t("admin.notAssigned"))}</p>
@@ -1194,7 +1211,7 @@
             <article class="application-card ${isSelected ? "is-selected" : ""}" data-applicant-id="${escapeHtml(driver.id)}">
               <div class="application-card-main">
                 <h4>${escapeHtml(driver.name)}</h4>
-                <p>🛺 ${escapeHtml(driver.vehicleType || "Tuk")} • ${escapeHtml(driver.regNo || "—")} • ${escapeHtml(driver.area || "—")}</p>
+                <p>${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")} • ${escapeHtml(driver.area || "—")}</p>
                 <p>📞 ${escapeHtml(driver.phone || "—")} • ID: ${escapeHtml(driver.appId || driver.id)}</p>
               </div>
               <div class="application-card-side" style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
@@ -1323,7 +1340,7 @@
     if (revPhone) revPhone.textContent = driver.phone || "—";
     if (revWhatsapp) revWhatsapp.textContent = driver.whatsapp || driver.phone || "—";
     if (revNic) revNic.textContent = driver.nic || "—";
-    if (revVehicle) revVehicle.textContent = driver.vehicleType || "Tuk / Three-Wheeler";
+    if (revVehicle) revVehicle.textContent = formatVehicleDisplay(driver);
     if (revReg) revReg.textContent = driver.regNo || "—";
     if (revModel) revModel.textContent = `${driver.model || "Bajaj RE"} (${driver.colour || "Green & Black"})`;
     if (revArea) {
@@ -1540,6 +1557,13 @@
 
   mgmtClearLocationFiltersBtn?.addEventListener("click", () => {
     clearLocationFilters(true);
+  });
+
+  mgmtFilterVehicleType?.addEventListener("change", () => {
+    activeVehicleTypeFilter = mgmtFilterVehicleType.value || "";
+    syncLocationFilterDropdowns();
+    renderDriverList();
+    renderDetailPanel();
   });
 
   // Drivers section filter & search

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title data-i18n="meta.findTitle">Find a Tuk Near You — AtoZ TukGo | Sri Lanka Nearby Tuk Finder</title>
-  <meta name="description" data-i18n-content="meta.findDesc" content="Allow location or choose a Sri Lankan city to discover nearby available Tuk drivers and call them directly." />
+  <title data-i18n="meta.findTitle">Find a Vehicle Near You — AtoZ TukGo | Sri Lanka Local Transport Finder</title>
+  <meta name="description" data-i18n-content="meta.findDesc" content="Allow location or choose a Sri Lankan area to find available online or registered vehicles and call drivers directly." />
   <meta name="theme-color" content="#0D9448" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -94,7 +94,7 @@
         <a href="index.html" class="back-home-link" data-i18n="find.backHome">← Back to Homepage</a>
         <span class="step-indicator-pill">
           <span class="accent-dot"></span>
-          <span data-i18n="find.stepPill">Nearby Tuk Finder • Live Sri Lanka Map</span>
+          <span data-i18n="find.stepPill">Find a Vehicle • Live Sri Lanka Map</span>
         </span>
       </div>
 
@@ -105,11 +105,11 @@
         <div class="location-gate-card" id="locationGateCard">
           <div id="gateDefaultContent">
             <div class="gate-icon-ring" aria-hidden="true">📍</div>
-            <span class="gate-kicker" data-i18n="find.kicker">🇱🇰 Sri Lanka Tuk Discovery</span>
+            <span class="gate-kicker" data-i18n="find.kicker">🇱🇰 Sri Lanka Vehicle Discovery</span>
             <h1 class="gate-title" id="allowLocationTitle" data-i18n="find.gateTitle">Allow Location</h1>
-            <p class="gate-lead" data-i18n="find.gateLead">Find Tuk drivers near your current location</p>
+            <p class="gate-lead" data-i18n="find.gateLead">Find vehicles near your current location</p>
             <p class="gate-desc" data-i18n="find.gateDesc">
-              Allow location access to discover available Tuk drivers near you.
+              Allow location access or select a Sri Lankan area below to find online and registered drivers.
             </p>
 
             <div class="gate-actions">
@@ -128,23 +128,23 @@
           <!-- Locating State -->
           <div class="locating-overlay" id="locatingOverlay" aria-live="polite">
             <div class="locating-spinner" aria-hidden="true"></div>
-            <h2 style="margin:0 0 8px;font-size:1.35rem;font-weight:800;" data-i18n="find.locatingTitle">Finding Nearby Tuks in Sri Lanka...</h2>
+            <h2 style="margin:0 0 8px;font-size:1.35rem;font-weight:800;" data-i18n="find.locatingTitle">Finding Nearby Vehicles in Sri Lanka...</h2>
             <p style="margin:0;color:var(--slate-600);" data-i18n="find.locatingDesc">Checking live available drivers near your location</p>
           </div>
         </div>
       </section>
 
       <!-- =================================================================
-           STAGE 2: LARGE SRI LANKA MAP + NEARBY TUK DRIVERS
+           STAGE 2: LARGE SRI LANKA MAP + NEARBY DRIVERS
            ================================================================= -->
-      <section class="finder-workspace is-active" id="finderWorkspace" aria-label="Nearby Tuk Drivers on Sri Lanka Map">
+      <section class="finder-workspace is-active" id="finderWorkspace" aria-label="Find a Vehicle on Sri Lanka Map">
         <!-- Active Location Bar -->
         <div class="active-location-bar">
           <div class="location-status-group">
             <div class="location-pin-badge">📍</div>
             <div>
               <strong id="activeAreaHeading" data-i18n="find.sriLankaMap">Sri Lanka Map</strong>
-              <span id="activeAreaStatus" data-i18n="find.defaultAreaStatus">Allow location access to discover nearby available Tuk drivers.</span>
+              <span id="activeAreaStatus" data-i18n="find.defaultAreaStatus">Allow GPS or filter by Sri Lankan location, status, and vehicle type below.</span>
             </div>
           </div>
           <div class="location-controls">
@@ -165,6 +165,61 @@
           <div class="map-view-toggle" role="group" aria-label="Sri Lanka Map View">
             <button type="button" class="view-btn" id="finderStreetBtn" data-i18n="map.nearMe">Near Me</button>
             <button type="button" class="view-btn is-active" id="finderIslandBtn" data-i18n="map.allSriLanka">All Sri Lanka</button>
+          </div>
+        </div>
+
+        <!-- Unified Location, Online/Offline Status & Vehicle Type Filters -->
+        <div class="finder-filters-card" aria-label="Driver Search Filters">
+          <div class="finder-filter-controls-grid">
+            <div class="finder-filter-field">
+              <label for="finderFilterProvince" data-i18n="admin.filterProvince">Province</label>
+              <select id="finderFilterProvince" class="finder-select">
+                <option value="" data-i18n="admin.allProvinces">All Provinces</option>
+              </select>
+            </div>
+            <div class="finder-filter-field">
+              <label for="finderFilterDistrict" data-i18n="admin.filterDistrict">District</label>
+              <select id="finderFilterDistrict" class="finder-select" disabled>
+                <option value="" data-i18n="admin.allDistricts">All Districts</option>
+              </select>
+            </div>
+            <div class="finder-filter-field">
+              <label for="finderFilterDsDivision" data-i18n="admin.filterDsDivision">DS Division</label>
+              <select id="finderFilterDsDivision" class="finder-select" disabled>
+                <option value="" data-i18n="admin.allDsDivisions">All DS Divisions</option>
+              </select>
+            </div>
+            <div class="finder-filter-field">
+              <label for="finderFilterTown" data-i18n="admin.filterTown">Town</label>
+              <select id="finderFilterTown" class="finder-select" disabled>
+                <option value="" data-i18n="admin.allTowns">All Towns</option>
+              </select>
+            </div>
+            <div class="finder-filter-field">
+              <label for="finderFilterStatus" data-i18n="find.statusLabel">Status</label>
+              <select id="finderFilterStatus" class="finder-select">
+                <option value="all" selected data-i18n="find.statusAll">All</option>
+                <option value="online" data-i18n="find.statusOnlineOpt">🟢 Online</option>
+                <option value="offline" data-i18n="find.statusOfflineOpt">⚪ Offline</option>
+              </select>
+            </div>
+            <div class="finder-filter-field finder-filter-actions">
+              <button type="button" id="finderClearFiltersBtn" class="btn btn-outline btn-sm finder-clear-btn" data-i18n="admin.clearFilters" disabled>
+                Clear Filters
+              </button>
+            </div>
+          </div>
+
+          <div class="vehicle-filter-bar">
+            <span class="vehicle-filter-label" data-i18n="vehicle.label">Vehicle Type</span>
+            <div class="vehicle-filter-pills" id="finderVehicleFilter" role="group" data-i18n-aria="find.vehicleFilterAria" aria-label="Filter by Vehicle Type">
+              <button type="button" class="distance-pill vehicle-pill is-active" data-vehicle-type="all" data-i18n="vehicle.all">All Vehicles</button>
+              <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="three_wheel">🛺 <span data-i18n="vehicle.three_wheel">Three Wheel / Tuk</span></button>
+              <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="bike">🏍️ <span data-i18n="vehicle.bike">Bike / Motorcycle</span></button>
+              <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="car">🚗 <span data-i18n="vehicle.car">Car</span></button>
+              <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="van">🚐 <span data-i18n="vehicle.van">Van</span></button>
+              <button type="button" class="distance-pill vehicle-pill" data-vehicle-type="lorry">🚚 <span data-i18n="vehicle.lorry">Transport Lorry</span></button>
+            </div>
           </div>
         </div>
 
@@ -191,10 +246,10 @@
 
             <div class="map-selected-banner" id="mapSelectedBanner" style="display:none;">
               <div class="map-selected-info">
-                <div class="tuk-avatar" style="width:40px;height:40px;font-size:1.25rem;">🛺</div>
+                <div class="tuk-avatar" id="bannerVehicleAvatar" style="width:40px;height:40px;font-size:1.25rem;">🛺</div>
                 <div>
                   <strong id="bannerDriverName" data-i18n="find.bannerSelectDriver">Select a Driver</strong>
-                  <span id="bannerDriverMeta" data-i18n="find.bannerTapMarker">Tap a 🛺 marker on the map</span>
+                  <span id="bannerDriverMeta" data-i18n="find.bannerTapMarker">Tap a vehicle marker on the map</span>
                 </div>
               </div>
               <a href="#" class="btn btn-primary btn-sm" id="bannerCallBtn" data-i18n="map.callDriverBtn">
@@ -212,11 +267,19 @@
             </div>
           </div>
 
-          <!-- Nearby Tuk Drivers Panel (Populated exclusively from GET /api/drivers/nearby) -->
+          <!-- Drivers Panel (Online GPS + Registered Offline Drivers) -->
           <div class="finder-drivers-list" id="finderDriversList">
             <div class="drivers-panel-header">
-              <h2 style="margin:0;font-size:1.3125rem;font-weight:800;" data-i18n="map.nearbyDriversHeading">Nearby Tuk Drivers</h2>
+              <h2 style="margin:0;font-size:1.3125rem;font-weight:800;" data-i18n="map.nearbyDriversHeading">Nearby Drivers</h2>
               <span class="call-only-badge" data-i18n="map.phoneCallOnly">📞 Phone Call Only</span>
+            </div>
+            <div id="finderOnlineCards" class="finder-cards-stack"></div>
+            <div id="finderOfflineSection" class="offline-drivers-section" style="display:none;">
+              <div class="offline-drivers-header">
+                <span class="offline-drivers-heading" data-i18n="find.offlineDriversHeading">⚪ Offline Drivers</span>
+                <span class="offline-drivers-count" id="finderOfflineCount">0</span>
+              </div>
+              <div id="finderOfflineCards" class="finder-cards-stack"></div>
             </div>
           </div>
         </div>
@@ -293,6 +356,8 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="sl-locations.js"></script>
+  <script src="vehicle-types.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="pwa.js"></script>
   <script src="find-tuk.js"></script>

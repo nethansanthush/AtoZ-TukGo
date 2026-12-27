@@ -18,6 +18,12 @@ const {
 } = require("./auth");
 const { validateCoordinates, haversineMeters } = require("./geo");
 const { validateLocationHierarchy } = require("../sl-locations");
+const {
+  parseStrictVehicleType,
+  parseNearbyVehicleFilter,
+  normalizeStoredVehicleType,
+  getVehicleMeta,
+} = require("../vehicle-types");
 const { createStore, createRateLimiter } = require("./repos");
 
 const MIME_TYPES = {
@@ -139,6 +145,7 @@ function readJsonBody(req, maxBytes = 65536) {
 }
 
 function toDriverSelfDto(row) {
+  const vehicleType = normalizeStoredVehicleType(row.vehicle_type);
   return {
     id: row.id,
     appId: row.app_id,
@@ -147,7 +154,8 @@ function toDriverSelfDto(row) {
     serviceName: row.service_name,
     phone: row.phone,
     whatsapp: row.whatsapp,
-    vehicleType: row.vehicle_type,
+    vehicleType,
+    vehicle_type: vehicleType,
     regNo: row.reg_no,
     model: row.model,
     colour: row.colour,
@@ -194,32 +202,81 @@ function toAdminDriverDto(row, nowMs, maxAgeMs) {
   };
 }
 
-function toCustomerNearbyDto(row, distanceMeters, nowMs) {
+function parseCustomerStatusFilter(rawStatus) {
+  if (rawStatus === null || rawStatus === undefined) return "online";
+  const norm = String(rawStatus).trim().toLowerCase();
+  if (!norm) return "online";
+  if (norm === "all" || norm === "online" || norm === "offline") return norm;
+  return null;
+}
+
+function parseLocationFilterParams(searchParams) {
+  const clean = (key, altKey) => {
+    const raw = searchParams.get(key) ?? (altKey ? searchParams.get(altKey) : null);
+    return typeof raw === "string" ? raw.trim() : "";
+  };
+  return {
+    province: clean("province"),
+    district: clean("district"),
+    dsDivision: clean("dsDivision", "ds_division"),
+    town: clean("town"),
+  };
+}
+
+function matchesRegisteredLocation(row, loc) {
+  if (loc.province && String(row.province || "").trim() !== loc.province) return false;
+  if (loc.district && String(row.district || "").trim() !== loc.district) return false;
+  if (loc.dsDivision && String(row.ds_division || "").trim() !== loc.dsDivision) return false;
+  if (loc.town && String(row.town || "").trim() !== loc.town) return false;
+  return true;
+}
+
+function formatRegisteredArea(row) {
+  const parts = [row.town, row.ds_division, row.district, row.province]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter(Boolean);
+  return row.area || parts.join(", ") || parts[0] || "";
+}
+
+function toCustomerDriverDto(row, { distanceMeters = null, nowMs = Date.now(), isOnline = true } = {}) {
   const ageSec =
-    typeof row.latest_location_at === "number"
+    isOnline && typeof row.latest_location_at === "number"
       ? Math.max(0, Math.round((nowMs - row.latest_location_at) / 1000))
       : null;
+  const vehicleType = normalizeStoredVehicleType(row.vehicle_type);
 
   return {
     id: row.id,
     name: row.first_name,
     fullName: row.name,
     serviceName: row.service_name,
-    vehicle: row.vehicle_type,
+    vehicle: vehicleType,
+    vehicleType,
+    vehicle_type: vehicleType,
     model: row.model,
     colour: row.colour,
     regNo: row.reg_no,
     area: row.area,
+    province: row.province || null,
+    district: row.district || null,
+    dsDivision: row.ds_division || null,
+    town: row.town || null,
+    registeredArea: formatRegisteredArea(row),
     rating: row.rating,
     phone: row.phone,
     photoUrl: row.photo_url,
-    status: row.availability_status,
-    latitude: row.latest_latitude,
-    longitude: row.latest_longitude,
-    accuracy: row.latest_accuracy,
-    distanceMeters,
+    isOnline: Boolean(isOnline),
+    status: isOnline ? row.availability_status : "offline",
+    latitude: isOnline ? row.latest_latitude : null,
+    longitude: isOnline ? row.latest_longitude : null,
+    accuracy: isOnline ? row.latest_accuracy : null,
+    distanceMeters: isOnline ? distanceMeters : null,
     locationAgeSeconds: ageSec,
   };
+}
+
+function toCustomerNearbyDto(row, distanceMeters, nowMs) {
+  return toCustomerDriverDto(row, { distanceMeters, nowMs, isOnline: true });
 }
 
 function serveStaticFile(req, res, pathname, rootDir) {
@@ -1030,23 +1087,59 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
       }
 
       // ------------------------------------------------------------------
-      // GET /api/drivers/nearby?lat=...&lng=...&radius=5000
+      // GET /api/drivers/nearby?lat=...&lng=...&radius=5000(&vehicleType=...&status=...&province=...&district=...&dsDivision=...&town=...)
       // ------------------------------------------------------------------
       if (method === "GET" && pathname === "/api/drivers/nearby") {
         const latParam = parsedUrl.searchParams.get("lat");
         const lngParam = parsedUrl.searchParams.get("lng");
         const radiusParam = parsedUrl.searchParams.get("radius");
-
-        if (latParam === null || lngParam === null) {
-          sendJson(res, 400, { error: "Query parameters 'lat' and 'lng' are required." });
+        const rawVehicleFilter =
+          parsedUrl.searchParams.get("vehicleType") ?? parsedUrl.searchParams.get("vehicle_type");
+        const vehicleFilter = parseNearbyVehicleFilter(rawVehicleFilter);
+        if (vehicleFilter === null) {
+          sendJson(res, 400, {
+            error: "Invalid vehicleType. Allowed values: three_wheel, bike, car, van, lorry.",
+          });
           return;
         }
 
-        const latNum = Number(latParam);
-        const lngNum = Number(lngParam);
-        const check = validateCoordinates(latNum, lngNum);
-        if (!check.valid) {
-          sendJson(res, 400, { error: check.error });
+        const statusFilter = parseCustomerStatusFilter(parsedUrl.searchParams.get("status"));
+        if (statusFilter === null) {
+          sendJson(res, 400, {
+            error: "Invalid status filter. Allowed values: all, online, offline.",
+          });
+          return;
+        }
+
+        const locationFilter = parseLocationFilterParams(parsedUrl.searchParams);
+        const hasLocationFilter = Boolean(
+          locationFilter.province ||
+            locationFilter.district ||
+            locationFilter.dsDivision ||
+            locationFilter.town
+        );
+
+        const hasLatParam = latParam !== null && latParam !== "";
+        const hasLngParam = lngParam !== null && lngParam !== "";
+        let hasCoords = false;
+        let customerLatNum = null;
+        let customerLngNum = null;
+
+        if (hasLatParam || hasLngParam) {
+          if (!hasLatParam || !hasLngParam) {
+            sendJson(res, 400, { error: "Query parameters 'lat' and 'lng' are required." });
+            return;
+          }
+          const check = validateCoordinates(Number(latParam), Number(lngParam));
+          if (!check.valid) {
+            sendJson(res, 400, { error: check.error });
+            return;
+          }
+          hasCoords = true;
+          customerLatNum = check.latitude;
+          customerLngNum = check.longitude;
+        } else if (!hasLocationFilter && statusFilter !== "offline") {
+          sendJson(res, 400, { error: "Query parameters 'lat' and 'lng' are required." });
           return;
         }
 
@@ -1061,32 +1154,78 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
 
         const now = Date.now();
         const freshCutoff = now - maxAgeMs;
+        const includeOnline = statusFilter === "online" || statusFilter === "all";
+        const includeOffline = statusFilter === "offline" || statusFilter === "all";
 
-        const candidates = await activeStore.findFreshEligibleDrivers(freshCutoff);
-
-        const nearby = [];
-        for (const row of candidates) {
-          const distanceMeters = haversineMeters(
-            check.latitude,
-            check.longitude,
-            row.latest_latitude,
-            row.latest_longitude
-          );
-          if (distanceMeters <= radiusMeters) {
-            nearby.push(toCustomerNearbyDto(row, distanceMeters, now));
+        const onlineDrivers = [];
+        if (includeOnline) {
+          const candidates = await activeStore.findFreshEligibleDrivers(freshCutoff);
+          for (const row of candidates) {
+            if (vehicleFilter && normalizeStoredVehicleType(row.vehicle_type) !== vehicleFilter) {
+              continue;
+            }
+            if (hasLocationFilter && !matchesRegisteredLocation(row, locationFilter)) {
+              continue;
+            }
+            const distanceMeters = hasCoords
+              ? haversineMeters(customerLatNum, customerLngNum, row.latest_latitude, row.latest_longitude)
+              : null;
+            if (!hasLocationFilter && (!hasCoords || distanceMeters > radiusMeters)) {
+              continue;
+            }
+            onlineDrivers.push(toCustomerNearbyDto(row, distanceMeters, now));
           }
+          onlineDrivers.sort((a, b) => {
+            const ad = typeof a.distanceMeters === "number" ? a.distanceMeters : Number.POSITIVE_INFINITY;
+            const bd = typeof b.distanceMeters === "number" ? b.distanceMeters : Number.POSITIVE_INFINITY;
+            if (ad !== bd) return ad - bd;
+            return String(a.name || "").localeCompare(String(b.name || ""));
+          });
         }
 
-        nearby.sort((a, b) => a.distanceMeters - b.distanceMeters);
+        const offlineDrivers = [];
+        if (includeOffline) {
+          const offlineRows = await activeStore.findApprovedOfflineDrivers();
+          for (const row of offlineRows) {
+            if (vehicleFilter && normalizeStoredVehicleType(row.vehicle_type) !== vehicleFilter) {
+              continue;
+            }
+            if (hasLocationFilter && !matchesRegisteredLocation(row, locationFilter)) {
+              continue;
+            }
+            offlineDrivers.push(
+              toCustomerDriverDto(row, { distanceMeters: null, nowMs: now, isOnline: false })
+            );
+          }
+          offlineDrivers.sort((a, b) => {
+            const areaCmp = String(a.registeredArea || "").localeCompare(String(b.registeredArea || ""));
+            if (areaCmp !== 0) return areaCmp;
+            return String(a.name || "").localeCompare(String(b.name || ""));
+          });
+        }
+
+        const combined =
+          statusFilter === "offline"
+            ? offlineDrivers
+            : statusFilter === "online"
+              ? onlineDrivers
+              : [...onlineDrivers, ...offlineDrivers];
 
         sendJson(res, 200, {
-          drivers: nearby,
+          drivers: combined,
+          onlineDrivers,
+          offlineDrivers,
           meta: {
-            customerLatitude: check.latitude,
-            customerLongitude: check.longitude,
+            customerLatitude: customerLatNum,
+            customerLongitude: customerLngNum,
             radiusMeters,
+            vehicleType: vehicleFilter || "all",
+            status: statusFilter,
+            location: locationFilter,
             locationMaxAgeSeconds: config.LOCATION_MAX_AGE_SECONDS,
-            count: nearby.length,
+            count: combined.length,
+            onlineCount: onlineDrivers.length,
+            offlineCount: offlineDrivers.length,
           },
         });
         return;
@@ -1218,7 +1357,12 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
         const vehicleRegRaw =
           typeof body.vehicleReg === "string" ? body.vehicleReg.trim().replace(/\s+/g, " ") : "";
         const vehicleTypeRaw =
-          typeof body.vehicleType === "string" ? body.vehicleType.trim() : "";
+          typeof body.vehicle_type === "string"
+            ? body.vehicle_type.trim()
+            : typeof body.vehicleType === "string"
+              ? body.vehicleType.trim()
+              : "";
+        const vehicleType = parseStrictVehicleType(vehicleTypeRaw);
         const vehicleModel =
           typeof body.vehicleModel === "string" ? body.vehicleModel.trim().replace(/\s+/g, " ") : "";
         const vehicleColour =
@@ -1265,8 +1409,10 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
           sendJson(res, 400, { error: "Please enter a valid Vehicle Registration Number." });
           return;
         }
-        if (!["Tuk / Three-Wheeler", "Tuk"].includes(vehicleTypeRaw)) {
-          sendJson(res, 400, { error: "Vehicle Type must be Tuk / Three-Wheeler." });
+        if (!vehicleType) {
+          sendJson(res, 400, {
+            error: "Vehicle Type is required (three_wheel, bike, car, van, or lorry).",
+          });
           return;
         }
         if (vehicleModel.length < 2 || vehicleModel.length > 80) {
@@ -1331,7 +1477,8 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
         }
 
         const firstName = fullName.split(" ")[0] || fullName;
-        const serviceName = `${firstName} Tuk Service`;
+        const vehicleMeta = getVehicleMeta(vehicleType);
+        const serviceName = `${firstName} ${vehicleMeta.serviceSuffix}`;
         const normalizedNicStored = normNic;
         const normalizedRegStored = vehicleRegRaw.toUpperCase();
         const districtShort = loc.district.replace(/\s+District$/i, "");
@@ -1352,7 +1499,7 @@ function createApp({ db = null, pgPool = null, config, store = null, rateLimiter
           whatsapp: whatsappRaw,
           nic: normalizedNicStored,
           passwordHash: placeholderHash,
-          vehicleType: vehicleTypeRaw,
+          vehicleType,
           regNo: normalizedRegStored,
           vehicleModel,
           vehicleColour,

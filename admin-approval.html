@@ -192,15 +192,28 @@
 
           <div class="admin-box" id="driverManagementSection">
             <div class="mgmt-toolbar">
-              <input
-                type="search"
-                id="mgmtSearchInput"
-                class="mgmt-search-input"
-                data-i18n-placeholder="admin.searchPh"
-                placeholder="Search by Driver ID, Name, Phone, or Vehicle Reg..."
-                data-i18n-aria="admin.searchAria"
-                aria-label="Search drivers"
-              />
+              <div class="mgmt-search-row">
+                <input
+                  type="search"
+                  id="mgmtSearchInput"
+                  class="mgmt-search-input"
+                  data-i18n-placeholder="admin.searchPh"
+                  placeholder="Search by Driver ID, Name, Phone, or Vehicle Reg..."
+                  data-i18n-aria="admin.searchAria"
+                  aria-label="Search drivers"
+                />
+                <div class="mgmt-filter-field mgmt-vehicle-filter-field">
+                  <label for="mgmtFilterVehicleType" data-i18n="admin.filterVehicleType">Vehicle Type</label>
+                  <select id="mgmtFilterVehicleType" class="mgmt-filter-select">
+                    <option value="" data-i18n="admin.allVehicles">All Vehicles</option>
+                    <option value="three_wheel" data-i18n="vehicle.three_wheel">Three Wheel / Tuk</option>
+                    <option value="bike" data-i18n="vehicle.bike">Bike / Motorcycle</option>
+                    <option value="car" data-i18n="vehicle.car">Car</option>
+                    <option value="van" data-i18n="vehicle.van">Van</option>
+                    <option value="lorry" data-i18n="vehicle.lorry">Transport Lorry</option>
+                  </select>
+                </div>
+              </div>
               <div class="mgmt-location-filters" id="mgmtLocationFilters">
                 <div class="mgmt-filter-field">
                   <label for="mgmtFilterProvince" data-i18n="admin.filterProvince">Province</label>
@@ -434,6 +447,7 @@
   </div>
 
   <script src="sl-locations.js"></script>
+  <script src="vehicle-types.js"></script>
   <script src="atoz-i18n.js"></script>
   <script src="pwa.js"></script>
   <script src="admin-approval.js"></script>
