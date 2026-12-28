@@ -10,6 +10,8 @@
   const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
   const tProvince = (name) => (i18n ? i18n.tProvince(name) : name);
   const tDistrict = (name) => (i18n ? i18n.tDistrict(name) : name);
+  const tDsDivision = (name) => (i18n ? i18n.tDsDivision(name) : name);
+  const tTown = (name) => (i18n ? i18n.tTown(name) : name);
   const formatVehicleDisplay = (code) =>
     vehicleApi ? vehicleApi.formatVehicleDisplay(code, t) : String(code || "Three Wheel / Tuk");
 
@@ -134,7 +136,7 @@
     towns.forEach((town) => {
       const opt = document.createElement("option");
       opt.value = town;
-      opt.textContent = town;
+      opt.textContent = tTown(town);
       townSelect.appendChild(opt);
     });
 
@@ -158,7 +160,7 @@
     dsDivisions.forEach((ds) => {
       const opt = document.createElement("option");
       opt.value = ds;
-      opt.textContent = ds;
+      opt.textContent = tDsDivision(ds);
       dsDivisionSelect.appendChild(opt);
     });
 
@@ -253,7 +255,7 @@
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error("File read failed"));
+      reader.onerror = () => reject(new Error(t("reg.fileReadFailed")));
       reader.readAsDataURL(file);
     });
   }

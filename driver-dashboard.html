@@ -341,17 +341,17 @@
           <!-- 2. MAIN ONLINE / OFFLINE CONTROL -->
           <section class="dash-card availability-hero-card" id="dash-availability" aria-label="Main Driver Availability Control">
             <div class="availability-state-banner">
-              <span class="big-status-badge" id="bigStatusBadge">🔴 OFFLINE</span>
+              <span class="big-status-badge" id="bigStatusBadge" data-i18n="dash.statusOffline">🔴 OFFLINE</span>
               <span style="font-size:0.8125rem;font-weight:700;color:var(--slate-500);" data-i18n="dash.driverControlsNote">Driver controls availability</span>
             </div>
 
-            <h2 class="availability-headline" id="availabilityHeadline">You are currently offline</h2>
-            <p class="availability-subtext" id="availabilitySubtext">
+            <h2 class="availability-headline" id="availabilityHeadline" data-i18n="dash.offlineHeadline">You are currently offline</h2>
+            <p class="availability-subtext" id="availabilitySubtext" data-i18n="dash.offlineSub">
               Customers cannot see your Tuk on the nearby map.
             </p>
 
             <!-- Large One-Hand Control Button (Active when NOT blocked) -->
-            <button type="button" class="btn btn-primary btn-go-control" id="mainAvailabilityBtn">
+            <button type="button" class="btn btn-primary btn-go-control" id="mainAvailabilityBtn" data-i18n="dash.goAvailableBtn">
               🟢 GO AVAILABLE
             </button>
             <p id="availabilityFeedback" role="alert" style="display:none;margin:10px 0 0;font-size:0.875rem;font-weight:700;color:#991B1B;"></p>
@@ -394,15 +394,15 @@
             <!-- 4. Location Card -->
             <section class="mini-status-card is-off" id="locationStatusCard" aria-label="Location Status">
               <h3 data-i18n="dash.locationHeading">Location</h3>
-              <strong id="locationStatusTitle">📍 Location Sharing OFF</strong>
-              <p id="locationStatusDesc">Your location is not being used to show you to customers.</p>
+              <strong id="locationStatusTitle" data-i18n="dash.locOffTitle">📍 Location Sharing OFF</strong>
+              <p id="locationStatusDesc" data-i18n="dash.locOffDesc">Your location is not being used to show you to customers.</p>
             </section>
 
             <!-- 5. Customer Visibility Card -->
             <section class="mini-status-card is-off" id="visibilityStatusCard" aria-label="Customer Visibility">
               <h3 data-i18n="dash.visHeading">👁 Customer Visibility</h3>
-              <strong id="visibilityTitle">🔴 Hidden from customers</strong>
-              <p id="visibilityDesc">You will not appear in the Nearby Tuk Finder.</p>
+              <strong id="visibilityTitle" data-i18n="dash.visHiddenTitle">🔴 Hidden from customers</strong>
+              <p id="visibilityDesc" data-i18n="dash.visHiddenDesc">You will not appear in the Nearby Tuk Finder.</p>
             </section>
           </div>
 
@@ -412,11 +412,11 @@
             <div class="today-status-row">
               <div class="today-tile">
                 <span data-i18n="dash.currentStatus">Current Status</span>
-                <strong id="todayCurrentStatus">🔴 Offline</strong>
+                <strong id="todayCurrentStatus" data-i18n="dash.todayOffline">🔴 Offline</strong>
               </div>
               <div class="today-tile">
                 <span data-i18n="dash.availabilityLabel">Availability</span>
-                <strong id="todayAvailabilityText">Not accepting calls</strong>
+                <strong id="todayAvailabilityText" data-i18n="dash.todayNotAccepting">Not accepting calls</strong>
               </div>
             </div>
           </section>

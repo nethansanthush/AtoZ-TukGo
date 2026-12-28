@@ -13,6 +13,9 @@
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
   const tProvince = (name) => (window.AtoZI18n ? window.AtoZI18n.tProvince(name) : name);
   const tDistrict = (name) => (window.AtoZI18n ? window.AtoZI18n.tDistrict(name) : name);
+  const tDsDivision = (name) => (window.AtoZI18n ? window.AtoZI18n.tDsDivision(name) : name);
+  const tTown = (name) => (window.AtoZI18n ? window.AtoZI18n.tTown(name) : name);
+  const tLocationText = (name) => (window.AtoZI18n ? window.AtoZI18n.tLocationText(name) : name);
   const locApi = window.AtoZSriLankaLocations || null;
   const vehicleApi = window.AtoZVehicleTypes;
   const getVehicleCode = (d) =>
@@ -114,10 +117,14 @@
       driver.dsDivision,
       driver.district,
       driver.province,
+      driver.town ? tTown(driver.town) : "",
+      driver.dsDivision ? tDsDivision(driver.dsDivision) : "",
       driver.district ? tDistrict(driver.district) : "",
       driver.province ? tProvince(driver.province) : "",
       driver.area,
+      driver.area ? tLocationText(driver.area) : "",
       driver.registeredArea,
+      driver.registeredArea ? tLocationText(driver.registeredArea) : "",
     ];
     if (
       fields.some(
@@ -139,14 +146,16 @@
 
   function formatOfflineLocationDetails(driver) {
     const parts = [
-      driver.town,
-      driver.dsDivision,
+      driver.town ? tTown(driver.town) : "",
+      driver.dsDivision ? tDsDivision(driver.dsDivision) : "",
       driver.district ? tDistrict(driver.district) : "",
       driver.province ? tProvince(driver.province) : "",
     ]
       .map((val) => (typeof val === "string" ? val.trim() : ""))
       .filter(Boolean);
-    return parts.length > 0 ? parts.join(", ") : driver.registeredArea || driver.area || "—";
+    if (parts.length > 0) return parts.join(", ");
+    const fallbackArea = driver.registeredArea || driver.area || "";
+    return fallbackArea ? tLocationText(fallbackArea) : "—";
   }
 
   function fillFilterSelect(selectEl, items, placeholderText, labelFn, selectedVal, enabled) {
@@ -205,7 +214,7 @@
       filterDsDivisionEl,
       dsDivisions,
       t("admin.allDsDivisions"),
-      null,
+      tDsDivision,
       locationFilters.dsDivision,
       Boolean(locationFilters.district) && dsDivisions.length > 0
     );
@@ -225,7 +234,7 @@
       filterTownEl,
       towns,
       t("admin.allTowns"),
-      null,
+      tTown,
       locationFilters.town,
       Boolean(locationFilters.dsDivision) && towns.length > 0
     );
@@ -963,7 +972,11 @@
     const displayName = driver.serviceName || driver.name;
     const vehicleIcon = getVehicleIcon(driver);
     const vehicleTypeText = formatVehicleDisplay(driver);
-    const subArea = isOffline ? formatOfflineLocationDetails(driver) : driver.area || "—";
+    const subArea = isOffline
+      ? formatOfflineLocationDetails(driver)
+      : driver.area
+        ? tLocationText(driver.area)
+        : "—";
     const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
     const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
@@ -1047,7 +1060,11 @@
     const displayName = driver.serviceName || driver.name;
     const vehicleIcon = getVehicleIcon(driver);
     const vehicleTypeText = formatVehicleDisplay(driver);
-    const subArea = isOffline ? formatOfflineLocationDetails(driver) : driver.area || "—";
+    const subArea = isOffline
+      ? formatOfflineLocationDetails(driver)
+      : driver.area
+        ? tLocationText(driver.area)
+        : "—";
     const vehicleText = `${subArea} • ${driver.model} • ${driver.regNo}`;
     const phoneText = driver.phone ? `📞 ${driver.phone}` : "";
 
@@ -1227,8 +1244,8 @@
     const activeAreaStatus = document.getElementById("activeAreaStatus");
     if (activeAreaStatus) {
       const selectedLocParts = [
-        locationFilters.town,
-        locationFilters.dsDivision,
+        locationFilters.town ? tTown(locationFilters.town) : "",
+        locationFilters.dsDivision ? tDsDivision(locationFilters.dsDivision) : "",
         locationFilters.district ? tDistrict(locationFilters.district) : "",
         locationFilters.province ? tProvince(locationFilters.province) : "",
       ].filter(Boolean);
@@ -1309,7 +1326,7 @@
     const bannerDistText =
       typeof driver.distanceMeters === "number"
         ? formatDistance(driver.distanceMeters)
-        : driver.registeredArea || driver.area || "—";
+        : formatOfflineLocationDetails(driver);
     const bannerMetaText = `${vehicleTypeText} • ${availLabel} • ${bannerDistText} • 📞 ${driver.phone || ""}`;
     const callBtnText = t("map.callDriverBtn");
     const mobileCallText = t("find.mobileCallDriver");

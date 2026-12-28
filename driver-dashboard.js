@@ -12,6 +12,7 @@
   "use strict";
 
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+  const tLocationText = (name) => (window.AtoZI18n ? window.AtoZI18n.tLocationText(name) : name);
   const vehicleApi = window.AtoZVehicleTypes;
   const formatVehicleDisplay = (code) =>
     vehicleApi ? vehicleApi.formatVehicleDisplay(code, t) : String(code || "Three Wheel / Tuk");
@@ -636,11 +637,12 @@
     setTxt("welcomeFullName", driver.name);
     setTxt("welcomeVehicleReg", `${vehicleDisplay} • ${driver.regNo}`);
     setTxt("welcomeRating", t("dash.ratingSuffix", { rating: driver.rating }));
+    const areaDisplay = driver.area ? tLocationText(driver.area) : "—";
     setTxt(
       "welcomeApprovedBadge",
       driver.blocked
-        ? t("dash.badgeBlockedArea", { area: driver.area })
-        : t("dash.badgeApprovedArea", { area: driver.area })
+        ? t("dash.badgeBlockedArea", { area: areaDisplay })
+        : t("dash.badgeApprovedArea", { area: areaDisplay })
     );
 
     setTxt("profileNameHeading", driver.name);
@@ -648,7 +650,7 @@
     setTxt("profileVehicleType", vehicleDisplay);
     setTxt("profileReg", driver.regNo);
     setTxt("profileColour", driver.colour);
-    setTxt("profileArea", driver.area);
+    setTxt("profileArea", areaDisplay);
 
     const welcomeAvatar = document.getElementById("welcomeAvatar");
     const profileAvatar = document.getElementById("profileAvatar");
@@ -778,7 +780,7 @@
                 lng: activeDriver.latestLongitude.toFixed(5),
               })
             : t("dash.gpsWaiting"));
-        locationStatusDesc.textContent = `${activeDriver.area} — ${detail}`;
+        locationStatusDesc.textContent = `${activeDriver.area ? tLocationText(activeDriver.area) : "—"} — ${detail}`;
       }
     }
 

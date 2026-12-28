@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Install AtoZ TukGo Driver App — Official Android APK</title>
-  <meta name="description" content="Download and install the official AtoZ TukGo Driver App." />
+  <title data-i18n="meta.installTitle">Install AtoZ TukGo Driver App &amp; Web App</title>
+  <meta name="description" data-i18n-content="meta.installDesc" content="Download and install the official AtoZ TukGo Web App (PWA) or Driver Android App." />
   <link rel="canonical" href="https://atoztukgo.com/install" />
   <meta property="og:title" content="AtoZ TukGo Driver App" />
   <meta property="og:description" content="Download and install the official AtoZ TukGo Driver App." />
@@ -49,8 +49,12 @@
       </nav>
 
       <div class="header-actions">
+        <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+          <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        </div>
         <a href="driver-dashboard.html" class="btn btn-outline btn-sm" data-i18n="nav.driverLogin">Driver Login</a>
-        <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.findTuk">Find a Tuk</a>
+        <a href="find-tuk.html" class="btn btn-primary btn-sm" data-i18n="nav.findTuk">Find a Vehicle</a>
       </div>
 
       <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" data-i18n-aria="nav.openMenu" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
@@ -64,6 +68,12 @@
   </header>
 
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer-lang-bar">
+      <div class="lang-switch" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+        <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+      </div>
+    </div>
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
       <a href="index.html#home" class="mobile-nav-link"><span data-i18n="nav.home">Home</span> <span>→</span></a>
       <a href="find-tuk.html" class="mobile-nav-link"><span data-i18n="nav.findTuk">Find a Tuk</span> <span>→</span></a>
@@ -85,24 +95,24 @@
             alt="AtoZ TukGo Official Logo"
             style="width:84px;height:84px;object-fit:contain;border-radius:16px;box-shadow:var(--shadow-sm);"
           />
-          <span class="eyebrow" style="margin-bottom:0;">Official Android Driver App</span>
-          <h1 id="installAppHeading" class="section-title" style="font-size:1.75rem;margin:0;">
+          <span class="eyebrow" style="margin-bottom:0;" data-i18n="pwa.eyebrow">Official Android &amp; Web App</span>
+          <h1 id="installAppHeading" class="section-title" style="font-size:1.75rem;margin:0;" data-i18n="pwa.heading">
             AtoZ TukGo Driver App &amp; Web App
           </h1>
-          <p style="margin:0;color:var(--slate-600);font-size:0.975rem;line-height:1.55;max-width:480px;">
+          <p style="margin:0;color:var(--slate-600);font-size:0.975rem;line-height:1.55;max-width:480px;" data-i18n-html="pwa.subHtml">
             Choose how you want to install AtoZ TukGo on your Android phone: install the <strong>AtoZ TukGo Web App (PWA)</strong> to your Home Screen, or download the <strong>Driver APK</strong> for approved drivers using background GPS.
           </p>
         </div>
 
         <!-- Option A: PWA Web App Install -->
         <div style="padding:18px;border-radius:var(--radius-md);border:1px solid var(--green-border);background:var(--green-soft);margin-bottom:20px;">
-          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--green-darker);margin-bottom:4px;">
+          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--green-darker);margin-bottom:4px;" data-i18n="pwa.opt1Badge">
             Option 1 &bull; Website App (PWA)
           </div>
-          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);">
+          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);" data-i18n="pwa.opt1Title">
             Install AtoZ TukGo App
           </h2>
-          <p style="margin:0 0 14px;color:var(--slate-700);font-size:0.925rem;line-height:1.5;">
+          <p style="margin:0 0 14px;color:var(--slate-700);font-size:0.925rem;line-height:1.5;" data-i18n-html="pwa.opt1DescHtml">
             Adds AtoZ TukGo to your Android Home Screen as a standalone app (opens without browser bars; does <strong>not</strong> download an APK file).
           </p>
           <button
@@ -110,6 +120,7 @@
             id="installPwaBtn"
             class="btn btn-primary btn-lg btn-block"
             style="font-size:1.0625rem;min-height:54px;"
+            data-i18n="pwa.installBtn"
           >
             Install App
           </button>
@@ -123,27 +134,27 @@
             id="pwaInstallHelp"
             style="display:none;margin-top:12px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--white);border:1px solid var(--border);font-size:0.875rem;color:var(--slate-700);line-height:1.5;"
           >
-            <strong>Add to Home screen in Chrome:</strong>
+            <strong data-i18n="pwa.chromeHelpTitle">Add to Home screen in Chrome:</strong>
             <ol style="margin:6px 0 0;padding-left:18px;">
-              <li>Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</li>
-              <li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
-              <li>Confirm <strong>Install</strong> / <strong>Add</strong> to place AtoZ TukGo on your Home Screen.</li>
+              <li data-i18n-html="pwa.chromeStep1Html">Tap the browser menu (<strong>⋮</strong>) in the top-right corner.</li>
+              <li data-i18n-html="pwa.chromeStep2Html">Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
+              <li data-i18n-html="pwa.chromeStep3Html">Confirm <strong>Install</strong> / <strong>Add</strong> to place AtoZ TukGo on your Home Screen.</li>
             </ol>
           </div>
         </div>
 
         <!-- Option B: Native Android Driver APK -->
         <div style="padding:18px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--white);">
-          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--slate-500);margin-bottom:4px;">
+          <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--slate-500);margin-bottom:4px;" data-i18n="pwa.opt2Badge">
             Option 2 &bull; Native Android Driver GPS Application
           </div>
-          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);">
+          <h2 style="font-size:1.125rem;font-weight:800;margin:0 0 6px;color:var(--black);" data-i18n="pwa.opt2Title">
             AtoZ TukGo Driver App (APK)
           </h2>
-          <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.925rem;line-height:1.5;">
+          <p style="margin:0 0 12px;color:var(--slate-600);font-size:0.925rem;line-height:1.5;" data-i18n="pwa.opt2Desc">
             For approved drivers: keeps live GPS location sharing active while driving and when your phone screen is locked — no Google Play Store account required.
           </p>
-          <div class="app-id-box tabular" style="margin:0 0 14px;">
+          <div class="app-id-box tabular" style="margin:0 0 14px;" data-i18n="pwa.apkMeta">
             Android 8.0+ &bull; Direct HTTPS APK &bull; ~4.2 MB
           </div>
 
@@ -153,38 +164,39 @@
             id="downloadApkBtn"
             class="btn btn-outline btn-lg btn-block"
             style="font-size:1.0625rem;min-height:54px;"
+            data-i18n="pwa.downloadApkBtn"
           >
             ⬇️ Download Driver APK
           </a>
 
           <div style="margin-top:20px;">
-            <h3 style="font-size:1rem;font-weight:700;margin:0 0 12px;color:var(--black);">
+            <h3 style="font-size:1rem;font-weight:700;margin:0 0 12px;color:var(--black);" data-i18n="pwa.apkHowTitle">
               How to install the Driver APK on Android
             </h3>
             <ol class="timeline-list" style="margin:0;padding:0;list-style:none;">
               <li class="timeline-item is-current" style="align-items:flex-start;font-weight:500;">
                 <span style="flex-shrink:0;font-weight:700;">1.</span>
-                <span style="min-width:0;"><strong>Download APK</strong> — Tap <strong>Download Driver APK</strong> above.</span>
+                <span style="min-width:0;" data-i18n-html="pwa.apkStep1Html"><strong>Download APK</strong> — Tap <strong>Download Driver APK</strong> above.</span>
               </li>
               <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
                 <span style="flex-shrink:0;font-weight:700;color:var(--black);">2.</span>
-                <span style="min-width:0;word-break:break-word;"><strong>Open the downloaded APK</strong> — Tap the download notification or open <code>atoz-tukgo-driver.apk</code> from Downloads.</span>
+                <span style="min-width:0;word-break:break-word;" data-i18n-html="pwa.apkStep2Html"><strong>Open the downloaded APK</strong> — Tap the download notification or open <code>atoz-tukgo-driver.apk</code> from Downloads.</span>
               </li>
               <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
                 <span style="flex-shrink:0;font-weight:700;color:var(--black);">3.</span>
-                <span style="min-width:0;"><strong>Allow installation from this source</strong> — If Android asks, tap <strong>Settings</strong> and allow your browser to install apps.</span>
+                <span style="min-width:0;" data-i18n-html="pwa.apkStep3Html"><strong>Allow installation from this source</strong> — If Android asks, tap <strong>Settings</strong> and allow your browser to install apps.</span>
               </li>
               <li class="timeline-item" style="align-items:flex-start;font-weight:500;color:var(--slate-700);">
                 <span style="flex-shrink:0;font-weight:700;color:var(--black);">4.</span>
-                <span style="min-width:0;"><strong>Install AtoZ TukGo Driver App</strong> — Tap <strong>Install</strong>, open the app, and sign in with your Driver ID / NIC and 6-digit PIN.</span>
+                <span style="min-width:0;" data-i18n-html="pwa.apkStep4Html"><strong>Install AtoZ TukGo Driver App</strong> — Tap <strong>Install</strong>, open the app, and sign in with your Driver ID / NIC and 6-digit PIN.</span>
               </li>
             </ol>
           </div>
         </div>
 
         <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
-          <a href="become-driver.html" class="btn btn-outline btn-sm">Become a Driver</a>
-          <a href="driver-dashboard.html" class="btn btn-outline btn-sm">Driver Web Login</a>
+          <a href="become-driver.html" class="btn btn-outline btn-sm" data-i18n="nav.becomeDriver">Become a Driver</a>
+          <a href="driver-dashboard.html" class="btn btn-outline btn-sm" data-i18n="pwa.driverLoginLink">Driver Web Login</a>
         </div>
       </section>
     </div>

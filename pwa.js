@@ -1,7 +1,10 @@
 (() => {
   "use strict";
 
+  const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
   let deferredInstallPrompt = null;
+  let lastStatusKey = "";
+  let lastStatusPositive = false;
 
   function isStandaloneMode() {
     return (
@@ -19,8 +22,11 @@
     return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
   }
 
-  function setStatus(el, text, isPositive) {
+  function setStatus(el, keyOrText, isPositive, isKey = false) {
     if (!el) return;
+    lastStatusKey = isKey ? keyOrText : "";
+    lastStatusPositive = isPositive;
+    const text = isKey ? t(keyOrText) : keyOrText;
     el.textContent = text;
     el.style.display = text ? "block" : "none";
     if (isPositive) {
@@ -41,29 +47,24 @@
     if (!installBtn) return;
 
     if (isStandaloneMode()) {
-      installBtn.textContent = "Installed — Running in App Mode";
+      installBtn.textContent = t("pwa.installedAppMode");
       installBtn.disabled = true;
-      setStatus(
-        statusEl,
-        "AtoZ TukGo is already installed and running as a standalone app.",
-        true
-      );
+      setStatus(statusEl, "pwa.alreadyStandalone", true, true);
       if (helpEl) helpEl.style.display = "none";
       return;
     }
 
     if (deferredInstallPrompt) {
-      installBtn.textContent = "Install App";
+      installBtn.textContent = t("pwa.installBtn");
       installBtn.disabled = false;
-      setStatus(
-        statusEl,
-        "Ready to install. Tap \"Install App\" to add AtoZ TukGo to your Home Screen.",
-        true
-      );
+      setStatus(statusEl, "pwa.readyToInstall", true, true);
       if (helpEl) helpEl.style.display = "none";
     } else {
-      installBtn.textContent = "Install App";
+      installBtn.textContent = t("pwa.installBtn");
       installBtn.disabled = false;
+      if (lastStatusKey) {
+        setStatus(statusEl, lastStatusKey, lastStatusPositive, true);
+      }
     }
   }
 
@@ -71,17 +72,9 @@
     const statusEl = document.getElementById("pwaInstallStatus");
     const helpEl = document.getElementById("pwaInstallHelp");
     if (isIosBrowser()) {
-      setStatus(
-        statusEl,
-        "Use Safari's Share menu and tap \"Add to Home Screen\" to install AtoZ TukGo.",
-        false
-      );
+      setStatus(statusEl, "pwa.safariHelp", false, true);
     } else {
-      setStatus(
-        statusEl,
-        "Your browser did not open an automatic install prompt. Follow the \"Add to Home screen\" steps below in Chrome.",
-        false
-      );
+      setStatus(statusEl, "pwa.chromeHelpStatus", false, true);
     }
     if (helpEl) helpEl.style.display = "block";
   }
@@ -98,14 +91,10 @@
     const statusEl = document.getElementById("pwaInstallStatus");
     const helpEl = document.getElementById("pwaInstallHelp");
     if (installBtn) {
-      installBtn.textContent = "AtoZ TukGo Installed";
+      installBtn.textContent = t("pwa.installedDoneBtn");
       installBtn.disabled = true;
     }
-    setStatus(
-      statusEl,
-      "AtoZ TukGo was added to your Home Screen. Open it anytime from your Home Screen.",
-      true
-    );
+    setStatus(statusEl, "pwa.installedSuccess", true, true);
     if (helpEl) helpEl.style.display = "none";
   });
 
@@ -142,7 +131,8 @@
           if (choice && choice.outcome === "accepted") {
             setStatus(
               document.getElementById("pwaInstallStatus"),
-              "Installing AtoZ TukGo to your Home Screen...",
+              "pwa.installing",
+              true,
               true
             );
           } else {
@@ -157,4 +147,8 @@
       showManualFallbackHelp();
     });
   });
+
+  if (window.AtoZI18n) {
+    window.AtoZI18n.onChange(() => updateInstallUi());
+  }
 })();

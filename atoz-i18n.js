@@ -50,6 +50,727 @@
     "Kegalle District": "කෑගල්ල දිස්ත්‍රික්කය",
   };
 
+  // All 337 official Sri Lankan Divisional Secretariat (DS) Divisions
+  const DS_DIVISION_NAMES_SI = {
+    "Colombo": "කොළඹ",
+    "Hanwella": "හංවැල්ල",
+    "Homagama": "හෝමාගම",
+    "Kaduwela": "කඩුවෙල",
+    "Kesbewa": "කැස්බෑව",
+    "Kolonnawa": "කොළොන්නාව",
+    "Maharagama": "මහරගම",
+    "Moratuwa": "මොරටුව",
+    "Padukka": "පාදුක්ක",
+    "Ratmalana": "රත්මලාන",
+    "Sri Jayawardanapura Kotte": "ශ්‍රී ජයවර්ධනපුර කෝට්ටේ",
+    "Thimbirigasyaya": "තිඹිරිගස්යාය",
+    "Attanagalla": "අත්තනගල්ල",
+    "Biyagama": "බියගම",
+    "Divulapitiya": "දිවුලපිටිය",
+    "Dompe": "දොම්පේ",
+    "Gampaha": "ගම්පහ",
+    "Ja-Ela": "ජා-ඇල",
+    "Katana": "කටාන",
+    "Kelaniya": "කැලණිය",
+    "Mahara": "මහර",
+    "Minuwangoda": "මිනුවන්ගොඩ",
+    "Mirigama": "මීරිගම",
+    "Negombo": "මීගමුව",
+    "Wattala": "වත්තල",
+    "Agalawatta": "අගලවත්ත",
+    "Bandaragama": "බණ්ඩාරගම",
+    "Beruwala": "බේරුවල",
+    "Bulathsinhala": "බුලත්සිංහල",
+    "Dodangoda": "දොඩන්ගොඩ",
+    "Horana": "හොරණ",
+    "Ingiriya": "ඉංගිරිය",
+    "Kalutara": "කළුතර",
+    "Madurawala": "මදුරාවල",
+    "Mathugama": "මතුගම",
+    "Millaniya": "මිල්ලනිය",
+    "Palindanuwara": "පාලින්දනුවර",
+    "Panadura": "පානදුර",
+    "Walallavita": "වලල්ලාවිට",
+    "Akurana": "අකුරණ",
+    "Delthota": "දෙල්තොට",
+    "Doluwa": "දොළුව",
+    "Ganga Ihala Korale": "ගඟ ඉහළ කෝරළේ",
+    "Harispattuwa": "හාරිස්පත්තුව",
+    "Hatharaliyadda": "හතරලියද්ද",
+    "Kandy Four Gravets & Gangawata Korale": "මහනුවර කඩවත් සතර සහ ගඟවට කෝරළේ",
+    "Kundasale": "කුණ්ඩසාලේ",
+    "Medadumbara": "මැදදුම්බර",
+    "Minipe": "මිනිපේ",
+    "Panvila": "පන්විල",
+    "Pasbage Korale": "පස්බාගේ කෝරළේ",
+    "Pathadumbara": "පාතදුම්බර",
+    "Pathahewaheta": "පාතහේවාහැට",
+    "Poojapitiya": "පූජාපිටිය",
+    "Thumpane": "තුම්පනේ",
+    "Udadumbara": "උඩදුම්බර",
+    "Udapalatha": "උඩපළාත",
+    "Udunuwara": "උඩුනුවර",
+    "Yatinuwara": "යටිනුවර",
+    "Ambanganga Korale": "අඹන්ගඟ කෝරළේ",
+    "Dambulla": "දඹුල්ල",
+    "Galewela": "ගලේවෙල",
+    "Laggala-Pallegama": "ලග්ගල-පල්ලේගම",
+    "Matale": "මාතලේ",
+    "Naula": "නාඋල",
+    "Pallepola": "පල්ලේපොළ",
+    "Rattota": "රත්තොට",
+    "Ukuwela": "උකුවෙල",
+    "Wilgamuwa": "විල්ගමුව",
+    "Yatawatta": "යටවත්ත",
+    "Ambagamuwa": "අඹගමුව",
+    "Hanguranketha": "හඟුරන්කෙත",
+    "Kothmale": "කොත්මලේ",
+    "Kothmale (West)": "කොත්මලේ (බටහිර)",
+    "Mathurata": "මතුරට",
+    "Nildandahinna": "නිල්දණ්ඩාහින්න",
+    "Norwood": "නෝර්වුඩ්",
+    "Nuwara Eliya": "නුවරඑළිය",
+    "Thalawakale": "තලවාකැලේ",
+    "Walapane": "වලපනේ",
+    "Akmeemana": "අක්මීමණ",
+    "Ambalangoda": "අම්බලන්ගොඩ",
+    "Baddegama": "බද්දේගම",
+    "Balapitiya": "බලපිටිය",
+    "Benthota": "බෙන්තොට",
+    "Bope-Poddala": "බෝපේ-පෝද්දල",
+    "Elpitiya": "ඇල්පිටිය",
+    "Galle Four Gravets": "ගාල්ල කඩවත් සතර",
+    "Gonapinuwala": "ගෝනපීනුවල",
+    "Habaraduwa": "හබරාදූව",
+    "Hikkaduwa": "හික්කඩුව",
+    "Imaduwa": "ඉමදූව",
+    "Karandeniya": "කරන්දෙණිය",
+    "Madampagama": "මාදම්පාගම",
+    "Nagoda": "නාගොඩ",
+    "Neluwa": "නෙළුව",
+    "Niyagama": "නියාගම",
+    "Rathgama": "රත්ගම",
+    "Thawalama": "තවලම",
+    "Waduramba": "වඳුරඹ",
+    "Welivitiya-Divithura": "වැලිවිටිය-දිවිතුර",
+    "Yakkalamulla": "යක්කලමුල්ල",
+    "Ambalantota": "අම්බලන්තොට",
+    "Angunakolapelessa": "අඟුණකොළපැලැස්ස",
+    "Beliatta": "බෙලිඅත්ත",
+    "Hambantota": "හම්බන්තොට",
+    "Katuwana": "කටුවන",
+    "Lunugamvehera": "ලුණුගම්වෙහෙර",
+    "Okewela": "ඕකේවෙල",
+    "Sooriyawewa": "සූරියවැව",
+    "Tangalle": "තංගල්ල",
+    "Tissamaharama": "තිස්සමහාරාමය",
+    "Walasmulla": "වලස්මුල්ල",
+    "Weeraketiya": "වීරකැටිය",
+    "Akuressa": "අකුරැස්ස",
+    "Athuraliya": "අතුරලිය",
+    "Devinuwara": "දෙවිනුවර",
+    "Dickwella": "දික්වැල්ල",
+    "Four Gravets": "මාතර කඩවත් සතර",
+    "Hakmana": "හක්මන",
+    "Kamburupitiya": "කඹුරුපිටිය",
+    "Kirinda Puhulwella": "කිරින්ද පුහුල්වැල්ල",
+    "Kotapola": "කොටපොළ",
+    "Malimbada": "මාලිම්බඩ",
+    "Mulatiyana": "මුලටියන",
+    "Pasgoda": "පස්ගොඩ",
+    "Pitabeddara": "පිටබැද්දර",
+    "Thihagoda": "තිහගොඩ",
+    "Weligama": "වැලිගම",
+    "Welipitiya": "වැලිපිටිය",
+    "Delft": "ඩෙල්ෆ්ට්",
+    "Island North (Kayts)": "දූපත් උතුර (කයිට්ස්)",
+    "Island South ,Velanai": "දූපත් දකුණ (වේලනයි)",
+    "Jaffna": "යාපනය",
+    "Karainagar": "කරෙයිනගර්",
+    "Nallur": "නල්ලූර්",
+    "Thenmaradchi (Chavakachcheri)": "තෙන්මරච්චි (චාවකච්චේරි)",
+    "Vadamaradchi East (Maruthnkerny)": "වඩමරච්චි නැගෙනහිර (මරුතන්කේර්නි)",
+    "Vadamaradchi North (Point Pedro)": "වඩමරච්චි උතුර (පේදුරුතුඩුව)",
+    "Vadamaradchy South-West, Karaveddy": "වඩමරච්චි නිරිත (කරවෙඩ්ඩි)",
+    "Valikamam East (Kopay)": "වලිකාමම් නැගෙනහිර (කෝපායි)",
+    "Valikamam North (Tellipallai)": "වලිකාමම් උතුර (තෙල්ලිප්පලෙයි)",
+    "Valikamam South (Uduvil)": "වලිකාමම් දකුණ (උඩුවිල්)",
+    "Valikamam South-West (Sandilipay)": "වලිකාමම් නිරිත (සැන්දිලිපායි)",
+    "Valikamam West (Chankanai)": "වලිකාමම් බටහිර (චංකානෙයි)",
+    "Kandavalai": "කන්දාවලෙයි",
+    "Karachchi": "කරච්චි",
+    "Pachchilaipalli": "පච්චිලෛපල්ලි",
+    "Poonakary": "පූනකරි",
+    "Madhu": "මඩු",
+    "Mannar Town": "මන්නාරම නගරය",
+    "Manthai West": "මාන්තෙයි බටහිර",
+    "Musalai": "මුසලි",
+    "Nanaddan": "නානට්ටාන්",
+    "Manthai East": "මාන්තෙයි නැගෙනහිර",
+    "Maritimepattu": "මුහුදුබඩපත්තුව",
+    "Oddusuddan": "ඔඩ්ඩුසුඩාන්",
+    "Puthukudiyiruppu": "පුදුකුඩිඉරුප්පු",
+    "Thunukkai": "තුනුක්කායි",
+    "Welioya": "වැලිඔය",
+    "Vavuniya": "වවුනියාව",
+    "Vavuniya North": "වවුනියාව උතුර",
+    "Vavuniya South": "වවුනියාව දකුණ",
+    "Vengalacheddikulam": "වෙන්ගලචෙට්ටිකුලම",
+    "Addalaichenai": "අඩ්ඩාලච්චේන",
+    "Akkaraipattu": "අක්කරපත්තුව",
+    "Alayadiwembu": "අලයාඩිවෙම්බු",
+    "Ampara": "අම්පාර",
+    "Damana": "දමන",
+    "Dehiattakandiya": "දෙහිඅත්තකණ්ඩිය",
+    "Irakkamam": "ඉරක්කාමම්",
+    "Kalmunai": "කල්මුණේ",
+    "Karaitivu": "කරෙයිතිව්",
+    "Lahugala": "ලාහුගල",
+    "Mahaoya": "මහඔය",
+    "Navithanvelly": "නවිතන්වේලි",
+    "Ninthavur": "නින්දවූර්",
+    "Padiyathalawa": "පදියතලාව",
+    "Pothuvil": "පොතුවිල්",
+    "Sainthamarathu": "සයින්දමරුදු",
+    "Samanthurai": "සමන්තුරේ",
+    "Thirukkovil": "තිරුක්කෝවිල්",
+    "Uhana": "උහන",
+    "Eravur Pattu": "එරාවූර් පත්තුව",
+    "Eravur Town": "එරාවූර් නගරය",
+    "Kattankudy": "කාත්තන්කුඩි",
+    "Koralai Pattu (Valachchenai)": "කෝරලේ පත්තුව (වාලච්චේන)",
+    "Koralai Pattu North": "කෝරලේ පත්තුව උතුර",
+    "Koralai Pattu South (Kiran)": "කෝරලේ පත්තුව දකුණ (කිරාන්)",
+    "Koralai Pattu West (Oddamavadi)": "කෝරලේ පත්තුව බටහිර (ඔට්ටමාවඩි)",
+    "Manmunai North": "මන්මුනේ උතුර",
+    "Manmunai Pattu (Arayampathy": "මන්මුනේ පත්තුව (ආරයම්පති)",
+    "Manmunai South & Eruvil Pattu": "මන්මුනේ දකුණ සහ එරුවිල් පත්තුව",
+    "Manmunai South-West": "මන්මුනේ නිරිත",
+    "Manmunai West": "මන්මුනේ බටහිර",
+    "Porativu Pattu": "පෝරතිව් පත්තුව",
+    "Gomarankadawala": "ගෝමරන්කඩවල",
+    "Kantalai": "කන්තලේ",
+    "Kinniya": "කින්නියා",
+    "Kuchchaveli": "කුච්චවේලි",
+    "Morawewa": "මොරවැව",
+    "Muthur": "මුතූර්",
+    "Padavi Sri Pura": "පදවි ශ්‍රී පුර",
+    "Seruwila": "සේරුවිල",
+    "Thambalagamuwa": "තඹලගමුව",
+    "Trincomalee Town and Gravets": "ත්‍රිකුණාමලය නගරය සහ කඩවත් සතර",
+    "Verugal": "වේරුගල්",
+    "Alawwa": "අලව්ව",
+    "Ambanpola": "අඹන්පොළ",
+    "Bamunakotuwa": "බමුණාකොටුව",
+    "Bingiriya": "බිංගිරිය",
+    "Ehetuwewa": "ඇහැටුවැව",
+    "Galgamuwa": "ගල්ගමුව",
+    "Ganewatta": "ගනේවත්ත",
+    "Giribawa": "ගිරිබාව",
+    "Ibbagamuwa": "ඉබ්බාගමුව",
+    "Kobeigane": "කොබෙයිගනේ",
+    "Kotavehera": "කොටවෙහෙර",
+    "Kuliyapitiya East": "කුලියාපිටිය නැගෙනහිර",
+    "Kuliyapitiya West": "කුලියාපිටිය බටහිර",
+    "Kurunegala": "කුරුණෑගල",
+    "Mahawa": "මහව",
+    "Mallawapitiya": "මල්ලවපිටිය",
+    "Maspotha": "මස්පොත",
+    "Mawathagama": "මාවතගම",
+    "Narammala": "නාරම්මල",
+    "Nikaweratiya": "නිකවැරටිය",
+    "Paduwasnuwara East": "පඬුවස්නුවර නැගෙනහිර",
+    "Panduwasnuwara": "පඬුවස්නුවර",
+    "Pannala": "පන්නල",
+    "Polgahawela": "පොල්ගහවෙල",
+    "Polpithigama": "පොල්පිතිගම",
+    "Rasnayakapura": "රස්නායකපුර",
+    "Rideegama": "රිදීගම",
+    "Udubaddawa": "උඩුබද්දාව",
+    "Wariyapola": "වාරියපොළ",
+    "Weerambugedara": "වීරඹුගෙදර",
+    "Anamaduwa": "ආණමඩුව",
+    "Arachchikattuwa": "ආරච්චිකට්ටුව",
+    "Chilaw": "හලාවත",
+    "Dankotuwa": "දංකොටුව",
+    "Kalpitiya": "කල්පිටිය",
+    "Karuwalagaswewa": "කරුවලගස්වැව",
+    "Madampe": "මාදම්පේ",
+    "Mahakumbukkadawala": "මහකුඹුක්කඩවල",
+    "Mahawewa": "මහවැව",
+    "Mundalama": "මුන්දලම",
+    "Nattandiya": "නාත්තන්ඩිය",
+    "Nawagattegama": "නවගත්තේගම",
+    "Pallama": "පල්ලම",
+    "Puttalam": "පුත්තලම",
+    "Vanathavilluwa": "වනාතවිල්ලුව",
+    "Wennappuwa": "වෙන්නප්පුව",
+    "Galenbindunuwewa": "ගලෙන්බිඳුණුවැව",
+    "Galnewa": "ගල්නෑව",
+    "Horowpothana": "හොරොව්පොතාන",
+    "Ipalogama": "ඉපලෝගම",
+    "Kahatagasdigiliya": "කහටගස්දිගිලිය",
+    "Kebithigollewa": "කැබිතිගොල්ලෑව",
+    "Kekirawa": "කැකිරාව",
+    "Mahavilachchiya": "මහවිලච්චිය",
+    "Medawachchiya": "මැදවච්චිය",
+    "Mihinthale": "මිහින්තලේ",
+    "Nachchadoowa": "නාච්චාදූව",
+    "Nochchiyagama": "නොච්චියාගම",
+    "Nuwaragam Palatha Central": "නුවරගම් පළාත මධ්‍යම",
+    "Nuwaragam Palatha East": "නුවරගම් පළාත නැගෙනහිර",
+    "Padaviya": "පදවිය",
+    "Palagala": "පලාගල",
+    "Palugaswewa": "පලුගස්වැව",
+    "Rajanganaya": "රාජාංගණය",
+    "Rambewa": "රඹෑව",
+    "Thalawa": "තලාව",
+    "Thambuttegama": "තඹුත්තේගම",
+    "Thirappane": "තිරප්පනේ",
+    "Dimbulagala": "දිඹුලාගල",
+    "Elahera": "ඇළහැර",
+    "Hingurakgoda": "හිඟුරක්ගොඩ",
+    "Lankapura": "ලංකාපුර",
+    "Medirigiriya": "මැදිරිගිරිය",
+    "Thamankaduwa": "තමන්කඩුව",
+    "Welikanda": "වැලිකන්ද",
+    "Badulla": "බදුල්ල",
+    "Bandarawela": "බණ්ඩාරවෙල",
+    "Ella": "ඇල්ල",
+    "Haldummulla": "හල්දුම්මුල්ල",
+    "Hali-Ela": "හාලි-ඇල",
+    "Haputale": "හපුතලේ",
+    "Kandaketiya": "කන්දකැටිය",
+    "Lunugala": "ලුණුගල",
+    "Mahiyanganaya": "මහියංගණය",
+    "Meegahakivula": "මීගහකිවුල",
+    "Passara": "පස්සර",
+    "Rideemaliyadda": "රිදීමාලියද්ද",
+    "Soranathota": "සොරණාතොට",
+    "Uva-Paranagama": "ඌව-පරණගම",
+    "Welimada": "වැලිමඩ",
+    "Badalkumbura": "බඩල්කුඹුර",
+    "Bibile": "බිබිල",
+    "Buttala": "බුත්තල",
+    "Katharagama": "කතරගම",
+    "Madulla": "මඩුල්ල",
+    "Medagama": "මැදගම",
+    "Moneragala": "මොණරාගල",
+    "Sevanagala": "සෙවනගල",
+    "Siyambalanduwa": "සියඹලාණ්ඩුව",
+    "Thanamalvila": "තණමල්විල",
+    "Wellawaya": "වැල්ලවාය",
+    "Aranayaka": "අරණායක",
+    "Bulathkohupitiya": "බුලත්කොහුපිටිය",
+    "Dehiovita": "දෙහිඕවිට",
+    "Deraniyagala": "දැරණියගල",
+    "Galigamuwa": "ගලිගමුව",
+    "Kegalle": "කෑගල්ල",
+    "Mawanella": "මාවනැල්ල",
+    "Rambukkana": "රඹුක්කන",
+    "Ruwanwella": "රුවන්වැල්ල",
+    "Warakapola": "වරකාපොළ",
+    "Yatiyanthota": "යටියන්තොට",
+    "Ayagama": "අයගම",
+    "Balangoda": "බලංගොඩ",
+    "Eheliyagoda": "ඇහැළියගොඩ",
+    "Elapatha": "ඇලපාත",
+    "Embilipitiya": "ඇඹිලිපිටිය",
+    "Godakawela": "ගොඩකවෙල",
+    "Imbulpe": "ඉඹුල්පේ",
+    "Kahawatta": "කහවත්ත",
+    "Kalawana": "කලවාන",
+    "Kalthota": "කල්තොට",
+    "Kiriella": "කිරිඇල්ල",
+    "Kolonna": "කොළොන්න",
+    "Kuruvita": "කුරුවිට",
+    "Nivithigala": "නිවිතිගල",
+    "Opanayaka": "ඕපනායක",
+    "Pelmadulla": "පැල්මඩුල්ල",
+    "Ratnapura": "රත්නපුර",
+    "Weligepola": "වැලිගෙපොළ",
+  };
+
+  // Curated Sinhala display labels for major Sri Lankan suburbs, cities & non-phonetic names
+  const TOWN_NAMES_SI = {
+    "Fort": "කොටුව",
+    "Pettah": "පිටකොටුව",
+    "Slave Island": "කොම්පඤ්ඤවීදිය",
+    "Cinnamon Gardens": "කුරුඳුවත්ත",
+    "Bambalapitiya": "බම්බලපිටිය",
+    "Kollupitiya": "කොල්ලුපිටිය",
+    "Maradana": "මරදාන",
+    "Dematagoda": "දෙමටගොඩ",
+    "Borella North": "බොරැල්ල උතුර",
+    "Borella South": "බොරැල්ල දකුණ",
+    "Havelock Town": "හැව්ලොක් නගරය",
+    "Kirulapone": "කිරුළපන",
+    "Narahenpita": "නාරාහේන්පිට",
+    "Wellawatta North": "වැල්ලවත්ත උතුර",
+    "Wellawatta South": "වැල්ලවත්ත දකුණ",
+    "Dehiwala": "දෙහිවල",
+    "Mount Lavinia": "ගල්කිස්ස",
+    "Nugegoda": "නුගේගොඩ",
+    "Nugegoda West": "නුගේගොඩ බටහිර",
+    "Rajagiriya": "රාජගිරිය",
+    "Battaramulla North": "බත්තරමුල්ල උතුර",
+    "Battaramulla South": "බත්තරමුල්ල දකුණ",
+    "Kotte": "කෝට්ටේ",
+    "Malabe East": "මාලබේ නැගෙනහිර",
+    "Malabe West": "මාලබේ බටහිර",
+    "Boralesgamuwa East A": "බොරලැස්ගමුව නැගෙනහිර A",
+    "Boralesgamuwa East B": "බොරලැස්ගමුව නැගෙනහිර B",
+    "Boralesgamuwa West A": "බොරලැස්ගමුව බටහිර A",
+    "Boralesgamuwa West B": "බොරලැස්ගමුව බටහිර B",
+    "Boralesgamuwa West C": "බොරලැස්ගමුව බටහිර C",
+    "Kottawa Town": "කොට්ටාව නගරය",
+    "Pannipitiya North": "පන්නිපිටිය උතුර",
+    "Pannipitiya South": "පන්නිපිටිය දකුණ",
+    "Katubedda": "කටුබැද්ද",
+    "Avissawella": "අවිස්සාවේල්ල",
+    "Kiribathgoda": "කිරිබත්ගොඩ",
+    "Kadawatha": "කඩවත",
+    "Ragama": "රාගම",
+    "Katunayaka North": "කටුනායක උතුර",
+    "Katunayaka South": "කටුනායක දකුණ",
+    "Air Force Camp": "ගුවන් හමුදා කඳවුර",
+    "Peradeniya": "පේරාදෙණිය",
+    "Palle Peradeniya": "පල්ලෙ පේරාදෙණිය",
+    "Uda Peradeniya": "උඩ පේරාදෙණිය",
+    "Katugasthota": "කටුගස්තොට",
+    "Kandy": "මහනුවර",
+    "Mahanuwara": "මහනුවර",
+    "Gampola": "ගම්පොළ",
+    "Galle": "ගාල්ල",
+    "China Garden": "චීන කොරටුව",
+    "Matara": "මාතර",
+    "Monaragala": "මොණරාගල",
+    "Ambadandegama": "අම්බදන්දේගම",
+    "Ambegoda": "අඹේගොඩ",
+    "Bambaragama": "බඹරගම",
+    "Etthalapitiya": "ඇත්තලපිටිය",
+    "Creig Watta": "ක්‍රේග් වත්ත",
+    "Icelab Watta": "අයිස්ලැබ් වත්ත",
+    "Newberg": "නිව්බර්ග්",
+    "Nayabedda Estate": "නායබැද්ද වත්ත",
+    "Diyatalawa": "දියතලාව",
+    "Kataragama": "කතරගම",
+    "Point Pedro": "පේදුරුතුඩුව",
+    "Chavakachcheri": "චාවකච්චේරි",
+    "Trincomalee": "ත්‍රිකුණාමලය",
+    "Batticaloa": "මඩකලපුව",
+    "Civic Center": "සිවික් මධ්‍යස්ථානය",
+  };
+
+  const PLACE_WORDS_SI = {
+    north: "උතුර",
+    south: "දකුණ",
+    east: "නැගෙනහිර",
+    west: "බටහිර",
+    central: "මධ්‍යම",
+    centre: "මධ්‍යස්ථානය",
+    center: "මධ්‍යස්ථානය",
+    upper: "ඉහළ",
+    lower: "පහළ",
+    new: "නව",
+    old: "පැරණි",
+    town: "නගරය",
+    city: "නගරය",
+    village: "ගම",
+    estate: "වත්ත",
+    group: "වත්ත",
+    colony: "ජනපදය",
+    janapadaya: "ජනපදය",
+    scheme: "ක්‍රමය",
+    project: "ව්‍යාපෘතිය",
+    division: "කොට්ඨාසය",
+    zone: "කලාපය",
+    block: "කලාපය",
+    track: "යාය",
+    unit: "ඒකකය",
+    stage: "අදියර",
+    phase: "අදියර",
+    ward: "කොට්ඨාසය",
+    part: "කොටස",
+    section: "කොටස",
+    area: "ප්‍රදේශය",
+    place: "පෙදෙස",
+    garden: "උයන",
+    gardens: "උයන",
+    park: "උද්‍යානය",
+    fort: "කොටුව",
+    camp: "කඳවුර",
+    air: "ගුවන්",
+    force: "හමුදා",
+    army: "යුද හමුදා",
+    navy: "නාවික හමුදා",
+    police: "පොලිස්",
+    harbour: "වරාය",
+    harbor: "වරාය",
+    port: "වරාය",
+    bazaar: "වෙළඳපොළ",
+    market: "වෙළඳපොළ",
+    station: "මධ්‍යස්ථානය",
+    junction: "හන්දිය",
+    cross: "හන්දිය",
+    bridge: "පාලම",
+    road: "පාර",
+    street: "වීදිය",
+    lane: "පටුමග",
+    mawatha: "මාවත",
+    temple: "විහාරය",
+    vihara: "විහාරය",
+    church: "පල්ලිය",
+    mosque: "මුස්ලිම් පල්ලිය",
+    kovil: "කෝවිල",
+    school: "පාසල",
+    college: "විද්‍යාලය",
+    hospital: "රෝහල",
+    hill: "කන්ද",
+    mount: "මවුන්ට්",
+    lake: "වැව",
+    river: "ගඟ",
+    island: "දූපත",
+    rock: "ගල",
+    tea: "තේ",
+    rubber: "රබර්",
+    coconut: "පොල්",
+    model: "ආදර්ශ",
+    housing: "නිවාස",
+    settlement: "ජනාවාසය",
+    sinhala: "සිංහල",
+    tamil: "දෙමළ",
+    muslim: "මුස්ලිම්",
+    moor: "මුස්ලිම්",
+    and: "සහ",
+    of: "",
+    akkara: "අක්කර",
+    acre: "අක්කර",
+    acres: "අක්කර",
+    gama: "ගම",
+    watta: "වත්ත",
+    waththa: "වත්ත",
+    kanda: "කන්ද",
+    wewa: "වැව",
+    ela: "ඇල",
+    oya: "ඔය",
+    ihala: "ඉහළ",
+    pahala: "පහළ",
+    meda: "මැද",
+    uda: "උඩ",
+    palle: "පල්ලෙ",
+    maha: "මහ",
+    kuda: "කුඩා",
+    aluth: "අලුත්",
+    parana: "පරණ",
+    egoda: "එගොඩ",
+    megoda: "මෙගොඩ",
+    pedesa: "පෙදෙස",
+    pura: "පුර",
+    uyana: "උයන",
+    nagar: "නගර්",
+    nagara: "නගර",
+    nagaraya: "නගරය",
+  };
+
+  const SINHALA_ONSETS = [
+    ["ny", "ඤ"],
+    ["gn", "ඥ"],
+    ["ch", "ච"],
+    ["sh", "ශ"],
+    ["th", "ත"],
+    ["dh", "ද"],
+    ["ph", "ප"],
+    ["bh", "භ"],
+    ["kh", "ඛ"],
+    ["gh", "ඝ"],
+    ["jh", "ඣ"],
+    ["wh", "ව"],
+    ["k", "ක"],
+    ["g", "ග"],
+    ["c", "ක"],
+    ["j", "ජ"],
+    ["t", "ට"],
+    ["d", "ඩ"],
+    ["n", "න"],
+    ["p", "ප"],
+    ["b", "බ"],
+    ["m", "ම"],
+    ["y", "ය"],
+    ["r", "ර"],
+    ["l", "ල"],
+    ["v", "ව"],
+    ["w", "ව"],
+    ["s", "ස"],
+    ["h", "හ"],
+    ["f", "ෆ"],
+    ["z", "ස"],
+  ];
+
+  const SINHALA_VOWELS = [
+    ["aa", "ආ", "ා"],
+    ["ee", "ඊ", "ී"],
+    ["ii", "ඊ", "ී"],
+    ["oo", "ඌ", "ූ"],
+    ["uu", "ඌ", "ූ"],
+    ["ae", "ඈ", "ෑ"],
+    ["ai", "අයි", "යි"],
+    ["ei", "එයි", "ෙයි"],
+    ["a", "අ", ""],
+    ["e", "එ", "ෙ"],
+    ["i", "ඉ", "ි"],
+    ["o", "ඔ", "ො"],
+    ["u", "උ", "ු"],
+  ];
+
+  function matchTablePrefix(str, pos, table) {
+    for (let idx = 0; idx < table.length; idx++) {
+      if (str.startsWith(table[idx][0], pos)) return table[idx];
+    }
+    return null;
+  }
+
+  function romanWordToSinhala(rawWord) {
+    if (!rawWord) return "";
+    const trimmed = String(rawWord).trim();
+    if (!trimmed) return "";
+
+    if (DS_DIVISION_NAMES_SI[trimmed]) return DS_DIVISION_NAMES_SI[trimmed];
+    if (TOWN_NAMES_SI[trimmed]) return TOWN_NAMES_SI[trimmed];
+
+    const w0 = trimmed.toLowerCase();
+    if (!/[a-z]/.test(w0)) return trimmed;
+    if (/^(?:ii|iii|iv|vi|vii|viii|ix|xi|xii|[a-z])$/.test(w0)) return trimmed.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(PLACE_WORDS_SI, w0)) {
+      return PLACE_WORDS_SI[w0];
+    }
+
+    const dirMatch = w0.match(/^([a-z]{3,})(north|south|east|west|central|town)$/);
+    if (dirMatch && PLACE_WORDS_SI[dirMatch[2]]) {
+      const baseTitle = dirMatch[1].charAt(0).toUpperCase() + dirMatch[1].slice(1);
+      const baseSi =
+        DS_DIVISION_NAMES_SI[baseTitle] ||
+        TOWN_NAMES_SI[baseTitle] ||
+        romanWordToSinhala(dirMatch[1]);
+      return `${baseSi} ${PLACE_WORDS_SI[dirMatch[2]]}`;
+    }
+
+    let out = "";
+    let i = 0;
+    const len = w0.length;
+
+    while (i < len) {
+      const ch = w0[i];
+      if (!/[a-z]/.test(ch)) {
+        out += ch;
+        i++;
+        continue;
+      }
+
+      if ((w0.startsWith("ng", i) || w0.startsWith("nk", i)) && i > 0) {
+        out += w0[i + 1] === "g" ? "ංග" : "ංක";
+        i += 2;
+        const vAfter = matchTablePrefix(w0, i, SINHALA_VOWELS);
+        if (vAfter) {
+          out += vAfter[2];
+          i += vAfter[0].length;
+        } else if (i < len) {
+          out += "්";
+        }
+        continue;
+      }
+
+      if (w0.startsWith("nd", i) && i > 0) {
+        out += "න්ද";
+        i += w0[i + 2] === "h" ? 3 : 2;
+        const vAfter = matchTablePrefix(w0, i, SINHALA_VOWELS);
+        if (vAfter) {
+          out += vAfter[2];
+          i += vAfter[0].length;
+        } else if (i < len) {
+          out += "්";
+        }
+        continue;
+      }
+
+      if (w0.startsWith("mb", i) && i > 0) {
+        out += "ම්බ";
+        i += 2;
+        const vAfter = matchTablePrefix(w0, i, SINHALA_VOWELS);
+        if (vAfter) {
+          out += vAfter[2];
+          i += vAfter[0].length;
+        } else if (i < len) {
+          out += "්";
+        }
+        continue;
+      }
+
+      if (w0.startsWith("mp", i) && i > 0) {
+        out += "ම්ප";
+        i += 2;
+        const vAfter = matchTablePrefix(w0, i, SINHALA_VOWELS);
+        if (vAfter) {
+          out += vAfter[2];
+          i += vAfter[0].length;
+        } else if (i < len) {
+          out += "්";
+        }
+        continue;
+      }
+
+      const vInd = matchTablePrefix(w0, i, SINHALA_VOWELS);
+      if (vInd) {
+        out += vInd[1];
+        i += vInd[0].length;
+        continue;
+      }
+
+      const ons = matchTablePrefix(w0, i, SINHALA_ONSETS);
+      if (ons) {
+        const consChar = ons[1];
+        i += ons[0].length;
+        if (ons[0].length === 1 && i < len && w0[i] === ons[0] && w0[i] !== "h") {
+          out += `${consChar}්`;
+          continue;
+        }
+        const vDep = matchTablePrefix(w0, i, SINHALA_VOWELS);
+        if (vDep) {
+          out += consChar + vDep[2];
+          i += vDep[0].length;
+        } else {
+          out += `${consChar}්`;
+        }
+        continue;
+      }
+
+      out += ch;
+      i++;
+    }
+
+    return out;
+  }
+
+  function translateCompositePlaceToSinhala(enName) {
+    if (!enName || typeof enName !== "string") return enName;
+    const raw = enName.trim();
+    if (!raw) return enName;
+    if (PROVINCE_NAMES_SI[raw]) return PROVINCE_NAMES_SI[raw];
+    if (DISTRICT_NAMES_SI[raw]) return DISTRICT_NAMES_SI[raw];
+    if (DS_DIVISION_NAMES_SI[raw]) return DS_DIVISION_NAMES_SI[raw];
+    if (TOWN_NAMES_SI[raw]) return TOWN_NAMES_SI[raw];
+
+    return raw
+      .split(/(\s+|[-/,()])/)
+      .map((part) => {
+        if (!part || /^(\s+|[-/,()])$/.test(part)) return part;
+        return romanWordToSinhala(part);
+      })
+      .join("")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
   const DICTIONARY = {
     en: {
       // Meta & Common Navigation / Chrome
@@ -372,6 +1093,7 @@
       "reg.submittingBtn": "Submitting Registration...",
       "reg.submitFailed": "Could not submit your registration. Please check your details and try again.",
       "reg.appIdPrefix": "Application ID:",
+      "reg.fileReadFailed": "Unable to read the selected image file.",
       "reg.errAgreeTerms": "Please agree to the Terms & Conditions.",
       "reg.successTitle": "Registration Submitted",
       "reg.successThankYou": "Thank you for registering with AtoZ TukGo.",
@@ -805,6 +1527,45 @@
       "admin.deleteApprovedQuestion": "Are you sure you want to permanently delete this approved driver and all related records?",
       "admin.deleteApprovedFailed": "Failed to delete approved driver.",
       "admin.deleteOnlyApproved": "Only approved drivers can be permanently deleted here.",
+      "admin.confirmActionTitle": "Confirm Action",
+      "admin.zeroDrivers": "0 drivers",
+      "admin.errUnauthorized": "Unauthorized",
+      "admin.errRequestFailed": "Request failed ({status})",
+      "admin.idPrefix": "ID:",
+
+      // Install / PWA Page
+      "meta.installTitle": "Install AtoZ TukGo Driver App & Web App",
+      "meta.installDesc": "Download and install the official AtoZ TukGo Web App (PWA) or Driver Android App.",
+      "pwa.eyebrow": "Official Android & Web App",
+      "pwa.heading": "AtoZ TukGo Driver App & Web App",
+      "pwa.subHtml": "Choose how you want to install AtoZ TukGo on your Android phone: install the <strong>AtoZ TukGo Web App (PWA)</strong> to your Home Screen, or download the <strong>Driver APK</strong> for approved drivers using background GPS.",
+      "pwa.opt1Badge": "Option 1 • Website App (PWA)",
+      "pwa.opt1Title": "Install AtoZ TukGo App",
+      "pwa.opt1DescHtml": "Adds AtoZ TukGo to your Android Home Screen as a standalone app (opens without browser bars; does <strong>not</strong> download an APK file).",
+      "pwa.installBtn": "Install App",
+      "pwa.installedAppMode": "Installed — Running in App Mode",
+      "pwa.alreadyStandalone": "AtoZ TukGo is already installed and running as a standalone app.",
+      "pwa.readyToInstall": "Ready to install. Tap \"Install App\" to add AtoZ TukGo to your Home Screen.",
+      "pwa.safariHelp": "Use Safari's Share menu and tap \"Add to Home Screen\" to install AtoZ TukGo.",
+      "pwa.chromeHelpStatus": "Your browser did not open an automatic install prompt. Follow the \"Add to Home screen\" steps below in Chrome.",
+      "pwa.installedDoneBtn": "AtoZ TukGo Installed",
+      "pwa.installedSuccess": "AtoZ TukGo was added to your Home Screen. Open it anytime from your Home Screen.",
+      "pwa.installing": "Installing AtoZ TukGo to your Home Screen...",
+      "pwa.chromeHelpTitle": "Add to Home screen in Chrome:",
+      "pwa.chromeStep1Html": "Tap the browser menu (<strong>⋮</strong>) in the top-right corner.",
+      "pwa.chromeStep2Html": "Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.",
+      "pwa.chromeStep3Html": "Confirm <strong>Install</strong> / <strong>Add</strong> to place AtoZ TukGo on your Home Screen.",
+      "pwa.opt2Badge": "Option 2 • Native Android Driver GPS Application",
+      "pwa.opt2Title": "AtoZ TukGo Driver App (APK)",
+      "pwa.opt2Desc": "For approved drivers: keeps live GPS location sharing active while driving and when your phone screen is locked — no Google Play Store account required.",
+      "pwa.apkMeta": "Android 8.0+ • Direct HTTPS APK • ~4.2 MB",
+      "pwa.downloadApkBtn": "⬇️ Download Driver APK",
+      "pwa.apkHowTitle": "How to install the Driver APK on Android",
+      "pwa.apkStep1Html": "<strong>Download APK</strong> — Tap <strong>Download Driver APK</strong> above.",
+      "pwa.apkStep2Html": "<strong>Open the downloaded APK</strong> — Tap the download notification or open <code>atoz-tukgo-driver.apk</code> from Downloads.",
+      "pwa.apkStep3Html": "<strong>Allow installation from this source</strong> — If Android asks, tap <strong>Settings</strong> and allow your browser to install apps.",
+      "pwa.apkStep4Html": "<strong>Install AtoZ TukGo Driver App</strong> — Tap <strong>Install</strong>, open the app, and sign in with your Driver ID / NIC and 6-digit PIN.",
+      "pwa.driverLoginLink": "Driver Web Login",
     },
 
     si: {
@@ -1125,6 +1886,7 @@
       "reg.submittingBtn": "ලියාපදිංචිය ඉදිරිපත් කරමින්...",
       "reg.submitFailed": "ඔබේ ලියාපදිංචිය ඉදිරිපත් කිරීමට නොහැකි විය. කරුණාකර තොරතුරු පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
       "reg.appIdPrefix": "අයදුම්පත් අංකය:",
+      "reg.fileReadFailed": "තෝරාගත් රූප ගොනුව කියවීමට නොහැකි විය.",
       "reg.errAgreeTerms": "කරුණාකර නියමයන් සහ කොන්දේසි වලට එකඟ වන්න.",
       "reg.successTitle": "ලියාපදිංචිය ඉදිරිපත් කරන ලදී",
       "reg.successThankYou": "AtoZ TukGo සමඟ ලියාපදිංචි වීම ගැන ස්තුතියි.",
@@ -1557,6 +2319,45 @@
       "admin.deleteApprovedQuestion": "මෙම අනුමත රියදුරු සහ අදාළ සියලුම වාර්තා ස්ථිරවම මැකීමට ඔබට අවශ්‍ය බව විශ්වාසද?",
       "admin.deleteApprovedFailed": "අනුමත රියදුරු මැකීමට නොහැකි විය.",
       "admin.deleteOnlyApproved": "මෙහිදී ස්ථිරවම මකා දැමිය හැක්කේ අනුමත රියදුරන් පමණි.",
+      "admin.confirmActionTitle": "ක්‍රියාව තහවුරු කරන්න",
+      "admin.zeroDrivers": "රියදුරන් 0",
+      "admin.errUnauthorized": "අනවසර ප්‍රවේශයකි",
+      "admin.errRequestFailed": "ඉල්ලීම අසාර්ථක විය ({status})",
+      "admin.idPrefix": "ID:",
+
+      // Install / PWA Page
+      "meta.installTitle": "AtoZ TukGo රියදුරු යෙදුම සහ වෙබ් යෙදුම ස්ථාපනය කරන්න",
+      "meta.installDesc": "නිල AtoZ TukGo වෙබ් යෙදුම (PWA) හෝ Android රියදුරු යෙදුම (APK) බාගත කර ස්ථාපනය කරන්න.",
+      "pwa.eyebrow": "නිල Android සහ වෙබ් යෙදුම",
+      "pwa.heading": "AtoZ TukGo රියදුරු යෙදුම සහ වෙබ් යෙදුම",
+      "pwa.subHtml": "ඔබේ Android දුරකථනයේ AtoZ TukGo ස්ථාපනය කරන ආකාරය තෝරන්න: ඔබේ මුල් තිරයට <strong>AtoZ TukGo වෙබ් යෙදුම (PWA)</strong> ස්ථාපනය කරන්න, නැතහොත් පසුබිම් GPS සහිත අනුමත රියදුරන් සඳහා <strong>Driver APK</strong> බාගත කරන්න.",
+      "pwa.opt1Badge": "විකල්පය 1 • වෙබ් යෙදුම (PWA)",
+      "pwa.opt1Title": "AtoZ TukGo යෙදුම ස්ථාපනය කරන්න",
+      "pwa.opt1DescHtml": "බ්‍රව්සර් තීරු නොමැතිව ස්වාධීන යෙදුමක් ලෙස ඔබේ Android මුල් තිරයට AtoZ TukGo එක් කරයි (APK ගොනුවක් බාගත <strong>නොවේ</strong>).",
+      "pwa.installBtn": "යෙදුම ස්ථාපනය කරන්න",
+      "pwa.installedAppMode": "ස්ථාපනය කර ඇත — යෙදුම් ආකාරයෙන් ක්‍රියාත්මක වේ",
+      "pwa.alreadyStandalone": "AtoZ TukGo දැනටමත් ස්වාධීන යෙදුමක් ලෙස ස්ථාපනය කර ක්‍රියාත්මක වේ.",
+      "pwa.readyToInstall": "ස්ථාපනය කිරීමට සූදානම්. මුල් තිරයට AtoZ TukGo එක් කිරීමට \"යෙදුම ස්ථාපනය කරන්න\" ඔබන්න.",
+      "pwa.safariHelp": "AtoZ TukGo ස්ථාපනය කිරීමට Safari හි Share මෙනුව විවෘත කර \"Add to Home Screen\" ඔබන්න.",
+      "pwa.chromeHelpStatus": "ස්වයංක්‍රීය ස්ථාපන කවුළුව විවෘත නොවීය. Chrome හි පහත පියවර අනුගමනය කර මුල් තිරයට එක් කරන්න.",
+      "pwa.installedDoneBtn": "AtoZ TukGo ස්ථාපනය කරන ලදී",
+      "pwa.installedSuccess": "AtoZ TukGo ඔබේ මුල් තිරයට එක් කරන ලදී. ඕනෑම වේලාවක එතැනින් විවෘත කරන්න.",
+      "pwa.installing": "ඔබේ මුල් තිරයට AtoZ TukGo ස්ථාපනය කරමින්...",
+      "pwa.chromeHelpTitle": "Chrome හි මුල් තිරයට එක් කරන ආකාරය:",
+      "pwa.chromeStep1Html": "ඉහළ දකුණු කෙළවරේ ඇති බ්‍රව්සර් මෙනුව (<strong>⋮</strong>) ඔබන්න.",
+      "pwa.chromeStep2Html": "<strong>Add to Home screen</strong> හෝ <strong>Install app</strong> ඔබන්න.",
+      "pwa.chromeStep3Html": "මුල් තිරයට AtoZ TukGo එක් කිරීමට <strong>Install</strong> / <strong>Add</strong> තහවුරු කරන්න.",
+      "pwa.opt2Badge": "විකල්පය 2 • Android රියදුරු GPS යෙදුම",
+      "pwa.opt2Title": "AtoZ TukGo රියදුරු යෙදුම (APK)",
+      "pwa.opt2Desc": "අනුමත රියදුරන් සඳහා: රිය පැදවීමේදී සහ තිරය අගුළු දමා ඇති විටත් සජීවී GPS බෙදාගැනීම ක්‍රියාත්මකව තබයි — Play Store ගිණුමක් අවශ්‍ය නොවේ.",
+      "pwa.apkMeta": "Android 8.0+ • සෘජු HTTPS APK • ~4.2 MB",
+      "pwa.downloadApkBtn": "⬇️ රියදුරු APK බාගත කරන්න",
+      "pwa.apkHowTitle": "Android මත රියදුරු APK ස්ථාපනය කරන ආකාරය",
+      "pwa.apkStep1Html": "<strong>APK බාගත කරන්න</strong> — ඉහත <strong>රියදුරු APK බාගත කරන්න</strong> ඔබන්න.",
+      "pwa.apkStep2Html": "<strong>බාගත කළ APK විවෘත කරන්න</strong> — බාගත දැනුම්දීම ඔබන්න හෝ Downloads වෙතින් <code>atoz-tukgo-driver.apk</code> විවෘත කරන්න.",
+      "pwa.apkStep3Html": "<strong>මෙම මූලාශ්‍රයෙන් ස්ථාපනයට ඉඩ දෙන්න</strong> — Android විමසන්නේ නම් <strong>Settings</strong> වෙත ගොස් ඔබේ බ්‍රව්සරයට යෙදුම් ස්ථාපනයට අවසර දෙන්න.",
+      "pwa.apkStep4Html": "<strong>AtoZ TukGo රියදුරු යෙදුම ස්ථාපනය කරන්න</strong> — <strong>Install</strong> ඔබා යෙදුම විවෘත කර ඔබේ රියදුරු ID / NIC සහ ඉලක්කම් 6 PIN සමඟ පිවිසෙන්න.",
+      "pwa.driverLoginLink": "රියදුරු වෙබ් පිවිසුම",
     },
   };
 
@@ -1600,13 +2401,32 @@
   }
 
   function tProvince(enName) {
-    if (currentLang === "si" && PROVINCE_NAMES_SI[enName]) return PROVINCE_NAMES_SI[enName];
+    if (currentLang === "si" && enName && PROVINCE_NAMES_SI[enName]) return PROVINCE_NAMES_SI[enName];
     return enName;
   }
 
   function tDistrict(enName) {
-    if (currentLang === "si" && DISTRICT_NAMES_SI[enName]) return DISTRICT_NAMES_SI[enName];
+    if (currentLang === "si" && enName && DISTRICT_NAMES_SI[enName]) return DISTRICT_NAMES_SI[enName];
     return enName;
+  }
+
+  function tDsDivision(enName) {
+    if (currentLang !== "si" || !enName) return enName;
+    return DS_DIVISION_NAMES_SI[enName] || DISTRICT_NAMES_SI[enName] || translateCompositePlaceToSinhala(enName);
+  }
+
+  function tTown(enName) {
+    if (currentLang !== "si" || !enName) return enName;
+    return TOWN_NAMES_SI[enName] || DS_DIVISION_NAMES_SI[enName] || translateCompositePlaceToSinhala(enName);
+  }
+
+  function tLocationText(rawText) {
+    if (currentLang !== "si" || !rawText || typeof rawText !== "string") return rawText;
+    return rawText
+      .split(",")
+      .map((seg) => translateCompositePlaceToSinhala(seg.trim()))
+      .filter(Boolean)
+      .join(", ");
   }
 
   function applyTranslations(root = document) {
@@ -1690,6 +2510,9 @@
     t,
     tProvince,
     tDistrict,
+    tDsDivision,
+    tTown,
+    tLocationText,
     applyTranslations,
     onChange,
   };

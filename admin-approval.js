@@ -2,6 +2,9 @@
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
   const tProvince = (name) => (window.AtoZI18n ? window.AtoZI18n.tProvince(name) : name);
   const tDistrict = (name) => (window.AtoZI18n ? window.AtoZI18n.tDistrict(name) : name);
+  const tDsDivision = (name) => (window.AtoZI18n ? window.AtoZI18n.tDsDivision(name) : name);
+  const tTown = (name) => (window.AtoZI18n ? window.AtoZI18n.tTown(name) : name);
+  const tLocationText = (name) => (window.AtoZI18n ? window.AtoZI18n.tLocationText(name) : name);
   const locApi = window.AtoZSriLankaLocations || null;
   const vehicleApi = window.AtoZVehicleTypes || null;
   const getVehicleCode = (d) =>
@@ -85,11 +88,11 @@
     if (res.status === 401 || res.status === 403) {
       setAdminToken("");
       setAdminWorkspaceLocked(true);
-      showAdminLoginGate(data.error || "Please sign in as AtoZ TukGo Admin.");
-      throw new Error(data.error || "Unauthorized");
+      showAdminLoginGate(data.error || t("admin.signInDesc"));
+      throw new Error(data.error || t("admin.errUnauthorized"));
     }
     if (!res.ok) {
-      throw new Error(data.error || `Request failed (${res.status})`);
+      throw new Error(data.error || t("admin.errRequestFailed", { status: res.status }));
     }
     return data;
   }
@@ -351,7 +354,7 @@
 
   function formatStructuredLocation(driver) {
     if (!hasStructuredLocation(driver)) return t("admin.locationNotAssigned");
-    return `${driver.province} → ${driver.district} → ${driver.dsDivision} → ${driver.town}`;
+    return `${tProvince(driver.province)} → ${tDistrict(driver.district)} → ${tDsDivision(driver.dsDivision)} → ${tTown(driver.town)}`;
   }
 
   function fillSelectOptions(selectEl, items, placeholderText, labelFn, selectedVal, enabled) {
@@ -412,7 +415,7 @@
       mgmtFilterDsDivision,
       dsDivisions,
       t("admin.allDsDivisions"),
-      null,
+      tDsDivision,
       locationFilters.dsDivision,
       Boolean(locationFilters.district) && dsDivisions.length > 0
     );
@@ -432,7 +435,7 @@
       mgmtFilterTown,
       towns,
       t("admin.allTowns"),
-      null,
+      tTown,
       locationFilters.town,
       Boolean(locationFilters.dsDivision) && towns.length > 0
     );
@@ -531,14 +534,14 @@
             <div class="mgmt-driver-head">
               <div>
                 <strong>${escapeHtml(driver.name)}</strong>
-                <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")}</div>
+                <div class="mgmt-driver-sub">${escapeHtml(t("admin.idPrefix"))} ${escapeHtml(driver.appId || driver.id)} • ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")}</div>
               </div>
               <button type="button" class="btn btn-primary btn-sm" data-view-driver="${escapeHtml(driver.id)}">${escapeHtml(t("admin.viewBtn"))}</button>
             </div>
 
             <div class="mgmt-driver-meta-grid">
               <div><strong>${escapeHtml(t("admin.phone"))}</strong> ${escapeHtml(driver.phone || "—")}</div>
-              <div><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")}</div>
+              <div><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area ? tLocationText(driver.area) : "—")}</div>
               <div><strong>${escapeHtml(t("admin.availabilityLabel"))}</strong> ${escapeHtml(availChip.label)}</div>
               <div><strong>${escapeHtml(t("admin.accessLabel"))}</strong> ${escapeHtml(blockedLabel)}</div>
             </div>
@@ -662,11 +665,11 @@
           <h4>${escapeHtml(t("admin.vehicleGpsHeading"))}</h4>
           <p><strong>${escapeHtml(t("admin.vehicleLabel"))}</strong> ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")}</p>
           <p><strong>${escapeHtml(t("admin.modelColour"))}</strong> ${escapeHtml(driver.model || "Bajaj RE")} (${escapeHtml(driver.colour || "Green & Black")})</p>
-          <p><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area || "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
-          <p><strong>${escapeHtml(t("admin.filterProvince"))}:</strong> ${escapeHtml(driver.province || t("admin.notAssigned"))}</p>
-          <p><strong>${escapeHtml(t("admin.filterDistrict"))}:</strong> ${escapeHtml(driver.district || t("admin.notAssigned"))}</p>
-          <p><strong>${escapeHtml(t("admin.filterDsDivision"))}:</strong> ${escapeHtml(driver.dsDivision || t("admin.notAssigned"))}</p>
-          <p><strong>${escapeHtml(t("admin.filterTown"))}:</strong> ${escapeHtml(driver.town || t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.serviceAreaLabel"))}</strong> 📍 ${escapeHtml(driver.area ? tLocationText(driver.area) : "—")} • ⭐ ${escapeHtml(driver.rating || "4.8")}</p>
+          <p><strong>${escapeHtml(t("admin.filterProvince"))}:</strong> ${escapeHtml(driver.province ? tProvince(driver.province) : t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterDistrict"))}:</strong> ${escapeHtml(driver.district ? tDistrict(driver.district) : t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterDsDivision"))}:</strong> ${escapeHtml(driver.dsDivision ? tDsDivision(driver.dsDivision) : t("admin.notAssigned"))}</p>
+          <p><strong>${escapeHtml(t("admin.filterTown"))}:</strong> ${escapeHtml(driver.town ? tTown(driver.town) : t("admin.notAssigned"))}</p>
           <p><strong>${escapeHtml(t("admin.customerMapLabel"))}</strong> ${escapeHtml(customerVisible ? t("admin.visibleCustMap") : t("admin.hiddenCustMap"))}</p>
           <p><strong>${escapeHtml(t("admin.latestGpsLabel"))}</strong> ${escapeHtml(gpsInfo)}</p>
           <button type="button" class="btn btn-outline btn-sm" id="detailAssignLocationBtn" style="margin-top:8px;">
@@ -845,7 +848,7 @@
         dsEl,
         dsList,
         t("reg.selectDsDivision"),
-        null,
+        tDsDivision,
         selDs,
         Boolean(distEl.value) && dsList.length > 0
       );
@@ -859,7 +862,7 @@
         townEl,
         towns,
         t("reg.selectTown"),
-        null,
+        tTown,
         selTown,
         Boolean(dsEl.value) && towns.length > 0
       );
@@ -1211,8 +1214,8 @@
             <article class="application-card ${isSelected ? "is-selected" : ""}" data-applicant-id="${escapeHtml(driver.id)}">
               <div class="application-card-main">
                 <h4>${escapeHtml(driver.name)}</h4>
-                <p>${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")} • ${escapeHtml(driver.area || "—")}</p>
-                <p>📞 ${escapeHtml(driver.phone || "—")} • ID: ${escapeHtml(driver.appId || driver.id)}</p>
+                <p>${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")} • ${escapeHtml(driver.area ? tLocationText(driver.area) : "—")}</p>
+                <p>📞 ${escapeHtml(driver.phone || "—")} • ${escapeHtml(t("admin.idPrefix"))} ${escapeHtml(driver.appId || driver.id)}</p>
               </div>
               <div class="application-card-side" style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
                 <span class="badge-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
@@ -1305,7 +1308,7 @@
       }
       if (revPhoto) revPhoto.src = "assets/driver-nimal.jpg";
       if (revName) revName.textContent = t("admin.selectApplicant");
-      if (revAppId) revAppId.textContent = "ID: —";
+      if (revAppId) revAppId.textContent = `${t("admin.idPrefix")} —`;
       if (revFullName) revFullName.textContent = "—";
       if (revPhone) revPhone.textContent = "—";
       if (revWhatsapp) revWhatsapp.textContent = "—";
@@ -1335,7 +1338,7 @@
 
     if (revPhoto) revPhoto.src = driver.photoUrl || "assets/driver-nimal.jpg";
     if (revName) revName.textContent = driver.name;
-    if (revAppId) revAppId.textContent = `ID: ${driver.appId || driver.id}`;
+    if (revAppId) revAppId.textContent = `${t("admin.idPrefix")} ${driver.appId || driver.id}`;
     if (revFullName) revFullName.textContent = driver.name;
     if (revPhone) revPhone.textContent = driver.phone || "—";
     if (revWhatsapp) revWhatsapp.textContent = driver.whatsapp || driver.phone || "—";
@@ -1345,8 +1348,10 @@
     if (revModel) revModel.textContent = `${driver.model || "Bajaj RE"} (${driver.colour || "Green & Black"})`;
     if (revArea) {
       revArea.textContent = hasStructuredLocation(driver)
-        ? `${driver.province} → ${driver.district} → ${driver.dsDivision} → ${driver.town}`
-        : driver.area || t("admin.locationNotAssigned");
+        ? formatStructuredLocation(driver)
+        : driver.area
+          ? tLocationText(driver.area)
+          : t("admin.locationNotAssigned");
     }
 
     if (revStatusBadge) {
@@ -1406,7 +1411,7 @@
               <div class="mgmt-driver-head">
                 <div>
                   <strong>${escapeHtml(driver.name)}</strong>
-                  <div class="mgmt-driver-sub">ID: ${escapeHtml(driver.appId || driver.id)} • 🛺 ${escapeHtml(driver.regNo || "Tuk")} • 📍 ${escapeHtml(driver.area || "—")}</div>
+                  <div class="mgmt-driver-sub">${escapeHtml(t("admin.idPrefix"))} ${escapeHtml(driver.appId || driver.id)} • ${escapeHtml(formatVehicleDisplay(driver))} • ${escapeHtml(driver.regNo || "—")} • 📍 ${escapeHtml(driver.area ? tLocationText(driver.area) : "—")}</div>
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:6px;">
                   <button type="button" class="btn btn-primary btn-sm" data-att-unblock="${escapeHtml(driver.id)}">${escapeHtml(t("admin.unblockBtn"))}</button>

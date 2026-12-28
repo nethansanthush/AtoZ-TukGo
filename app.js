@@ -7,6 +7,7 @@
   "use strict";
 
   const t = (key, vars) => (window.AtoZI18n ? window.AtoZI18n.t(key, vars) : key);
+  const tLocationText = (name) => (window.AtoZI18n ? window.AtoZI18n.tLocationText(name) : name);
 
   const SRI_LANKA_CENTER = [7.8731, 80.7718];
   const SRI_LANKA_OVERVIEW_ZOOM = 7;
@@ -303,7 +304,7 @@
             <div class="driver-icon-box">${getDriverVehicleIcon(driver)}</div>
             <div>
               <h4 class="driver-name">${escapeHtml(driver.serviceName || driver.name)}</h4>
-              <span class="driver-vehicle">${escapeHtml(driver.area)} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
+              <span class="driver-vehicle">${escapeHtml(driver.area ? tLocationText(driver.area) : "—")} • ${escapeHtml(driver.model)} • ${escapeHtml(driver.regNo)}</span>
             </div>
           </div>
           <span class="status-pill">${escapeHtml(statusLabel)}</span>
