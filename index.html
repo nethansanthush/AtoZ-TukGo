@@ -47,6 +47,7 @@
         <div class="lang-switch lang-switch--header" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
           <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
           <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+          <button type="button" class="lang-switch-btn" data-lang-opt="ta" aria-pressed="false" data-i18n-aria="lang.taBtnAria" aria-label="Switch language to Tamil">🇱🇰 தமிழ்</button>
         </div>
 
         <div class="header-actions">
@@ -67,6 +68,13 @@
 
   <!-- Mobile Navigation Drawer -->
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="mobile-drawer-lang-bar">
+      <div class="lang-switch" role="group" data-i18n-aria="lang.switchAria" aria-label="Website language selector">
+        <button type="button" class="lang-switch-btn is-active" data-lang-opt="en" aria-pressed="true" data-i18n-aria="lang.enBtnAria" aria-label="Switch language to English">🇬🇧 English</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="si" aria-pressed="false" data-i18n-aria="lang.siBtnAria" aria-label="Switch language to Sinhala">🇱🇰 සිංහල</button>
+        <button type="button" class="lang-switch-btn" data-lang-opt="ta" aria-pressed="false" data-i18n-aria="lang.taBtnAria" aria-label="Switch language to Tamil">🇱🇰 தமிழ்</button>
+      </div>
+    </div>
     <nav class="mobile-nav-list" aria-label="Mobile Navigation">
       <a href="#home" class="mobile-nav-link"><span data-i18n="nav.home">Home</span> <span>→</span></a>
       <a href="#find-tuk" class="mobile-nav-link"><span data-i18n="nav.findTuk">Find a Tuk</span> <span>→</span></a>
@@ -388,7 +396,7 @@
             </p>
 
             <div class="about-admin-block" aria-label="පරිපාලන සහ සම්බන්ධ">
-              <h3 class="about-admin-heading">පරිපාලන සහ සම්බන්ධ</h3>
+              <h3 class="about-admin-heading" data-i18n="about.adminHeading">පරිපාලන සහ සම්බන්ධ</h3>
               <div class="contact-list about-admin-list">
                 <div class="contact-item about-admin-item">
                   <span class="about-contact-icon" aria-hidden="true">👤</span>
@@ -400,7 +408,7 @@
                 </div>
                 <div class="contact-item about-admin-item">
                   <span class="about-contact-icon" aria-hidden="true">📞</span>
-                  <span class="about-contact-text">අමතන්න: <a href="tel:+94712336222" class="about-contact-link tabular">+94712336222</a></span>
+                  <span class="about-contact-text"><span data-i18n="about.adminCallLabel">අමතන්න:</span> <a href="tel:+94712336222" class="about-contact-link tabular">+94712336222</a></span>
                 </div>
                 <div class="contact-item about-admin-item about-whatsapp-item">
                   <span class="about-whatsapp-icon" aria-hidden="true">

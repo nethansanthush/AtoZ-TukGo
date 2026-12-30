@@ -281,7 +281,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 100;
-  height: var(--header-height);
+  min-height: var(--header-height);
   background-color: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -293,7 +293,9 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 100%;
+  min-height: var(--header-height);
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 .brand-logo {
@@ -301,6 +303,7 @@ button {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .brand-logo-img {
@@ -320,6 +323,7 @@ button {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
+  min-width: 0;
 }
 
 .brand-name {
@@ -344,7 +348,11 @@ button {
 .desktop-nav {
   display: none;
   align-items: center;
-  gap: 22px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .desktop-nav a {
@@ -370,6 +378,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -392,10 +401,39 @@ button {
 
 @media (min-width: 1180px) and (max-width: 1260px) {
   .desktop-nav {
-    gap: 14px;
+    gap: 6px 14px;
   }
   .desktop-nav a {
     font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 1180px) {
+  html[lang="ta"] .header-inner {
+    gap: 10px;
+  }
+  html[lang="ta"] .brand-sub {
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html[lang="ta"] .desktop-nav {
+    gap: 4px 12px;
+  }
+  html[lang="ta"] .desktop-nav a {
+    font-size: 0.84rem;
+  }
+  html[lang="ta"] .header-actions {
+    gap: 6px;
+  }
+  html[lang="ta"] .lang-switch--header .lang-switch-btn {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+  html[lang="ta"] .header-actions .btn-sm {
+    padding: 8px 12px;
+    font-size: 0.8rem;
   }
 }
 
@@ -420,40 +458,48 @@ button {
 }
 
 @media (max-width: 520px) {
-  .header-inner:has(.header-right--with-lang) {
-    gap: 8px;
+  .header-inner {
+    gap: 6px;
   }
-  .header-inner:has(.header-right--with-lang) .brand-logo {
-    gap: 7px;
+  .header-inner .brand-logo {
+    gap: 6px;
     min-width: 0;
+    flex-shrink: 1;
   }
-  .header-inner:has(.header-right--with-lang) .brand-logo-img {
-    height: 40px;
+  .header-inner .brand-logo-img {
+    height: 36px;
   }
-  .header-inner:has(.header-right--with-lang) .brand-name {
-    font-size: 1.05rem;
+  .header-inner .brand-name {
+    font-size: 0.95rem;
   }
-  .header-inner:has(.header-right--with-lang) .brand-sub {
-    font-size: 0.5625rem;
+  .header-inner .brand-sub {
+    font-size: 0.52rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .header-right--with-lang {
     gap: 6px;
+    min-width: 0;
+    flex-shrink: 1;
   }
   .header-right--with-lang .lang-switch--header {
     padding: 2px;
     gap: 2px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    flex-shrink: 1;
   }
   .header-right--with-lang .lang-switch--header .lang-switch-btn {
-    min-height: 28px;
-    padding: 3px 7px;
-    font-size: 0.6875rem;
+    min-height: 26px;
+    padding: 3px 6px;
+    font-size: 0.625rem;
   }
-  .header-right--with-lang .mobile-menu-btn {
-    width: 40px;
-    height: 40px;
+  .mobile-menu-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
   }
 }
 
@@ -511,6 +557,11 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.mobile-drawer-actions .btn {
+  white-space: normal;
+  text-align: center;
 }
 
 @keyframes fadeSlideDown {

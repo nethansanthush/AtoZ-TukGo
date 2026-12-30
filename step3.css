@@ -1633,5 +1633,15 @@
     justify-content: center;
     padding: 9px 10px;
     font-size: 0.84rem;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 440px) {
+  .admin-subtabs {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
