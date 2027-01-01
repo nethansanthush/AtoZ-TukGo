@@ -307,7 +307,7 @@ button {
 }
 
 .brand-logo-img {
-  height: 52px;
+  height: 64px;
   width: auto;
   display: block;
   object-fit: contain;
@@ -315,8 +315,15 @@ button {
 }
 
 .footer-logo-img {
-  height: 56px;
+  height: 68px;
   width: auto;
+}
+
+.status-center-card[aria-labelledby="installAppHeading"] img[src*="atoz-logo.jpg"] {
+  width: auto !important;
+  height: 136px !important;
+  object-fit: contain !important;
+  border-radius: 10px !important;
 }
 
 .brand-text {
@@ -467,19 +474,21 @@ button {
     flex-shrink: 1;
   }
   .header-inner .brand-logo-img {
-    height: 36px;
+    height: 48px;
   }
   .header-inner .brand-name {
-    font-size: 0.95rem;
+    font-size: 0.8125rem;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
   }
   .header-inner .brand-sub {
-    font-size: 0.52rem;
+    font-size: 0.5rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .header-right--with-lang {
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
     flex-shrink: 1;
   }
@@ -493,8 +502,8 @@ button {
   }
   .header-right--with-lang .lang-switch--header .lang-switch-btn {
     min-height: 26px;
-    padding: 3px 6px;
-    font-size: 0.625rem;
+    padding: 3px 5px;
+    font-size: 0.6rem;
   }
   .mobile-menu-btn {
     width: 38px;
